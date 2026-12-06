@@ -333,4 +333,42 @@ public class TermuxX11IntegrationTest {
         assertTrue(src.contains("public static Handler handler = new Handler(Looper.getMainLooper());"));
         assertFalse(src.contains("public static Handler handler = new Handler();"));
     }
+
+    @Test
+    public void testLorieRendererStateSeparatedFromSharedMemory() throws Exception {
+        File lorieHeader = new File("../x11/src/main/cpp/lorie/lorie.h");
+        if (!lorieHeader.exists()) lorieHeader = new File("x11/src/main/cpp/lorie/lorie.h");
+        String headerSrc = new String(java.nio.file.Files.readAllBytes(lorieHeader.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+
+        int rendererStateStart = headerSrc.indexOf("struct lorie_renderer_state {");
+        int sharedStateStart = headerSrc.indexOf("struct lorie_shared_server_state {");
+        int rendererStructStart = headerSrc.indexOf("struct Renderer : lorie_renderer_state {");
+        assertTrue(rendererStateStart > 0);
+        assertTrue(sharedStateStart > rendererStateStart);
+        assertTrue(rendererStructStart > sharedStateStart);
+
+        String rendererStateBlock = headerSrc.substring(rendererStateStart, sharedStateStart);
+        String sharedStateBlock = headerSrc.substring(sharedStateStart, rendererStructStart);
+
+        assertTrue(rendererStateBlock.contains("pthread_mutex_t lock;"));
+        assertTrue(rendererStateBlock.contains("gpuCopyQueue;"));
+        assertTrue(rendererStateBlock.contains("damagedRows[32768 / 64];"));
+        assertTrue(rendererStateBlock.contains("bits[512*512];"));
+
+        assertFalse(sharedStateBlock.contains("pthread_mutex_t"));
+        assertFalse(sharedStateBlock.contains("bits[512*512]"));
+        assertFalse(sharedStateBlock.contains("damagedRows"));
+        assertFalse(sharedStateBlock.contains("gpuCopyQueue"));
+        assertTrue(sharedStateBlock.contains("uint32_t x, y;"));
+        assertTrue(sharedStateBlock.contains("struct lorie_view {"));
+
+        File initOutput = new File("../x11/src/main/cpp/lorie/InitOutput.c");
+        if (!initOutput.exists()) initOutput = new File("x11/src/main/cpp/lorie/InitOutput.c");
+        String initSrc = new String(java.nio.file.Files.readAllBytes(initOutput.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(initSrc.contains("struct lorie_shared_server_state* shared;"));
+        assertTrue(initSrc.contains("struct lorie_renderer_state* state;"));
+        assertTrue(initSrc.contains("sizeof(*lorieScreen.shared)"));
+        assertTrue(initSrc.contains("pvfb->shared->cursor.x = x;"));
+        assertTrue(initSrc.contains("lorieStartRenderer(lorieScreen.shared, &lorieScreen.state, &lorieScreen.gpuPresentDisabled)"));
+    }
 }

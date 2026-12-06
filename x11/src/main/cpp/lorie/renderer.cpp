@@ -23,6 +23,7 @@
 #include <android/log.h>
 #include <media/NdkImageReader.h>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <sys/syscall.h>
 #include <linux/futex.h>
@@ -153,15 +154,15 @@ void Renderer::reportViewport(int dstX, int dstY, int dstW, int dstH, float left
         reportedSourceWidth == width && reportedSourceHeight == height)
         return;
 
-    state->shown.x = reportedViewportX = dstX;
-    state->shown.y = reportedViewportY = dstY;
-    state->shown.width = reportedViewportW = dstW;
-    state->shown.height = reportedViewportH = dstH;
-    state->shown.sourceLeft = reportedSourceLeft = left;
-    state->shown.sourceTop = reportedSourceTop = top;
-    state->shown.sourceWidth = reportedSourceWidth = width;
-    state->shown.sourceHeight = reportedSourceHeight = height;
-    if (!__atomic_exchange_n(&state->shown.reported, 1, __ATOMIC_ACQ_REL))
+    shared->shown.x = reportedViewportX = dstX;
+    shared->shown.y = reportedViewportY = dstY;
+    shared->shown.width = reportedViewportW = dstW;
+    shared->shown.height = reportedViewportH = dstH;
+    shared->shown.sourceLeft = reportedSourceLeft = left;
+    shared->shown.sourceTop = reportedSourceTop = top;
+    shared->shown.sourceWidth = reportedSourceWidth = width;
+    shared->shown.sourceHeight = reportedSourceHeight = height;
+    if (!__atomic_exchange_n(&shared->shown.reported, 1, __ATOMIC_ACQ_REL))
         lorieSendShownChanged();
 }
 
@@ -295,15 +296,27 @@ bool Renderer::initGl() {
     gv_coords_bgra = (GLuint) glGetAttribLocation(g_texture_program_bgra, "texCoords");
 
     glActiveTexture(GL_TEXTURE0);
-    glGenTextures(1, &cursor.id);
+    glGenTextures(1, &cursorTexture);
 
     return true;
 }
 
-bool Renderer::init(JavaVM* vm, struct lorie_shared_server_state* serverState, int* gpu_present_disabled) {
+static_assert(sizeof(lorie_shared_server_state) == 100, "Shared state layout must stay invariant between 32- and 64-bit processes");
+static_assert(offsetof(lorie_shared_server_state, view) == 8, "Unexpected offset for shared view");
+static_assert(offsetof(lorie_shared_server_state, shown) == 64, "Unexpected offset for shared shown");
+
+bool Renderer::init(JavaVM* vm, struct lorie_shared_server_state* sharedState, int* gpu_present_disabled) {
+    pthread_mutexattr_t mutex_attr;
     jvm = vm;
-    state = serverState;
+    shared = sharedState;
     gpuPresentDisabled = gpu_present_disabled;
+
+    pthread_mutexattr_init(&mutex_attr);
+    pthread_mutexattr_settype(&mutex_attr, PTHREAD_MUTEX_RECURSIVE);
+    pthread_mutex_init(&lock, &mutex_attr);
+    pthread_mutex_init(&cursor.lock, &mutex_attr);
+    pthread_mutexattr_destroy(&mutex_attr);
+    cursor.visible = TRUE;
 
     pthread_mutex_init(&stateLock, nullptr);
     pthread_cond_init(&stateCond, nullptr);
@@ -587,7 +600,7 @@ void Renderer::releaseWinAndSurface(ANativeWindow** anw, jobject* jsfc, EGLSurfa
 }
 
 void Renderer::applyView() {
-    struct lorie_shared_server_state::lorie_view v = state->view;
+    struct lorie_shared_server_state::lorie_view v = shared->view;
     pthread_mutex_lock(&stateLock);
     viewportX = v.x;
     viewportY = v.y;
@@ -606,7 +619,7 @@ void Renderer::applyView() {
     viewportChanged = true;
     reportedViewportX = reportedViewportY = reportedViewportW = reportedViewportH = -1;
     reportedSourceLeft = reportedSourceTop = reportedSourceWidth = reportedSourceHeight = -1.f;
-    state->drawRequested = true;
+    drawRequested = true;
     pthread_cond_signal(&stateCond);
     pthread_mutex_unlock(&stateLock);
 }
@@ -632,7 +645,7 @@ void Renderer::refreshContext() {
     if (!win) {
         win = defaultWin;
         eglMakeCurrent(egl_display, defaultSfc, defaultSfc, ctx);
-        state->surfaceAvailable = false;
+        surfaceAvailable = false;
         notifyGpuCopyDone(); // Wake up any GPU copy stuck waiting on a surface we no longer have.
         return;
     }
@@ -642,7 +655,7 @@ void Renderer::refreshContext() {
         return vprintEglError("eglCreateWindowSurface failed", __LINE__);
 
     if (eglMakeCurrent(egl_display, sfc, sfc, ctx) != EGL_TRUE) {
-        state->surfaceAvailable = false;
+        surfaceAvailable = false;
         notifyGpuCopyDone();
         return vprintEglError("eglMakeCurrent failed", __LINE__);
     }
@@ -650,7 +663,7 @@ void Renderer::refreshContext() {
     eglSwapInterval(egl_display, 0);
 
     // We should redraw image at least once right after surface change
-    state->surfaceAvailable = state->drawRequested = state->cursor.updated = win != defaultWin;
+    surfaceAvailable = drawRequested = cursor.updated = win != defaultWin;
 
     glViewport(0, 0, ANativeWindow_getWidth(win), ANativeWindow_getHeight(win));
     log("Xlorie: new surface applied: %p\n", sfc);
@@ -694,11 +707,11 @@ uint64_t Renderer::applyPendingGpuCopiesLocked() {
     uint64_t boundDstId = 0;
     GLint prevViewport[4];
 
-    if (!state || state->gpuCopyQueue.readIndex == state->gpuCopyQueue.writeIndex)
+    if (gpuCopyQueue.readIndex == gpuCopyQueue.writeIndex)
         return 0;
 
-    while (state->gpuCopyQueue.readIndex != __atomic_load_n(&state->gpuCopyQueue.writeIndex, __ATOMIC_ACQUIRE)) {
-        LorieGpuCopyEntry entry = state->gpuCopyQueue.entries[state->gpuCopyQueue.readIndex % LORIE_GPU_COPY_QUEUE_CAPACITY];
+    while (gpuCopyQueue.readIndex != __atomic_load_n(&gpuCopyQueue.writeIndex, __ATOMIC_ACQUIRE)) {
+        LorieGpuCopyEntry entry = gpuCopyQueue.entries[gpuCopyQueue.readIndex % LORIE_GPU_COPY_QUEUE_CAPACITY];
         LorieBuffer *src = findBufferWithRetry(entry.srcBufferId);
         LorieBuffer *dst = findBufferWithRetry(entry.dstBufferId);
 
@@ -775,7 +788,7 @@ uint64_t Renderer::applyPendingGpuCopiesLocked() {
         }
 
         lastSerial = entry.serial;
-        state->gpuCopyQueue.readIndex++;
+        gpuCopyQueue.readIndex++;
     }
 
     if (fboSetUp) {
@@ -785,7 +798,7 @@ uint64_t Renderer::applyPendingGpuCopiesLocked() {
     return lastSerial;
 }
 
-static void lockServerState(struct lorie_shared_server_state *state) {
+static void lockServerState(struct lorie_renderer_state *state) {
     state->rendererWaiting = TRUE;
     pthread_mutex_lock(&state->lock);
     __atomic_store_n(&state->rendererWaiting, 0, __ATOMIC_RELEASE);
@@ -797,9 +810,9 @@ static void lockServerState(struct lorie_shared_server_state *state) {
 // non-empty - see lorieTryScheduleGpuCopy), so it has to take the lock and fence/unlock itself.
 void Renderer::applyPendingGpuCopies() {
     uint64_t serial;
-    if (!state || state->gpuCopyQueue.readIndex == state->gpuCopyQueue.writeIndex)
+    if (gpuCopyQueue.readIndex == gpuCopyQueue.writeIndex)
         return;
-    lockServerState(state);
+    lockServerState(this);
     serial = applyPendingGpuCopiesLocked();
     if (serial) {
         EGLSync fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
@@ -807,10 +820,10 @@ void Renderer::applyPendingGpuCopies() {
         waitForFence(egl_display, fence, 0);
         // Only now that the GPU has actually finished (not just been told to start) is it safe to
         // let present_execute_copy release/idle the source pixmap back to the client.
-        __atomic_store_n(&state->gpuCopyQueue.completedSerial, serial, __ATOMIC_RELEASE);
+        __atomic_store_n(&gpuCopyQueue.completedSerial, serial, __ATOMIC_RELEASE);
         notifyGpuCopyDone();
     }
-    pthread_mutex_unlock(&state->lock);
+    pthread_mutex_unlock(&lock);
 }
 
 // Keeps the shown region still while the cursor stays inside it, panning only when the cursor
@@ -831,20 +844,20 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
 
     // Early returns below skip the applyPendingGpuCopiesLocked() call further down, which would
     // stall copies queued for windows unrelated to root while root itself isn't ready yet.
-    if (state->gpuCopyQueue.readIndex != state->gpuCopyQueue.writeIndex)
+    if (gpuCopyQueue.readIndex != gpuCopyQueue.writeIndex)
         applyPendingGpuCopies();
 
     // The buffer will not be released until this function ends, but main thread can modify buffer list
     pthread_spin_lock(&bufferLock);
-    LorieBuffer *buffer = LorieBufferList_findById(&buffers, state->rootWindowTextureID);
+    LorieBuffer *buffer = LorieBufferList_findById(&buffers, rootWindowTextureID);
     // Probably X server requested us to draw removed buffer and immediately requested to remove it. Let's display it one last time.
     if (!buffer)
-        buffer = LorieBufferList_findById(&removedBuffers, state->rootWindowTextureID);
+        buffer = LorieBufferList_findById(&removedBuffers, rootWindowTextureID);
     if (!buffer)
         *waitingForBuffers = true;
     pthread_spin_unlock(&bufferLock);
     if (!buffer) {
-        log("Buffer %llu not found", state->rootWindowTextureID);
+        log("Buffer %llu not found", rootWindowTextureID);
         return;
     }
 
@@ -855,11 +868,11 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
     if (!expectedW || !expectedH || desc->height != expectedH ||
         (desc->width != alignedExpectedW && desc->width != expectedW)) {
         log("Buffer %llu is not of expected size, expecting %dx%d or %dx%d, got %dx%d",
-            state->rootWindowTextureID, alignedExpectedW, expectedH, expectedW, expectedH,
+            rootWindowTextureID, alignedExpectedW, expectedH, expectedW, expectedH,
             desc->width, desc->height);
         // Otherwise rendererShouldWait sees drawRequested or a pending cursor update and busy-spins
         // retrying this same mismatch instead of waiting for the buffer of the requested size.
-        state->drawRequested = FALSE;
+        drawRequested = FALSE;
         *waitingForBuffers = true;
         return;
     }
@@ -919,7 +932,7 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
             panSourceTop = other;
     }
 
-    auto cursorX = (float) state->cursor.x, cursorY = (float) state->cursor.y; // snapshot, cursor.x/y is updated lock-free
+    auto cursorX = (float) shared->cursor.x, cursorY = (float) shared->cursor.y; // snapshot, cursor.x/y is updated lock-free
 
     if (pinchAnchorSourceX >= 0.f) {
         panSourceLeft = fmaxf(0.f, fminf(pinchAnchorSourceX - pinchAnchorFracX * sourceWidth, (float) expectedW - sourceWidth));
@@ -950,12 +963,12 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
                    sourceLeft, sourceTop, logicalSourceWidth, logicalSourceHeight);
 
     // We should signal X server to not use root window while we actively copy it
-    lockServerState(state);
+    lockServerState(this);
     // Share this draw's flush+fence below instead of a separate round trip per frame.
     uint64_t gpuCopySerial = applyPendingGpuCopiesLocked();
-    if (state->drawRequested)
+    if (drawRequested)
         lorieSyncRootForGpu(desc->id);
-    state->drawRequested = FALSE;
+    drawRequested = FALSE;
 
     LorieBuffer_bindTexture(buffer);
     if (desc->type == LORIEBUFFER_FD) {
@@ -972,16 +985,16 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
     fence = (desc->type == LORIEBUFFER_FD && !gpuCopySerial) ? EGL_NO_SYNC_KHR : eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
     glFlush();
 
-    if (state->cursor.updated) {
+    if (cursor.updated) {
         log("Xlorie: updating cursor\n");
-        pthread_mutex_lock(&state->cursor.lock);
-        state->cursor.updated = false;
-        bindTexture(cursor.id);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei) state->cursor.width, (GLsizei) state->cursor.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, state->cursor.bits);
-        pthread_mutex_unlock(&state->cursor.lock);
+        pthread_mutex_lock(&cursor.lock);
+        cursor.updated = false;
+        bindTexture(cursorTexture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei) cursor.width, (GLsizei) cursor.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, cursor.bits);
+        pthread_mutex_unlock(&cursor.lock);
     }
 
-    state->cursor.moved = FALSE;
+    cursor.moved = FALSE;
     drawCursor(sourceWidth, sourceHeight, sourceLeft, sourceTop, cursorX, cursorY);
     glFlush();
 
@@ -989,11 +1002,11 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
     if (fence != EGL_NO_SYNC_KHR)
         waitForFence(egl_display, fence, 0);
     if (gpuCopySerial) {
-        __atomic_store_n(&state->gpuCopyQueue.completedSerial, gpuCopySerial, __ATOMIC_RELEASE);
+        __atomic_store_n(&gpuCopyQueue.completedSerial, gpuCopySerial, __ATOMIC_RELEASE);
         notifyGpuCopyDone();
     }
-    state->waitForNextFrame = true;
-    pthread_mutex_unlock(&state->lock);
+    waitForNextFrame = true;
+    pthread_mutex_unlock(&lock);
 
     if (eglSwapBuffers(egl_display, sfc) != EGL_TRUE)
         printEglError("Failed to swap buffers", __LINE__);
@@ -1007,19 +1020,19 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
     fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
     waitForFence(egl_display, fence, EGL_SYNC_FLUSH_COMMANDS_BIT_KHR);
 
-    state->renderedFrames++;
+    renderedFrames++;
 }
 
 void Renderer::uploadDamagedRows(LorieBuffer* buffer) {
     const LorieBuffer_Desc *desc = LorieBuffer_description(buffer);
     bool all = uploadedBufferId != desc->id;
-    int maxWords = (int) (sizeof(state->damagedRows) / sizeof(state->damagedRows[0]));
+    int maxWords = (int) (sizeof(damagedRows) / sizeof(damagedRows[0]));
     int height = desc->height > 32768 ? 32768 : desc->height;
     int start = -1;
 
     uploadedBufferId = desc->id;
     for (int word = 0; word * 64 < height && word < maxWords; word++) {
-        uint64_t rows = __atomic_exchange_n(&state->damagedRows[word], 0, __ATOMIC_ACQUIRE) | (all ? ~0ULL : 0);
+        uint64_t rows = __atomic_exchange_n(&damagedRows[word], 0, __ATOMIC_ACQUIRE) | (all ? ~0ULL : 0);
         for (int bit = 0, y = word * 64; bit < 64 && y < height; bit++, y++) {
             bool damaged = rows & (1ULL << bit);
             if (damaged && start < 0)
@@ -1046,20 +1059,20 @@ bool Renderer::shouldWait(bool *waitingForBuffers) {
     pthread_spin_lock(&bufferLock);
     buffersChanged = !xorg_list_is_empty(&addedBuffers) || !xorg_list_is_empty(&removedBuffers);
     pthread_spin_unlock(&bufferLock);
-    gpuCopyPending = state->gpuCopyQueue.readIndex != state->gpuCopyQueue.writeIndex;
+    gpuCopyPending = gpuCopyQueue.readIndex != gpuCopyQueue.writeIndex;
     if (windowChanged || buffersChanged || gpuCopyPending)
         // If there are pending changes we should process them immediately.
         return false;
 
-    if (lastRequestedBufferId != state->rootWindowTextureID)
+    if (lastRequestedBufferId != rootWindowTextureID)
         *waitingForBuffers = false;
-    lastRequestedBufferId = state->rootWindowTextureID;
+    lastRequestedBufferId = rootWindowTextureID;
 
-    if (!state->surfaceAvailable || state->waitForNextFrame || *waitingForBuffers)
+    if (!surfaceAvailable || waitForNextFrame || *waitingForBuffers)
         // Even in the case if there are pending changes, we can not draw it without rendering surface
         return true;
 
-    if (state->drawRequested || state->cursor.moved || state->cursor.updated)
+    if (drawRequested || cursor.moved || cursor.updated)
         // X server reported drawing or cursor changes, no need to wait.
         return false;
 
@@ -1092,9 +1105,9 @@ void Renderer::threadLoop() {
 
         // Prefer a full redraw over the standalone apply below so a pending GPU copy shares one
         // lock+fence with the root/cursor draw, instead of two GPU round trips per frame.
-        bool gpuCopyPending = state->gpuCopyQueue.readIndex != state->gpuCopyQueue.writeIndex;
-        if (state->surfaceAvailable && !state->waitForNextFrame &&
-            (state->drawRequested || state->cursor.moved || state->cursor.updated || gpuCopyPending))
+        bool gpuCopyPending = gpuCopyQueue.readIndex != gpuCopyQueue.writeIndex;
+        if (surfaceAvailable && !waitForNextFrame &&
+            (drawRequested || cursor.moved || cursor.updated || gpuCopyPending))
             redrawLocked(&waitingForBuffers);
         else if (gpuCopyPending)
             applyPendingGpuCopies();
@@ -1192,15 +1205,15 @@ void Renderer::drawRegion(GLuint id, float x0, float y0, float x1, float y1, flo
 void Renderer::drawCursor(float displayWidth, float displayHeight, float sourceLeft, float sourceTop, float cursorX, float cursorY) {
     float x, y, w, h;
 
-    if (!state->cursor.width || !state->cursor.height || !state->cursor.visible)
+    if (!cursor.width || !cursor.height || !cursor.visible)
         return;
 
-    x = 2.f * (cursorX - sourceLeft - (float) state->cursor.xhot) / displayWidth - 1.f;
-    y = 2.f * (cursorY - sourceTop - (float) state->cursor.yhot) / displayHeight - 1.f;
-    w = 2.f * (float) state->cursor.width / displayWidth;
-    h = 2.f * (float) state->cursor.height / displayHeight;
+    x = 2.f * (cursorX - sourceLeft - (float) cursor.xhot) / displayWidth - 1.f;
+    y = 2.f * (cursorY - sourceTop - (float) cursor.yhot) / displayHeight - 1.f;
+    w = 2.f * (float) cursor.width / displayWidth;
+    h = 2.f * (float) cursor.height / displayHeight;
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    drawRegion(cursor.id, x, y, x + w, y + h, 0.f, 0.f, 1.f, 1.f, false);
+    drawRegion(cursorTexture, x, y, x + w, y + h, 0.f, 0.f, 1.f, 1.f, false);
     glDisable(GL_BLEND);
 }

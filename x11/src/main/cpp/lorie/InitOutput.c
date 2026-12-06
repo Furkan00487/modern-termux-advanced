@@ -82,7 +82,8 @@ typedef struct {
 
     int eventFd, stateFd;
 
-    struct lorie_shared_server_state* state;
+    struct lorie_shared_server_state* shared;
+    struct lorie_renderer_state* state;
     struct {
         Bool legacyDrawing;
         uint32_t width, height;
@@ -150,30 +151,22 @@ static LorieBuffer *lorieEnsureGpuSampleable(PixmapPtr pixmap, int8_t type) {
 static Bool lorieServerDebugEnabled = FALSE;
 
 void OsVendorInit(void) {
-    pthread_mutexattr_t mutex_attr;
-
     if (lorieScreen.stateFd != -1) // already initialized
         return;
 
     lorieServerDebugEnabled = getenv("TERMUX_X11_DEBUG") != NULL;
 
-    if (-1 == (lorieScreen.stateFd = LorieBuffer_createRegion("xserver", sizeof(*lorieScreen.state)))) {
+    if (-1 == (lorieScreen.stateFd = LorieBuffer_createRegion("xserver", sizeof(*lorieScreen.shared)))) {
         dprintf(2, "FATAL: Failed to allocate server state.\n");
         _exit(1);
     }
 
-    if (!(lorieScreen.state = mmap(NULL, sizeof(*lorieScreen.state), PROT_READ|PROT_WRITE, MAP_SHARED, lorieScreen.stateFd, 0))) {
+    if (!(lorieScreen.shared = mmap(NULL, sizeof(*lorieScreen.shared), PROT_READ|PROT_WRITE, MAP_SHARED, lorieScreen.stateFd, 0))) {
         dprintf(2, "FATAL: Failed to map server state.\n");
         _exit(1);
     }
 
-    pthread_mutexattr_init(&mutex_attr);
-    pthread_mutexattr_settype(&mutex_attr, PTHREAD_MUTEX_RECURSIVE);
-    pthread_mutex_init(&lorieScreen.state->lock, &mutex_attr);
-    pthread_mutex_init(&lorieScreen.state->cursor.lock, &mutex_attr);
-    lorieScreen.state->cursor.visible = TRUE;
-
-    if (lorieStartRenderer(lorieScreen.state, &lorieScreen.gpuPresentDisabled))
+    if (lorieStartRenderer(lorieScreen.shared, &lorieScreen.state, &lorieScreen.gpuPresentDisabled))
         lorieScreen.root.legacyDrawing = TRUE;
     lorieListenForKnocks(documentTag ? DOCUMENT_PORT_BASE + atoi(display) : PORT, documentTag);
 }
@@ -432,8 +425,8 @@ static void lorieMoveCursor(DeviceIntPtr pDev, unused ScreenPtr pScr, int x, int
     if (!lorieCursorFromMouse(pDev))
         return;
 
-    pvfb->state->cursor.x = x;
-    pvfb->state->cursor.y = y;
+    pvfb->shared->cursor.x = x;
+    pvfb->shared->cursor.y = y;
     pvfb->state->cursor.moved = TRUE;
     // No need to explicitly lock the mutex, it will cause waiting for rendering to be finished.
     // We are simply signaling the renderer in the case if it sleeps.

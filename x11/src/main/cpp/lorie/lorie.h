@@ -24,6 +24,7 @@ extern "C" {
 #endif
 
 struct lorie_shared_server_state;
+struct lorie_renderer_state;
 
 void lorieConfigureNotify(int width, int height, int framerate, size_t name_size, char* name);
 void lorieEnableClipboardSync(Bool enable);
@@ -43,7 +44,7 @@ void lorieRegisterBuffer(LorieBuffer* buffer);
 void lorieUnregisterBuffer(LorieBuffer* buffer);
 bool lorieConnectionAlive(int fd);
 extern bool lorieDebugEnabled; // Set in activity.cpp's startLogcat, only called when TERMUX_X11_DEBUG=1.
-bool lorieStartRenderer(struct lorie_shared_server_state* state, int* gpu_present_disabled);
+bool lorieStartRenderer(struct lorie_shared_server_state* shared, struct lorie_renderer_state** state, int* gpu_present_disabled);
 void lorieWakeRenderer(void);
 void lorieSyncRootForGpu(uint64_t id);
 void lorieSendShownChanged(void);
@@ -161,12 +162,12 @@ typedef struct {
     LorieGpuCopyRect rects[LORIE_GPU_COPY_MAX_RECTS];
 } LorieGpuCopyEntry;
 
-struct lorie_shared_server_state {
+struct lorie_renderer_state {
     /*
      * Reading/drawing root window in renderer the same time X server writes it can cause
      * tearing, texture garbling and other visual artifacts so we should block X server while we are drawing.
      */
-    pthread_mutex_t lock; // initialized at X server side.
+    pthread_mutex_t lock;
 
     /*
      * Single-producer (X server, present_execute_copy)/single-consumer (renderer) ring buffer
@@ -217,11 +218,18 @@ struct lorie_shared_server_state {
     struct {
         // We should not allow updating cursor content the same time renderer draws it.
         // locking the mutex protecting the root window can cause waiting for the frame to be drawn which is unacceptable
-        pthread_mutex_t lock; // initialized at X server side.
-        uint32_t x, y, xhot, yhot, width, height;
+        pthread_mutex_t lock;
+        uint32_t xhot, yhot, width, height;
         uint32_t bits[512*512]; // 1 megabyte should be enough for any cursor up to 512x512
         // Signals to renderer to update cursor's texture or its coordinates
         volatile uint8_t updated, moved, visible;
+    } cursor;
+};
+
+/* Shared with the activity, so it must have the same layout in 32- and 64-bit processes */
+struct lorie_shared_server_state {
+    struct {
+        uint32_t x, y;
     } cursor;
 
     /* Written by the activity, the renderer applies it on EVENT_VIEW_CHANGED */
@@ -231,6 +239,7 @@ struct lorie_shared_server_state {
         // Source point a pinch wants kept at a given viewport fraction. Negative sourceX = no pinch.
         float pinchAnchorSourceX, pinchAnchorSourceY, pinchAnchorFracX, pinchAnchorFracY;
         uint8_t followCursorPan;
+        uint8_t pad[3];
     } view;
 
     /* The part of the picture the renderer shows and where, the activity maps input with it */
@@ -238,6 +247,7 @@ struct lorie_shared_server_state {
         int32_t x, y, width, height;
         float sourceLeft, sourceTop, sourceWidth, sourceHeight;
         volatile uint8_t reported; // EVENT_SHOWN_CHANGED is on its way
+        uint8_t pad[3];
     } shown;
 };
 
@@ -250,7 +260,7 @@ struct lorie_shared_server_state {
 #include <GLES2/gl2.h>
 #include "list.h"
 
-struct Renderer {
+struct Renderer : lorie_renderer_state {
     EGLDisplay egl_display = EGL_NO_DISPLAY;
     EGLContext ctx = EGL_NO_CONTEXT;
     EGLSurface defaultSfc = EGL_NO_SURFACE, sfc = EGL_NO_SURFACE;
@@ -286,11 +296,8 @@ struct Renderer {
     pthread_cond_t stateCond{};
     pthread_cond_t stateChangeFinishCond{};
     pthread_spinlock_t bufferLock{};
-    struct lorie_shared_server_state* state = nullptr;
-    struct {
-        GLuint id;
-        bool cursorChanged;
-    } cursor{};
+    struct lorie_shared_server_state* shared = nullptr;
+    GLuint cursorTexture = 0;
 
     // FBO used to blit deferred Present "copy" entries (see lorieTryScheduleGpuCopy) into the root texture.
     GLuint gpuCopyFbo = 0;
@@ -314,7 +321,7 @@ struct Renderer {
     uint64_t lastRequestedBufferId = 0;
     uint64_t uploadedBufferId = ~0ULL;
 
-    bool init(JavaVM* vm, struct lorie_shared_server_state* serverState, int* gpu_present_disabled);
+    bool init(JavaVM* vm, struct lorie_shared_server_state* sharedState, int* gpu_present_disabled);
     bool initGl();
     void* initThread();
     bool needsLegacyDrawing();

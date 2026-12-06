@@ -514,8 +514,9 @@ void lorieSendSharedServerState(int memfd) {
     }
 }
 
-bool lorieStartRenderer(struct lorie_shared_server_state* state, int* gpu_present_disabled) {
-    return renderer.init(vm, state, gpu_present_disabled);
+bool lorieStartRenderer(struct lorie_shared_server_state* shared, struct lorie_renderer_state** state, int* gpu_present_disabled) {
+    *state = &renderer;
+    return renderer.init(vm, shared, gpu_present_disabled);
 }
 
 void lorieWakeRenderer(void) {
