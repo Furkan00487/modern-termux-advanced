@@ -235,6 +235,9 @@ struct lorie_shared_server_state {
     /* A signal to renderer to update root window texture content from shared fragment if needed */
     volatile uint8_t drawRequested;
 
+    /* Rows of the fd-backed root window changed since the renderer uploaded them, one bit per row */
+    uint64_t damagedRows[32768 / 64];
+
     /* Renderer is waiting for `lock`, the X server hands it over when the current request is done */
     volatile uint32_t rendererWaiting;
 
@@ -346,6 +349,7 @@ struct Renderer {
     // they are per-instance state, not per-process.
     uint64_t dstSizeLogCount = 0, srcSizeLogCount = 0;
     uint64_t lastRequestedBufferId = 0;
+    uint64_t uploadedBufferId = ~0ULL;
 
     volatile int* connFdPtr = nullptr;
     int connFd() const { return connFdPtr ? *connFdPtr : -1; }
@@ -372,6 +376,7 @@ struct Renderer {
     uint64_t applyPendingGpuCopiesLocked();
     void applyPendingGpuCopies();
     void redrawLocked(bool* waitingForBuffers);
+    void uploadDamagedRows(LorieBuffer* buffer);
     bool shouldWait(bool* waitingForBuffers);
     void threadLoop();
     void bindTexture(GLuint id) const;

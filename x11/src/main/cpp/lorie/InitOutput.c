@@ -541,6 +541,7 @@ static miPointerScreenFuncRec loriePointerCursorFuncs = {
 };
 
 static void loriePerformVblanks(void);
+static void lorieCollectDamage(void);
 
 static void lorieRequestLockTake(void) {
     if (pvfb->requestLockHeld)
@@ -554,6 +555,9 @@ static void lorieRequestLockRelease(void) {
         return;
     lorieUnlockRootCpuIfNeeded();
     pvfb->requestLockHeld = FALSE;
+    // The renderer uploads only the rows marked damaged, so every row written so far must be marked before it gets the lock.
+    if (pvfb->root.legacyDrawing)
+        lorieCollectDamage();
     lorie_mutex_unlock(&pvfb->state->lock, &pvfb->state->lockingPid);
 
     if (!pvfb->state->rendererWaiting)
@@ -603,8 +607,51 @@ static void lorieBlockHandler(__unused void *data, __unused void *timeout) {
     }
 }
 
+static void lorieMarkDamagedRows(RegionPtr region) {
+    BoxPtr box = RegionRects(region);
+    int y1 = -1, y2 = -1;
+
+    for (int n = RegionNumRects(region); n--; box++) {
+        int clampedY1 = box->y1 > 0 ? (int) box->y1 : 0;
+        int clampedY2 = box->y2 < 32768 ? (int) box->y2 : 32768;
+        if (clampedY1 >= clampedY2 || (clampedY1 == y1 && clampedY2 == y2))
+            continue;
+
+        y1 = clampedY1;
+        y2 = clampedY2;
+        for (int y = y1, bits; y < y2; y += bits) {
+            int rem = 64 - y % 64;
+            bits = rem < (y2 - y) ? rem : (y2 - y);
+            __atomic_fetch_or(&pvfb->state->damagedRows[y / 64], (bits == 64 ? ~0ULL : (1ULL << bits) - 1) << (y % 64), __ATOMIC_RELEASE);
+        }
+    }
+}
+
+static void lorieCollectDamage(void) {
+    PixmapPtr root = pScreenPtr && pScreenPtr->root ? pScreenPtr->GetWindowPixmap(pScreenPtr->root) : NULL;
+    LoriePixmapPriv* priv = root ? exaGetPixmapDriverPrivate(root) : NULL;
+
+    if (!priv || !priv->buffer || !RegionNotEmpty(DamageRegion(pvfb->damage)))
+        return;
+
+    const LorieBuffer_Desc *desc = LorieBuffer_description(priv->buffer);
+    if (desc && desc->type == LORIEBUFFER_AHARDWAREBUFFER) {
+        lorieUnlockRootCpuIfNeeded();
+    } else if (priv->locked) {
+        // Non-AHB buffers still need unlock/lock to push CPU updates cleanly.
+        LorieBuffer_unlock(priv->buffer);
+        int status = LorieBuffer_lock(priv->buffer, &priv->locked);
+        if (status)
+            FatalError("Failed to lock the surface: %d\n", status);
+    }
+
+    if (desc && desc->type == LORIEBUFFER_FD)
+        lorieMarkDamagedRows(DamageRegion(pvfb->damage));
+    DamageEmpty(pvfb->damage);
+    pvfb->state->drawRequested = TRUE;
+}
+
 static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
-    int status, nonEmpty;
     LoriePixmapPriv* priv;
     PixmapPtr root = pScreenPtr && pScreenPtr->root ? pScreenPtr->GetWindowPixmap(pScreenPtr->root) : NULL;
 
@@ -617,28 +664,13 @@ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
     if (!lorieConnectionAlive(conn_fd) || !pvfb->state->surfaceAvailable)
         return TRUE;
 
-    nonEmpty = RegionNotEmpty(DamageRegion(pvfb->damage));
     priv = root ? exaGetPixmapDriverPrivate(root) : NULL;
 
     if (!priv)
         // Impossible situation, but let's skip this step
         return TRUE;
 
-    if (nonEmpty && priv->buffer) {
-        const LorieBuffer_Desc *desc = LorieBuffer_description(priv->buffer);
-        if (desc && desc->type == LORIEBUFFER_AHARDWAREBUFFER) {
-            lorieUnlockRootCpuIfNeeded();
-        } else if (priv->locked) {
-            // Non-AHB buffers still need unlock/lock to push CPU updates cleanly.
-            LorieBuffer_unlock(priv->buffer);
-            status = LorieBuffer_lock(priv->buffer, &priv->locked);
-            if (status)
-                FatalError("Failed to lock the surface: %d\n", status);
-        }
-
-        DamageEmpty(pvfb->damage);
-        pvfb->state->drawRequested = TRUE;
-    }
+    lorieCollectDamage();
 
     if (pvfb->state->drawRequested || pvfb->state->cursor.moved || pvfb->state->cursor.updated) {
         pvfb->state->rootWindowTextureID = LorieBuffer_description(priv->buffer)->id;
