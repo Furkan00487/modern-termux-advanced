@@ -322,4 +322,15 @@ public class TermuxX11IntegrationTest {
         assertTrue(rendererSrc.contains("needsLegacyDrawing"));
         assertTrue(rendererSrc.contains("LorieBuffer_detachFromGL"));
     }
+
+    @Test
+    public void testMainActivityHandlerBoundToMainLooper() throws Exception {
+        File mainActivityFile = new File("../x11/src/main/java/com/termux/x11/MainActivity.java");
+        if (!mainActivityFile.exists()) mainActivityFile = new File("x11/src/main/java/com/termux/x11/MainActivity.java");
+        assertTrue("MainActivity.java exists", mainActivityFile.exists());
+        String src = new String(java.nio.file.Files.readAllBytes(mainActivityFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(src.contains("import android.os.Looper;"));
+        assertTrue(src.contains("public static Handler handler = new Handler(Looper.getMainLooper());"));
+        assertFalse(src.contains("public static Handler handler = new Handler();"));
+    }
 }
