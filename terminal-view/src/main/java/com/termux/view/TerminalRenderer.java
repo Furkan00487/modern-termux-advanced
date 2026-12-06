@@ -1,8 +1,11 @@
 package com.termux.view;
 
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
 
@@ -99,8 +102,37 @@ public final class TerminalRenderer {
                 final boolean charIsHighsurrogate = Character.isHighSurrogate(charAtIndex);
                 final int charsForCodePoint = charIsHighsurrogate ? 2 : 1;
                 final int codePoint = charIsHighsurrogate ? Character.toCodePoint(charAtIndex, line[currentCharIndex + 1]) : charAtIndex;
-                final int codePointWcWidth = WcWidth.width(codePoint);
                 final long style = lineObject.getStyle(column);
+                if (TextStyle.isTerminalBitmap(style)) {
+                    if (lastRunStartColumn >= 0 && lastRunStartColumn < column && currentCharIndex > lastRunStartIndex) {
+                        drawPendingTextRun(canvas, mEmulator, line, palette, heightOffset,
+                            lastRunStartColumn, column, lastRunStartIndex, currentCharIndex,
+                            measuredWidthForRun, cursorShape, lastRunStyle,
+                            lastRunInsideCursor, lastRunInsideSelection, reverseVideo);
+                    }
+                    Bitmap bitmap = screen.getSixelBitmap(style);
+                    if (bitmap != null) {
+                        float left = column * mFontWidth;
+                        float top = heightOffset - mFontLineSpacing;
+                        Rect bitmapSrcRect = screen.getSixelRect(style);
+                        RectF bitmapDestRect = new RectF(left, top, left + mFontWidth, top + mFontLineSpacing);
+                        canvas.drawBitmap(bitmap, bitmapSrcRect, bitmapDestRect, null);
+                    }
+                    column += 1;
+                    currentCharIndex += charsForCodePoint;
+                    while (currentCharIndex < charsUsedInLine && WcWidth.width(line, currentCharIndex) <= 0) {
+                        currentCharIndex += Character.isHighSurrogate(line[currentCharIndex]) ? 2 : 1;
+                    }
+                    measuredWidthForRun = 0.f;
+                    lastRunStyle = 0;
+                    lastRunInsideCursor = false;
+                    lastRunInsideSelection = false;
+                    lastRunStartColumn = column;
+                    lastRunStartIndex = currentCharIndex;
+                    lastRunFontWidthMismatch = false;
+                    continue;
+                }
+                final int codePointWcWidth = WcWidth.width(codePoint);
                 final int pairChars = isRegionalIndicator(codePoint)
                     ? getRegionalIndicatorPairChars(line, currentCharIndex, charsForCodePoint,
                         charsUsedInLine, column, columns, lineObject, style, selx1, selx2)
@@ -119,20 +151,14 @@ public final class TerminalRenderer {
                     : mTextPaint.measureText(line, currentCharIndex, clusterCharCount);
                 final boolean fontWidthMismatch = Math.abs(measuredCodePointWidth / mFontWidth - clusterWcWidth) > 0.01;
 
-                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || fontWidthMismatch || lastRunFontWidthMismatch) {
-                    if (column == 0) {
-                        // Skip first column as there is nothing to draw, just record the current style.
+                if (lastRunStartColumn < 0 || column == lastRunStartColumn || style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || fontWidthMismatch || lastRunFontWidthMismatch) {
+                    if (column == 0 || column == lastRunStartColumn) {
+                        // Skip first column (or first text column after a bitmap) as there is nothing to draw, just record the current style.
                     } else {
-                        final int columnWidthSinceLastRun = column - lastRunStartColumn;
-                        final int charsSinceLastRun = currentCharIndex - lastRunStartIndex;
-                        int cursorColor = lastRunInsideCursor ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] : 0;
-                        boolean invertCursorTextColor = false;
-                        if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
-                            invertCursorTextColor = true;
-                        }
-                        drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun,
-                            lastRunStartIndex, charsSinceLastRun, measuredWidthForRun,
-                            cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
+                        drawPendingTextRun(canvas, mEmulator, line, palette, heightOffset,
+                            lastRunStartColumn, column, lastRunStartIndex, currentCharIndex,
+                            measuredWidthForRun, cursorShape, lastRunStyle,
+                            lastRunInsideCursor, lastRunInsideSelection, reverseVideo);
                     }
                     measuredWidthForRun = 0.f;
                     lastRunStyle = style;
@@ -152,16 +178,27 @@ public final class TerminalRenderer {
                 }
             }
 
-            final int columnWidthSinceLastRun = columns - lastRunStartColumn;
-            final int charsSinceLastRun = currentCharIndex - lastRunStartIndex;
-            int cursorColor = lastRunInsideCursor ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] : 0;
-            boolean invertCursorTextColor = false;
-            if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
-                invertCursorTextColor = true;
+            if (lastRunStartColumn >= 0 && lastRunStartColumn < columns && currentCharIndex > lastRunStartIndex) {
+                drawPendingTextRun(canvas, mEmulator, line, palette, heightOffset,
+                    lastRunStartColumn, columns, lastRunStartIndex, currentCharIndex,
+                    measuredWidthForRun, cursorShape, lastRunStyle,
+                    lastRunInsideCursor, lastRunInsideSelection, reverseVideo);
             }
-            drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
-                measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
         }
+    }
+
+    private void drawPendingTextRun(Canvas canvas, TerminalEmulator emulator, char[] line, int[] palette,
+                                    float heightOffset, int startColumn, int endColumn,
+                                    int startCharIndex, int endCharIndex, float measuredWidthForRun,
+                                    int cursorShape, long runStyle, boolean insideCursor,
+                                    boolean insideSelection, boolean reverseVideo) {
+        final int columnWidthSinceLastRun = endColumn - startColumn;
+        final int charsSinceLastRun = endCharIndex - startCharIndex;
+        int cursorColor = insideCursor ? emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] : 0;
+        boolean invertCursorTextColor = insideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK;
+        drawTextRun(canvas, line, palette, heightOffset, startColumn, columnWidthSinceLastRun,
+            startCharIndex, charsSinceLastRun, measuredWidthForRun,
+            cursorColor, cursorShape, runStyle, reverseVideo || invertCursorTextColor || insideSelection);
     }
 
     private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn, int runWidthColumns,
