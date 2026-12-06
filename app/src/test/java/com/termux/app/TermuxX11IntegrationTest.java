@@ -260,4 +260,66 @@ public class TermuxX11IntegrationTest {
         assertTrue("GPU copy update must be clipped against &window->clipList before lorieTryScheduleGpuCopy",
                 beforeCall.contains("&window->clipList") && beforeCall.contains("gpuCopyUpdate"));
     }
+
+    @Test
+    public void testCmdEntryInterfaceAndPointExposeWindowChanged() throws Exception {
+        java.lang.reflect.Method aidlMethod = com.termux.x11.ICmdEntryInterface.class.getDeclaredMethod(
+                "windowChanged", android.view.Surface.class);
+        assertEquals(void.class, aidlMethod.getReturnType());
+
+        java.lang.reflect.Method entryMethod = CmdEntryPoint.class.getDeclaredMethod(
+                "windowChanged", android.view.Surface.class);
+        assertEquals(void.class, entryMethod.getReturnType());
+    }
+
+    @Test
+    public void testLorieViewAndMainActivityUseEventDrivenSurfaceHandoff() throws Exception {
+        File lorieViewFile = new File("../x11/src/main/java/com/termux/x11/LorieView.java");
+        if (!lorieViewFile.exists()) lorieViewFile = new File("x11/src/main/java/com/termux/x11/LorieView.java");
+        assertTrue("LorieView.java exists", lorieViewFile.exists());
+        String lorieViewSrc = new String(java.nio.file.Files.readAllBytes(lorieViewFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(lorieViewSrc.contains("activity.windowChanged("));
+        assertTrue(lorieViewSrc.contains("void sendSurface()"));
+        assertFalse(lorieViewSrc.contains("private native void surfaceChanged(long ptr, Surface surface)"));
+
+        File mainActivityFile = new File("../x11/src/main/java/com/termux/x11/MainActivity.java");
+        if (!mainActivityFile.exists()) mainActivityFile = new File("x11/src/main/java/com/termux/x11/MainActivity.java");
+        assertTrue("MainActivity.java exists", mainActivityFile.exists());
+        String mainActivitySrc = new String(java.nio.file.Files.readAllBytes(mainActivityFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(mainActivitySrc.contains("void windowChanged(Surface surface)"));
+        assertTrue(mainActivitySrc.contains("void onServerHeartbeat(long timestamp)"));
+        assertTrue(mainActivitySrc.contains("surfacePending"));
+        assertFalse("200 ms serverWatchdog polling loop must stay removed",
+                mainActivitySrc.contains("SERVER_WATCHDOG_INTERVAL_MS"));
+    }
+
+    @Test
+    public void testLorieRendererInServerAndPlainMutexContract() throws Exception {
+        File lorieHeader = new File("../x11/src/main/cpp/lorie/lorie.h");
+        if (!lorieHeader.exists()) lorieHeader = new File("x11/src/main/cpp/lorie/lorie.h");
+        assertTrue("lorie.h exists", lorieHeader.exists());
+        String headerSrc = new String(java.nio.file.Files.readAllBytes(lorieHeader.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse(headerSrc.contains("lorie_mutex_lock"));
+        assertFalse(headerSrc.contains("lockingPid"));
+        assertFalse(headerSrc.contains("EVENT_RENDERER_WAKEUP_COND"));
+        assertTrue(headerSrc.contains("lorieStartRenderer"));
+        assertTrue(headerSrc.contains("lorieNotifyGpuCopyDone"));
+        assertTrue(headerSrc.contains("damagedRows"));
+
+        File initOutput = new File("../x11/src/main/cpp/lorie/InitOutput.c");
+        if (!initOutput.exists()) initOutput = new File("x11/src/main/cpp/lorie/InitOutput.c");
+        String initSrc = new String(java.nio.file.Files.readAllBytes(initOutput.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse(initSrc.contains("PTHREAD_PROCESS_SHARED"));
+        assertFalse(initSrc.contains("lorie_mutex_"));
+        assertTrue(initSrc.contains("gpuPresentDisabled"));
+        assertTrue(initSrc.contains("lorieSyncRootForGpu"));
+
+        File rendererFile = new File("../x11/src/main/cpp/lorie/renderer.cpp");
+        if (!rendererFile.exists()) rendererFile = new File("x11/src/main/cpp/lorie/renderer.cpp");
+        String rendererSrc = new String(java.nio.file.Files.readAllBytes(rendererFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse(rendererSrc.contains("lorie_mutex_"));
+        assertTrue(rendererSrc.contains("cpuAndGpuShareAhbMemory"));
+        assertTrue(rendererSrc.contains("needsLegacyDrawing"));
+        assertTrue(rendererSrc.contains("LorieBuffer_detachFromGL"));
+    }
 }

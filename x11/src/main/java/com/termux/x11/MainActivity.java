@@ -29,6 +29,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
+import android.os.RemoteException;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
@@ -43,6 +44,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.OrientationEventListener;
 import android.view.PointerIcon;
+import android.view.Surface;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
@@ -111,6 +113,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean x11SleepInhibited = false;
     private final Runnable screenIdleTimeoutCheck = this::checkScreenIdleTimeout;
     @Keep private long lastServerHeartbeat; // Kept for JNI activity.cpp compatibility
+    private boolean surfacePending;
     /** Aspect ratios outside of the range the device is configured with are rejected by the system. */
     private static final float MIN_PIP_ASPECT_RATIO = getSystemDimenFloat("config_pictureInPictureMinAspectRatio", 1.f / 2.39f);
     private static final float MAX_PIP_ASPECT_RATIO = getSystemDimenFloat("config_pictureInPictureMaxAspectRatio", 2.39f);
@@ -722,6 +725,29 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /** The X server draws into the surface itself. */
+    void windowChanged(Surface surface) {
+        if (service == null) {
+            surfacePending = true;
+            return;
+        }
+
+        try {
+            service.windowChanged(surface);
+            surfacePending = false;
+        } catch (RemoteException e) {
+            surfacePending = true;
+            Log.e("MainActivity", "Failed to hand the surface over to the X server", e);
+        }
+    }
+
+    @Keep
+    void onServerHeartbeat(long timestamp) {
+        lastServerHeartbeat = timestamp;
+        if (surfacePending && service != null && getLorieView().connected())
+            getLorieView().sendSurface();
+    }
+
     void disconnectService() {
         service = null;
 
@@ -746,9 +772,10 @@ public class MainActivity extends AppCompatActivity {
             if (fd != null) {
                 Log.v("MainActivity", "Extracting X connection socket.");
                 getLorieView().connect(fd.detachFd());
+                clientConnectedStateChanged();
+                getLorieView().sendSurface();
                 finishStartupDraw();
                 getLorieView().triggerCallback();
-                clientConnectedStateChanged();
                 getLorieView().reloadPreferences(prefs);
             } else
                 scheduleConnect();

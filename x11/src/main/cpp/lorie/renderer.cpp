@@ -22,11 +22,8 @@
 #include <android/native_window_jni.h>
 #include <android/log.h>
 #include <media/NdkImageReader.h>
-#include <dlfcn.h>
 #include <cmath>
 #include <cstring>
-#include <sys/mman.h>
-#include <sys/socket.h>
 #include <sys/syscall.h>
 #include <linux/futex.h>
 #include <unistd.h>
@@ -51,18 +48,9 @@ static void waitForFence(EGLDisplay egl_display, EGLSync fence, EGLint flags) {
     eglDestroySyncKHR(egl_display, fence);
 }
 
-#define withStateLock(body) do { \
-    pthread_mutex_lock(&stateLock); \
-    body \
-    if (state) \
-        state->drawRequested = true; \
-    pthread_cond_signal(stateCond); \
-    pthread_mutex_unlock(&stateLock); \
-} while (0)
-
 static GLuint createProgram(const char* p_vertex_source, const char* p_fragment_source);
 
-static void* printEglError(const char* msg, int line) {
+static bool printEglError(const char* msg, int line) {
     char descBuf[32] = {0};
     char* desc;
     int err = eglGetError();
@@ -92,7 +80,7 @@ static void* printEglError(const char* msg, int line) {
     if (desc)
         log("renderer: %s: %s (%s:%d)\n", msg, desc, __FILE__, line);
 
-    return nullptr;
+    return false;
 }
 
 static inline __always_inline void vprintEglError(const char* msg, int line) {
@@ -144,13 +132,10 @@ static const char vertexShaderSrc[] =
 static const char fragmentShaderSrc[] = FRAGMENT_SHADER();
 static const char fragmentShaderBgraSrc[] = FRAGMENT_SHADER(".bgra");
 
-// Notifies activity.cpp's end of the GUI<->X server socket immediately when a GPU copy batch
-// finishes, instead of it waiting for the next vblank-tick poll.
+// Wakes the X server thread immediately when a GPU copy batch finishes,
+// instead of waiting for the next vblank-tick poll.
 void Renderer::notifyGpuCopyDone() const {
-    if (connFdPtr && *connFdPtr != -1) {
-        lorieEvent e = { .type = EVENT_GPU_COPY_DONE };
-        write(*connFdPtr, &e, sizeof(e));
-    }
+    lorieNotifyGpuCopyDone();
 }
 
 void Renderer::bindTexture(GLuint id) const {
@@ -162,30 +147,22 @@ void Renderer::bindTexture(GLuint id) const {
 }
 
 void Renderer::reportViewport(int dstX, int dstY, int dstW, int dstH, float left, float top, float width, float height) {
-    JNIEnv* env = rendererEnv;
-    if (!env || !thiz || !setRendererViewportMethod)
-        return;
-
     if (reportedViewportX == dstX && reportedViewportY == dstY &&
         reportedViewportW == dstW && reportedViewportH == dstH &&
         reportedSourceLeft == left && reportedSourceTop == top &&
         reportedSourceWidth == width && reportedSourceHeight == height)
         return;
 
-    env->CallVoidMethod(thiz, setRendererViewportMethod, dstX, dstY, dstW, dstH, left, top, width, height);
-    if (env->ExceptionCheck()) {
-        env->ExceptionDescribe();
-        env->ExceptionClear();
-    } else {
-        reportedViewportX = dstX;
-        reportedViewportY = dstY;
-        reportedViewportW = dstW;
-        reportedViewportH = dstH;
-        reportedSourceLeft = left;
-        reportedSourceTop = top;
-        reportedSourceWidth = width;
-        reportedSourceHeight = height;
-    }
+    state->shown.x = reportedViewportX = dstX;
+    state->shown.y = reportedViewportY = dstY;
+    state->shown.width = reportedViewportW = dstW;
+    state->shown.height = reportedViewportH = dstH;
+    state->shown.sourceLeft = reportedSourceLeft = left;
+    state->shown.sourceTop = reportedSourceTop = top;
+    state->shown.sourceWidth = reportedSourceWidth = width;
+    state->shown.sourceHeight = reportedSourceHeight = height;
+    if (!__atomic_exchange_n(&state->shown.reported, 1, __ATOMIC_ACQ_REL))
+        lorieSendShownChanged();
 }
 
 static const EGLint ctxattribs[] = {
@@ -246,18 +223,31 @@ static ANativeWindow* createDefaultWindow(JNIEnv* env) {
 
 void* Renderer::initThread() {
     JavaVMAttachArgs attachArgs = { JNI_VERSION_1_6, "LorieRendererThread", nullptr };
-    if (jvm->AttachCurrentThread(&rendererEnv, &attachArgs) != JNI_OK) {
+    bool ready = jvm->AttachCurrentThread(&rendererEnv, &attachArgs) == JNI_OK;
+    if (!ready)
         log("Failed to attach renderer thread to JVM");
-        return nullptr;
-    }
 
+    ready = ready && initGl();
+    pthread_mutex_lock(&stateLock);
+    legacyDrawingRequired = !ready || needsLegacyDrawing();
+    initDone = true;
+    pthread_cond_broadcast(&stateChangeFinishCond);
+    pthread_mutex_unlock(&stateLock);
+
+    if (ready)
+        threadLoop();
+    return nullptr;
+}
+
+bool Renderer::initGl() {
     EGLint major, minor;
     EGLint numConfigs;
     EGLint *const alphaAttrib = &configAttribs[11];
 
-    xorg_list_init(&addedBuffers);
-    xorg_list_init(&buffers);
-    xorg_list_init(&removedBuffers);
+    jclass surfaceClass = rendererEnv->FindClass("android/view/Surface");
+    surfaceRelease = surfaceClass ? rendererEnv->GetMethodID(surfaceClass, "release", "()V") : nullptr;
+    surfaceDestroy = surfaceClass ? rendererEnv->GetMethodID(surfaceClass, "destroy", "()V") : nullptr;
+    rendererEnv->ExceptionClear();
 
     egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (egl_display == EGL_NO_DISPLAY)
@@ -286,7 +276,8 @@ void* Renderer::initThread() {
 
     sfc = defaultSfc = eglCreateWindowSurface(egl_display, cfg, win, nullptr);
 
-    eglMakeCurrent(egl_display, sfc, sfc, ctx);
+    if (eglMakeCurrent(egl_display, sfc, sfc, ctx) != EGL_TRUE)
+        return printEglError("eglMakeCurrent failed", __LINE__);
     eglSwapInterval(egl_display, 0);
 
     g_texture_program = createProgram(vertexShaderSrc, fragmentShaderSrc);
@@ -306,63 +297,31 @@ void* Renderer::initThread() {
     glActiveTexture(GL_TEXTURE0);
     glGenTextures(1, &cursor.id);
 
-    threadLoop();
-    return nullptr;
+    return true;
 }
 
-void Renderer::init(JNIEnv* env, jobject view) {
-    if (ctx)
-        return;
-
-    env->GetJavaVM(&jvm);
-    thiz = env->NewGlobalRef(view);
-    jclass clazz = env->FindClass("com/termux/x11/LorieView");
-    lorieViewClass = (jclass) env->NewGlobalRef(clazz);
-    setRendererViewportMethod = env->GetMethodID(lorieViewClass, "setRendererViewport", "(IIIIFFFF)V");
+bool Renderer::init(JavaVM* vm, struct lorie_shared_server_state* serverState, int* gpu_present_disabled) {
+    jvm = vm;
+    state = serverState;
+    gpuPresentDisabled = gpu_present_disabled;
 
     pthread_mutex_init(&stateLock, nullptr);
-
-    // Created once, never recreated; only the fd is (re)sent to the X server whenever it (re)connects.
-    pthread_condattr_t cond_attr;
-    pthread_condattr_init(&cond_attr);
-    pthread_condattr_setpshared(&cond_attr, PTHREAD_PROCESS_SHARED);
-    stateCondFd = LorieBuffer_createRegion("renderer-cond", sizeof(pthread_cond_t));
-    stateCond = stateCondFd == -1 ? (pthread_cond_t*) MAP_FAILED : (pthread_cond_t*) mmap(nullptr, sizeof(pthread_cond_t), PROT_READ|PROT_WRITE, MAP_SHARED, stateCondFd, 0);
-    if (stateCond == MAP_FAILED) {
-        loge("Failed to allocate renderer wakeup cond var, aborting");
-        abort();
-    }
-    pthread_cond_init(stateCond, &cond_attr);
-
+    pthread_cond_init(&stateCond, nullptr);
     pthread_cond_init(&stateChangeFinishCond, nullptr);
     pthread_spin_init(&bufferLock, false);
+    xorg_list_init(&addedBuffers);
+    xorg_list_init(&buffers);
+    xorg_list_init(&removedBuffers);
 
-    stopping = false;
     pthread_create(&thread, nullptr, +[](void* cookie) -> void* {
         return ((Renderer*) cookie)->initThread();
     }, this);
-}
-
-void Renderer::destroy() {
-    if (!ctx)
-        return; // never initialized, or already destroyed
 
     pthread_mutex_lock(&stateLock);
-    stopping = true;
-    pthread_cond_signal(stateCond);
+    while (!initDone)
+        pthread_cond_wait(&stateChangeFinishCond, &stateLock);
     pthread_mutex_unlock(&stateLock);
-
-    pthread_join(thread, nullptr);
-    thread = 0;
-    ctx = EGL_NO_CONTEXT; // re-passes init()'s `if (ctx) return;` guard for a future re-init
-}
-
-int Renderer::getWakeupCondFd() const {
-    return stateCondFd;
-}
-
-void Renderer::setFiltering(jint f) {
-    filtering = f;
+    return legacyDrawingRequired;
 }
 
 // Mimics what the X server and the renderer do to the root buffer: the server holds a CPU lock
@@ -452,13 +411,12 @@ out:
     return result;
 }
 
-void Renderer::testCapabilities(int* legacy_drawing, int* gpu_present_disabled) {
-    // Some devices do not support sampling from HAL_PIXEL_FORMAT_BGRA_8888, here we are checking it.
+bool Renderer::needsLegacyDrawing() {
+    // Some devices sample an AHardwareBuffer written by the CPU with a different layout, here we are checking it.
     const EGLint imageAttributes[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
-    EGLint numConfigs;
     EGLClientBuffer clientBuffer;
     EGLImageKHR img;
-    EGLint major, minor;
+    bool legacyDrawing = false;
     AHardwareBuffer *new_ = nullptr;
     int status;
     AHardwareBuffer_Desc d0 = {
@@ -471,28 +429,14 @@ void Renderer::testCapabilities(int* legacy_drawing, int* gpu_present_disabled) 
 
     if (!__builtin_available(android 26, *)) {
         loge("No AHardwareBuffer on this platform, forcing legacy drawing");
-        *legacy_drawing = 1;
-        return;
+        return true;
     }
-
-    if (egl_display == EGL_NO_DISPLAY) {
-        egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-        if (egl_display == EGL_NO_DISPLAY)
-            return vprintEglError("Got no EGL display", __LINE__);
-    }
-
-    if (eglInitialize(egl_display, &major, &minor) != EGL_TRUE)
-        return vprintEglError("Unable to initialize EGL", __LINE__);
-
-    loge("Xlorie: Initialized EGL version %d.%d\n", major, minor);
-    eglBindAPI(EGL_OPENGL_ES_API);
 
     status = AHardwareBuffer_allocate(&d0, &new_);
     if (status != 0 || new_ == nullptr) {
         loge("Failed to allocate native buffer (%p, error %d)", new_, status);
         loge("Forcing legacy drawing");
-        *legacy_drawing = 1;
-        return;
+        return true;
     }
 
     uint32_t *pixels;
@@ -502,58 +446,33 @@ void Renderer::testCapabilities(int* legacy_drawing, int* gpu_present_disabled) 
     } else {
         loge("Failed to lock native buffer (%p, error %d)", new_, status);
         loge("Forcing legacy drawing");
-        *legacy_drawing = 1;
         AHardwareBuffer_release(new_);
-        return;
+        return true;
     }
 
     clientBuffer = eglGetNativeClientBufferANDROID(new_);
     if (!clientBuffer) {
-        *legacy_drawing = 1;
         AHardwareBuffer_release(new_);
-        return vprintEglError("Failed to obtain EGLClientBuffer from AHardwareBuffer, forcing legacy drawing", __LINE__);
+        printEglError("Failed to obtain EGLClientBuffer from AHardwareBuffer, forcing legacy drawing", __LINE__);
+        return true;
     }
 
     if (!(img = eglCreateImageKHR(egl_display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer, imageAttributes))) {
         loge("Failed to obtain EGLImageKHR from EGLClientBuffer");
         loge("Forcing legacy drawing");
-        *legacy_drawing = 1;
-        AHardwareBuffer_release(new_);
+        legacyDrawing = true;
     } else {
-        // For some reason all devices I checked had no GL_EXT_texture_format_BGRA8888 support, but some of them still provided BGRA extension.
-        // EGL does not provide functions to query texture format in runtime.
-        // Workarounds are less performant but at least they let us use Termux:X11 on devices with missing BGRA support.
-        // We handle two cases.
-        // If resulting texture has BGRA format but still drawing RGBA we should flip format to RGBA and flip pixels manually in shader.
-        // In the case if for some reason we can not use HAL_PIXEL_FORMAT_BGRA_8888 we should fallback to legacy drawing method (uploading pixels via glTexImage2D).
-        configAttribs[1] = EGL_PBUFFER_BIT;
-        EGLConfig checkcfg = nullptr;
-        GLuint fbo = 0, texture = 0;
-        if (eglChooseConfig(egl_display, configAttribs, &checkcfg, 1, &numConfigs) != EGL_TRUE)
-            return vprintEglError("check eglChooseConfig failed", __LINE__);
-
-        EGLContext testctx = eglCreateContext(egl_display, checkcfg, nullptr, ctxattribs);
-        if (testctx == EGL_NO_CONTEXT)
-            return vprintEglError("check eglCreateContext failed", __LINE__);
-
-        const EGLint pbufferAttributes[] = {
-                EGL_WIDTH, 64,
-                EGL_HEIGHT, 64,
-                EGL_NONE,
-        };
-        EGLSurface checksfc = eglCreatePbufferSurface(egl_display, checkcfg, pbufferAttributes);
-
-        if (eglMakeCurrent(egl_display, checksfc, checksfc, testctx) != EGL_TRUE)
-            return vprintEglError("check eglMakeCurrent failed", __LINE__);
-
         // Present's GPU offload writes the root buffer from the renderer while the X server keeps
         // it locked for CPU drawing. That only works when the CPU and GPU views of an
         // AHardwareBuffer are one memory, which is not the case on e.g. gfxstream.
-        if (!*gpu_present_disabled && !cpuAndGpuShareAhbMemory(egl_display)) {
+        if (gpuPresentDisabled && !*gpuPresentDisabled && !cpuAndGpuShareAhbMemory(egl_display)) {
             loge("CPU and GPU views of AHardwareBuffer are not coherent on this device, disabling Present GPU offload");
-            *gpu_present_disabled = 1;
+            *gpuPresentDisabled = 1;
         }
 
+        // Reading the pixel back through the GPU must give what the CPU wrote, otherwise we fall back
+        // to legacy drawing (uploading pixels via glTexSubImage2D).
+        GLuint fbo = 0, texture = 0;
         glActiveTexture(GL_TEXTURE0); checkGlError();
         glGenTextures(1, &texture); checkGlError();
         bindTexture(texture);
@@ -565,93 +484,69 @@ void Renderer::testCapabilities(int* legacy_drawing, int* gpu_present_disabled) 
         glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel); checkGlError();
         if (pixel[0] != 0xAABBCCDD && pixel[0] != 0xFFBBCCDD) {
             log("Xlorie: GLES receives broken pixels. Forcing legacy drawing. 0x%X\n", pixel[0]);
-            *legacy_drawing = 1;
+            legacyDrawing = true;
         }
-        eglMakeCurrent(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-        eglDestroyContext(egl_display, testctx);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDeleteFramebuffers(1, &fbo);
+        glDeleteTextures(1, &texture);
         eglDestroyImageKHR(egl_display, img);
-        eglDestroySurface(egl_display, checksfc);
-        AHardwareBuffer_release(new_);
     }
-}
 
-void rendererTestCapabilities(int* legacy_drawing, int* gpu_present_disabled) {
-    Renderer scratch;
-    scratch.testCapabilities(legacy_drawing, gpu_present_disabled);
-}
-
-void Renderer::setSharedState(struct lorie_shared_server_state* newState) {
-    pthread_mutex_lock(&stateLock);
-    pendingState = newState;
-    stateChanged = true;
-    pthread_cond_signal(stateCond);
-
-    while(stateChanged)
-        pthread_cond_wait(&stateChangeFinishCond, &stateLock);
-
-    pthread_mutex_unlock(&stateLock);
+    AHardwareBuffer_release(new_);
+    return legacyDrawing;
 }
 
 void Renderer::addBuffer(LorieBuffer* buf) {
+    uint64_t id = LorieBuffer_description(buf)->id;
     pthread_spin_lock(&bufferLock);
-    LorieBuffer_addToList(buf, &addedBuffers);
-    pthread_cond_signal(stateCond);
+    LorieBuffer* removed = LorieBufferList_findById(&removedBuffers, id);
+    if (removed)
+        LorieBuffer_addToList(removed, &buffers); // still attached to GL
+    else if (!LorieBufferList_findById(&addedBuffers, id) && !LorieBufferList_findById(&buffers, id)) {
+        LorieBuffer_acquire(buf);
+        LorieBuffer_addToList(buf, &addedBuffers);
+    }
+    pthread_cond_signal(&stateCond);
     pthread_spin_unlock(&bufferLock);
 }
 
 void Renderer::removeBuffer(uint64_t id) {
     pthread_spin_lock(&bufferLock);
     LorieBuffer* buf = LorieBufferList_findById(&addedBuffers, id);
-    if (buf)
-        // Buffer was not attached to GL yet, it is safe to release it now.
+    if (buf) {
+        LorieBuffer_removeFromList(buf);
         LorieBuffer_release(buf);
-    else {
+    } else {
         buf = LorieBufferList_findById(&buffers, id);
         if (buf) {
-            // The buffer is attached to GL so we should release it from renderer thread.
+            // The buffer is attached to GL so we should detach/release it from renderer thread.
             LorieBuffer_removeFromList(buf);
             LorieBuffer_addToList(buf, &removedBuffers);
         }
     }
-    pthread_spin_unlock(&bufferLock);
-}
-
-void Renderer::removeAllBuffers() {
-    LorieBuffer *buf = nullptr;
-
-    pthread_spin_lock(&bufferLock);
-    while ((buf = LorieBufferList_first(&addedBuffers))) {
-        // These buffers are not yet attached to GL, it is safe to release them
-        LorieBuffer_release(buf);
-    }
-    while ((buf = LorieBufferList_first(&buffers))) {
-        // These buffers are attached to GL, we must release them from renderer thread.
-        LorieBuffer_removeFromList(buf);
-        LorieBuffer_addToList(buf, &removedBuffers);
-    }
+    pthread_cond_signal(&stateCond);
     pthread_spin_unlock(&bufferLock);
 }
 
 void Renderer::setWindow(JNIEnv *env, jobject jsfc) {
     ANativeWindow* newWin = jsfc ? ANativeWindow_fromSurface(env, jsfc) : nullptr;
-    if (newWin)
-        ANativeWindow_acquire(newWin);
 
     pthread_mutex_lock(&stateLock);
-    if (newWin && pendingWin == newWin) {
+    while(windowChanged)
+        pthread_cond_wait(&stateChangeFinishCond, &stateLock);
+
+    if (newWin && win == newWin) {
         ANativeWindow_release(newWin);
         pthread_mutex_unlock(&stateLock);
         return;
     }
 
-    if (pendingWin)
-        ANativeWindow_release(pendingWin);
-
     pendingWin = newWin;
+    pendingSurface = newWin ? env->NewGlobalRef(jsfc) : nullptr;
     expectedW = expectedH = 0;
     windowChanged = TRUE;
 
-    pthread_cond_signal(stateCond);
+    pthread_cond_signal(&stateCond);
 
     // We should wait until renderer destroys EGLSurface before SurfaceCallback::surfaceDestroyed finishes
     // Otherwise we will have weird errors like
@@ -664,7 +559,7 @@ void Renderer::setWindow(JNIEnv *env, jobject jsfc) {
     pthread_mutex_unlock(&stateLock);
 }
 
-void Renderer::releaseWinAndSurface(ANativeWindow** anw, EGLSurface *esfc) {
+void Renderer::releaseWinAndSurface(ANativeWindow** anw, jobject* jsfc, EGLSurface *esfc) {
     if (esfc && *esfc && *esfc != defaultSfc) {
         // Requeue the dequeued buffer, causes flickering during window reconfiguring
         eglSwapBuffers(egl_display, *esfc);
@@ -679,46 +574,41 @@ void Renderer::releaseWinAndSurface(ANativeWindow** anw, EGLSurface *esfc) {
         ANativeWindow_release(*anw);
         *anw = defaultWin;
     }
+
+    if (jsfc && *jsfc) {
+        if (surfaceRelease)
+            rendererEnv->CallVoidMethod(*jsfc, surfaceRelease);
+        if (surfaceDestroy)
+            rendererEnv->CallVoidMethod(*jsfc, surfaceDestroy);
+        rendererEnv->ExceptionClear();
+        rendererEnv->DeleteGlobalRef(*jsfc);
+        *jsfc = nullptr;
+    }
 }
 
-void Renderer::setViewport(int x, int y, int w, int h, int ew, int eh, int hidden) {
-    withStateLock({
-        viewportX = x;
-        viewportY = y;
-        viewportW = w;
-        viewportH = h;
-        expectedW = ew;
-        expectedH = eh;
-        hiddenBottom = hidden;
-        viewportChanged = true;
-        reportedViewportX = reportedViewportY = reportedViewportW = reportedViewportH = -1;
-        reportedSourceLeft = reportedSourceTop = reportedSourceWidth = reportedSourceHeight = -1.f;
-    });
-}
-
-void Renderer::setZoom(int percent) {
-    withStateLock({
-        zoomPercent = percent < 100 ? 100 : (percent > 400 ? 400 : percent);
-        reportedViewportX = reportedViewportY = reportedViewportW = reportedViewportH = -1;
-        reportedSourceLeft = reportedSourceTop = reportedSourceWidth = reportedSourceHeight = -1.f;
-    });
-}
-
-void Renderer::setZoomAnchor(float sourceX, float sourceY, float fracX, float fracY) {
-    withStateLock({
-        pinchAnchorSourceX = sourceX;
-        pinchAnchorSourceY = sourceY;
-        pinchAnchorFracX = fracX;
-        pinchAnchorFracY = fracY;
-    });
-}
-
-void Renderer::clearZoomAnchor() {
-    withStateLock({ pinchAnchorSourceX = -1.f; });
-}
-
-void Renderer::setFollowCursorPan(bool enabled) {
-    withStateLock({ followCursorPan = enabled; });
+void Renderer::applyView() {
+    struct lorie_shared_server_state::lorie_view v = state->view;
+    pthread_mutex_lock(&stateLock);
+    viewportX = v.x;
+    viewportY = v.y;
+    viewportW = v.width;
+    viewportH = v.height;
+    expectedW = v.expectedWidth;
+    expectedH = v.expectedHeight;
+    hiddenBottom = v.hiddenBottom;
+    zoomPercent = v.zoomPercent < 100 ? 100 : (v.zoomPercent > 400 ? 400 : v.zoomPercent);
+    filtering = v.filtering;
+    pinchAnchorSourceX = v.pinchAnchorSourceX;
+    pinchAnchorSourceY = v.pinchAnchorSourceY;
+    pinchAnchorFracX = v.pinchAnchorFracX;
+    pinchAnchorFracY = v.pinchAnchorFracY;
+    followCursorPan = v.followCursorPan;
+    viewportChanged = true;
+    reportedViewportX = reportedViewportY = reportedViewportW = reportedViewportH = -1;
+    reportedSourceLeft = reportedSourceTop = reportedSourceWidth = reportedSourceHeight = -1.f;
+    state->drawRequested = true;
+    pthread_cond_signal(&stateCond);
+    pthread_mutex_unlock(&stateLock);
 }
 
 void Renderer::refreshContext() {
@@ -726,22 +616,23 @@ void Renderer::refreshContext() {
     int height = pendingWin ? ANativeWindow_getHeight(pendingWin) : 0;
     log("rendererSetWindow %p %d %d", pendingWin, width, height);
 
-    releaseWinAndSurface(&win, &sfc);
+    releaseWinAndSurface(&win, &surface, &sfc);
 
     if (pendingWin && (width <= 0 || height <= 0)) {
         log("Xlorie: We've got invalid surface. Probably it became invalid before we started working with it.\n");
-        releaseWinAndSurface(&pendingWin, nullptr);
+        releaseWinAndSurface(&pendingWin, &pendingSurface, nullptr);
     }
 
     win = pendingWin;
+    surface = pendingSurface;
     pendingWin = nullptr;
+    pendingSurface = nullptr;
     windowChanged = FALSE;
 
     if (!win) {
         win = defaultWin;
         eglMakeCurrent(egl_display, defaultSfc, defaultSfc, ctx);
-        if (state)
-            state->surfaceAvailable = false;
+        state->surfaceAvailable = false;
         notifyGpuCopyDone(); // Wake up any GPU copy stuck waiting on a surface we no longer have.
         return;
     }
@@ -751,8 +642,7 @@ void Renderer::refreshContext() {
         return vprintEglError("eglCreateWindowSurface failed", __LINE__);
 
     if (eglMakeCurrent(egl_display, sfc, sfc, ctx) != EGL_TRUE) {
-        if (state)
-            state->surfaceAvailable = false;
+        state->surfaceAvailable = false;
         notifyGpuCopyDone();
         return vprintEglError("eglMakeCurrent failed", __LINE__);
     }
@@ -760,8 +650,7 @@ void Renderer::refreshContext() {
     eglSwapInterval(egl_display, 0);
 
     // We should redraw image at least once right after surface change
-    if (state)
-        state->surfaceAvailable = state->drawRequested = state->cursor.updated = win != defaultWin;
+    state->surfaceAvailable = state->drawRequested = state->cursor.updated = win != defaultWin;
 
     glViewport(0, 0, ANativeWindow_getWidth(win), ANativeWindow_getHeight(win));
     log("Xlorie: new surface applied: %p\n", sfc);
@@ -896,9 +785,9 @@ uint64_t Renderer::applyPendingGpuCopiesLocked() {
     return lastSerial;
 }
 
-static void lockServerState(struct lorie_shared_server_state *state, int connFd) {
+static void lockServerState(struct lorie_shared_server_state *state) {
     state->rendererWaiting = TRUE;
-    lorie_mutex_lock(&state->lock, &state->lockingPid, connFd);
+    pthread_mutex_lock(&state->lock);
     __atomic_store_n(&state->rendererWaiting, 0, __ATOMIC_RELEASE);
     syscall(SYS_futex, &state->rendererWaiting, FUTEX_WAKE, 1, nullptr, nullptr, 0);
 }
@@ -910,7 +799,7 @@ void Renderer::applyPendingGpuCopies() {
     uint64_t serial;
     if (!state || state->gpuCopyQueue.readIndex == state->gpuCopyQueue.writeIndex)
         return;
-    lockServerState(state, connFd());
+    lockServerState(state);
     serial = applyPendingGpuCopiesLocked();
     if (serial) {
         EGLSync fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
@@ -921,7 +810,7 @@ void Renderer::applyPendingGpuCopies() {
         __atomic_store_n(&state->gpuCopyQueue.completedSerial, serial, __ATOMIC_RELEASE);
         notifyGpuCopyDone();
     }
-    lorie_mutex_unlock(&state->lock, &state->lockingPid);
+    pthread_mutex_unlock(&state->lock);
 }
 
 // Keeps the shown region still while the cursor stays inside it, panning only when the cursor
@@ -1061,9 +950,11 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
                    sourceLeft, sourceTop, logicalSourceWidth, logicalSourceHeight);
 
     // We should signal X server to not use root window while we actively copy it
-    lockServerState(state, connFd());
+    lockServerState(state);
     // Share this draw's flush+fence below instead of a separate round trip per frame.
     uint64_t gpuCopySerial = applyPendingGpuCopiesLocked();
+    if (state->drawRequested)
+        lorieSyncRootForGpu(desc->id);
     state->drawRequested = FALSE;
 
     LorieBuffer_bindTexture(buffer);
@@ -1076,16 +967,18 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
                (sourceLeft + sourceWidth) / (float) desc->width * xfactor,
                (sourceTop + sourceHeight) / (float) desc->height,
                lorieShouldSwizzleScreenDraw(desc->type, desc->format, LorieBuffer_isRgba(buffer)));
-    fence = eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
+    // glTexSubImage2D reads the pixels before it returns, so an fd-backed root (when no GPU copies
+    // are also in flight) is free for the X server right after the upload without a GPU fence wait.
+    fence = (desc->type == LORIEBUFFER_FD && !gpuCopySerial) ? EGL_NO_SYNC_KHR : eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
     glFlush();
 
     if (state->cursor.updated) {
         log("Xlorie: updating cursor\n");
-        lorie_mutex_lock(&state->cursor.lock, &state->cursor.lockingPid, connFd());
+        pthread_mutex_lock(&state->cursor.lock);
         state->cursor.updated = false;
         bindTexture(cursor.id);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei) state->cursor.width, (GLsizei) state->cursor.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, state->cursor.bits);
-        lorie_mutex_unlock(&state->cursor.lock, &state->cursor.lockingPid);
+        pthread_mutex_unlock(&state->cursor.lock);
     }
 
     state->cursor.moved = FALSE;
@@ -1093,13 +986,14 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
     glFlush();
 
     // Wait until root window drawing is finished before giving control back to X server
-    waitForFence(egl_display, fence, 0);
+    if (fence != EGL_NO_SYNC_KHR)
+        waitForFence(egl_display, fence, 0);
     if (gpuCopySerial) {
         __atomic_store_n(&state->gpuCopyQueue.completedSerial, gpuCopySerial, __ATOMIC_RELEASE);
         notifyGpuCopyDone();
     }
     state->waitForNextFrame = true;
-    lorie_mutex_unlock(&state->lock, &state->lockingPid);
+    pthread_mutex_unlock(&state->lock);
 
     if (eglSwapBuffers(egl_display, sfc) != EGL_TRUE)
         printEglError("Failed to swap buffers", __LINE__);
@@ -1152,18 +1046,16 @@ bool Renderer::shouldWait(bool *waitingForBuffers) {
     pthread_spin_lock(&bufferLock);
     buffersChanged = !xorg_list_is_empty(&addedBuffers) || !xorg_list_is_empty(&removedBuffers);
     pthread_spin_unlock(&bufferLock);
-    gpuCopyPending = state && state->gpuCopyQueue.readIndex != state->gpuCopyQueue.writeIndex;
-    if (stateChanged || windowChanged || buffersChanged || gpuCopyPending)
+    gpuCopyPending = state->gpuCopyQueue.readIndex != state->gpuCopyQueue.writeIndex;
+    if (windowChanged || buffersChanged || gpuCopyPending)
         // If there are pending changes we should process them immediately.
         return false;
 
-    if (state) {
-        if (lastRequestedBufferId != state->rootWindowTextureID)
-            *waitingForBuffers = false;
-        lastRequestedBufferId = state->rootWindowTextureID;
-    }
+    if (lastRequestedBufferId != state->rootWindowTextureID)
+        *waitingForBuffers = false;
+    lastRequestedBufferId = state->rootWindowTextureID;
 
-    if (!state || !state->surfaceAvailable || state->waitForNextFrame || *waitingForBuffers)
+    if (!state->surfaceAvailable || state->waitForNextFrame || *waitingForBuffers)
         // Even in the case if there are pending changes, we can not draw it without rendering surface
         return true;
 
@@ -1178,34 +1070,10 @@ bool Renderer::shouldWait(bool *waitingForBuffers) {
 void Renderer::threadLoop() {
     LorieBuffer* buf;
     bool waitingForBuffers = false;
-    while (!stopping) {
-        while (!stopping && shouldWait(&waitingForBuffers))
-            pthread_cond_wait(stateCond, &stateLock);
-        if (stopping)
-            break;
-
-        if (stateChanged) {
-            struct lorie_shared_server_state* oldState = nullptr;
-            if (state && pendingState != state)
-                oldState = state;
-
-            state = pendingState;
-            pendingState = nullptr;
-            stateChanged = false;
-            waitingForBuffers = false;
-            uploadedBufferId = ~0ULL;
-
-            if (state)
-                state->surfaceAvailable = win != defaultWin;
-            else if (win != defaultWin) {
-                glClearColor(0, 0, 0, 0);
-                glClear(GL_COLOR_BUFFER_BIT);
-                eglSwapBuffers(egl_display, sfc);
-            }
-
-            if (oldState)
-                munmap(oldState, sizeof(*oldState));
-        }
+    pthread_mutex_lock(&stateLock);
+    while (true) {
+        while (shouldWait(&waitingForBuffers))
+            pthread_cond_wait(&stateCond, &stateLock);
 
         if (windowChanged)
             refreshContext();
@@ -1219,13 +1087,13 @@ void Renderer::threadLoop() {
         }
         pthread_spin_unlock(&bufferLock);
 
-        pthread_cond_signal(&stateChangeFinishCond);
+        pthread_cond_broadcast(&stateChangeFinishCond);
         pthread_mutex_unlock(&stateLock);
 
         // Prefer a full redraw over the standalone apply below so a pending GPU copy shares one
         // lock+fence with the root/cursor draw, instead of two GPU round trips per frame.
-        bool gpuCopyPending = state && state->gpuCopyQueue.readIndex != state->gpuCopyQueue.writeIndex;
-        if (state && state->surfaceAvailable && !state->waitForNextFrame &&
+        bool gpuCopyPending = state->gpuCopyQueue.readIndex != state->gpuCopyQueue.writeIndex;
+        if (state->surfaceAvailable && !state->waitForNextFrame &&
             (state->drawRequested || state->cursor.moved || state->cursor.updated || gpuCopyPending))
             redrawLocked(&waitingForBuffers);
         else if (gpuCopyPending)
@@ -1233,39 +1101,14 @@ void Renderer::threadLoop() {
 
         pthread_spin_lock(&bufferLock);
         // Remove all buffers which were attached to GL.
-        while((buf = LorieBufferList_first(&removedBuffers)))
+        while((buf = LorieBufferList_first(&removedBuffers))) {
+            LorieBuffer_removeFromList(buf);
+            LorieBuffer_detachFromGL(buf);
             LorieBuffer_release(buf);
+        }
         pthread_spin_unlock(&bufferLock);
         pthread_mutex_lock(&stateLock);
     }
-    pthread_mutex_unlock(&stateLock);
-
-    // Runs on the renderer thread: safe to touch GL/EGL here, they are thread-affine.
-    removeAllBuffers();
-    pthread_spin_lock(&bufferLock);
-    while ((buf = LorieBufferList_first(&removedBuffers)))
-        LorieBuffer_release(buf);
-    pthread_spin_unlock(&bufferLock);
-
-    if (state) {
-        munmap(state, sizeof(*state));
-        state = nullptr;
-    }
-
-    glDeleteProgram(g_texture_program);
-    glDeleteProgram(g_texture_program_bgra);
-    glDeleteTextures(1, &cursor.id);
-    eglMakeCurrent(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-    if (sfc != defaultSfc) // defensive; setWindow(nullptr) already reverts this before onDetachedFromWindow runs
-        eglDestroySurface(egl_display, sfc);
-    eglDestroySurface(egl_display, defaultSfc);
-    eglDestroyContext(egl_display, ctx);
-    // Intentionally not calling eglTerminate(egl_display): the EGLDisplay is a process-wide
-    // driver connection, not a per-instance resource.
-    ANativeWindow_release(defaultWin);
-    munmap(stateCond, sizeof(pthread_cond_t));
-    close(stateCondFd);
-    jvm->DetachCurrentThread();
 }
 
 static GLuint loadShader(GLenum shaderType, const char* pSource) {
