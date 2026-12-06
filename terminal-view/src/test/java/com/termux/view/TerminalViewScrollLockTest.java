@@ -199,4 +199,59 @@ public class TerminalViewScrollLockTest {
         assertTrue(emulator.consumeTranscriptCleared());
         assertEquals(0, emulator.getScrollCounter());
     }
+
+    @Test
+    public void sessionSwitchAndActivityRestartRestoreCachedEmulatorTopRow() {
+        TerminalEmulator sessionOne = createEmulatorWithLines(20, 10, 30);
+        TerminalEmulator sessionTwo = createEmulatorWithLines(20, 10, 30);
+
+        sessionOne.setTopRow(-12);
+        assertEquals(-12, sessionOne.getTopRow());
+        assertEquals(0, sessionTwo.getTopRow());
+
+        // Switching to sessionTwo starts at its own cached position (0).
+        int viewTopRow = TerminalView.computeTopRowAfterSizeUpdate(
+            -12, sessionTwo.getTopRow(), 0,
+            sessionTwo.getScreen().getActiveTranscriptRows(), false, false);
+        assertEquals(0, viewTopRow);
+
+        // Switching back to sessionOne or reattaching after Activity restart restores -12.
+        viewTopRow = TerminalView.computeTopRowAfterSizeUpdate(
+            0, sessionOne.getTopRow(), 0,
+            sessionOne.getScreen().getActiveTranscriptRows(), false, false);
+        assertEquals(-12, viewTopRow);
+        assertEquals("line-9", rowText(sessionOne, viewTopRow));
+
+        // If transcript shrank while detached, cached topRow is clamped safely within history.
+        int clamped = TerminalView.computeTopRowAfterSizeUpdate(
+            0, -40, 0, 8, false, false);
+        assertEquals(-8, clamped);
+    }
+
+    @Test
+    public void softKeyboardResizePreservesScrolledTopRowEvenWithoutScrollLock() {
+        TerminalEmulator emulator = createEmulatorWithLines(20, 10, 30);
+        assertFalse(emulator.isAutoScrollDisabled());
+
+        int topRow = -12;
+        String expectedTopLine = rowText(emulator, topRow);
+
+        // Opening soft keyboard while scrolled up keeps the viewed line without SCROLL lock.
+        emulator.resize(20, 6, 10, 20);
+        topRow = TerminalView.computeTopRowAfterSizeUpdate(
+            topRow, emulator.getTopRow(), emulator.consumeLastResizeRowShift(),
+            emulator.getScreen().getActiveTranscriptRows(), true, false);
+        assertEquals(expectedTopLine, rowText(emulator, topRow));
+
+        // Closing soft keyboard restores -12 and keeps the viewed line steady.
+        emulator.resize(20, 10, 10, 20);
+        topRow = TerminalView.computeTopRowAfterSizeUpdate(
+            topRow, emulator.getTopRow(), emulator.consumeLastResizeRowShift(),
+            emulator.getScreen().getActiveTranscriptRows(), true, false);
+        assertEquals(-12, topRow);
+        assertEquals(expectedTopLine, rowText(emulator, topRow));
+
+        // When at prompt bottom (0), resizing stays at 0.
+        assertEquals(0, TerminalView.computeTopRowAfterSizeUpdate(0, 0, 4, 20, true, false));
+    }
 }

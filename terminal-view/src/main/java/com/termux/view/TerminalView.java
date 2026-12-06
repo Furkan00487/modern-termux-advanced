@@ -303,11 +303,13 @@ public final class TerminalView extends View {
      */
     public boolean attachSession(TerminalSession session) {
         if (session == mTermSession) return false;
-        mTopRow = 0;
 
         mTermSession = session;
         mEmulator = null;
         mCombiningAccent = 0;
+
+        // The emulator's cached value will be read in `updateSize()` when emulator is set.
+        setTopRow(0, false);
 
         updateSize();
 
@@ -519,7 +521,7 @@ public final class TerminalView extends View {
             }
         }
 
-        mTopRow = newTopRow;
+        setTopRow(newTopRow);
         mEmulator.clearScrollCounter();
 
         invalidate();
@@ -627,7 +629,7 @@ public final class TerminalView extends View {
                 // e.g. less, which shifts to the alt screen without mouse handling.
                 handleKeyCode(up ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN, 0);
             } else {
-                mTopRow = Math.min(0, Math.max(-(mEmulator.getScreen().getActiveTranscriptRows()), mTopRow + (up ? -1 : 1)));
+                setTopRow(Math.min(0, Math.max(-(mEmulator.getScreen().getActiveTranscriptRows()), mTopRow + (up ? -1 : 1))));
                 if (!awakenScrollBars()) invalidate();
             }
         }
@@ -1036,9 +1038,9 @@ public final class TerminalView extends View {
         int newRows = Math.max(4, (viewHeight - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing);
 
         if (mEmulator == null || (newColumns != mEmulator.mColumns || newRows != mEmulator.mRows)) {
-            boolean preserveScrollPosition = mEmulator != null && mEmulator.isAutoScrollDisabled();
+            boolean hadEmulatorBefore = mEmulator != null;
             int previousTopRow = mTopRow;
-            boolean columnsChanged = mEmulator != null && newColumns != mEmulator.mColumns;
+            boolean columnsChanged = hadEmulatorBefore && newColumns != mEmulator.mColumns;
 
             mTermSession.updateSize(newColumns, newRows, (int) mRenderer.getFontWidth(), mRenderer.getFontLineSpacing());
             mEmulator = mTermSession.getEmulator();
@@ -1051,22 +1053,35 @@ public final class TerminalView extends View {
             if (mTerminalCursorBlinkerRunnable != null)
                 mTerminalCursorBlinkerRunnable.setEmulator(mEmulator);
 
-            if (preserveScrollPosition && mEmulator != null && mEmulator.isAutoScrollDisabled()) {
+            if (mEmulator != null) {
                 int rowShift = mEmulator.consumeLastResizeRowShift();
                 int rowsInHistory = mEmulator.getScreen().getActiveTranscriptRows();
-                mTopRow = computePreservedTopRowOnResize(previousTopRow, rowShift, rowsInHistory, true, columnsChanged);
-                if (!mScroller.isFinished()) {
+                int nextTopRow = computeTopRowAfterSizeUpdate(
+                    previousTopRow, mEmulator.getTopRow(), rowShift, rowsInHistory,
+                    hadEmulatorBefore, columnsChanged);
+                setTopRow(nextTopRow);
+                if (nextTopRow < 0 && !mScroller.isFinished()) {
                     mScroller.abortAnimation();
                 }
             } else {
-                if (mEmulator != null) {
-                    mEmulator.consumeLastResizeRowShift();
-                }
-                mTopRow = 0;
+                setTopRow(0, false);
             }
             scrollTo(0, 0);
             invalidate();
         }
+    }
+
+    /**
+     * Resolve the viewport top row after {@link #updateSize()} runs, preserving the viewed line across
+     * IME resizes even without SCROLL lock and restoring the cached emulator scroll offset on session switches.
+     */
+    static int computeTopRowAfterSizeUpdate(int previousTopRow, int cachedTopRow, int rowShift, int rowsInHistory,
+                                            boolean hadEmulatorBefore, boolean columnsChanged) {
+        int baseTopRow = hadEmulatorBefore ? previousTopRow : cachedTopRow;
+        if (baseTopRow >= 0) {
+            return 0;
+        }
+        return computePreservedTopRowOnResize(baseTopRow, rowShift, rowsInHistory, true, columnsChanged);
     }
 
     /** Compute the viewport top row after a terminal resize when auto-scroll lock is active. */
@@ -1128,8 +1143,15 @@ public final class TerminalView extends View {
         return mTopRow;
     }
 
-    public void setTopRow(int mTopRow) {
-        this.mTopRow = mTopRow;
+    public void setTopRow(int topRow) {
+        setTopRow(topRow, true);
+    }
+
+    public void setTopRow(int topRow, boolean updateEmulator) {
+        mTopRow = topRow;
+        if (updateEmulator && mEmulator != null) {
+            mEmulator.setTopRow(mTopRow);
+        }
     }
 
 
