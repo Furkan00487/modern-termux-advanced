@@ -219,7 +219,6 @@ struct lorie_renderer_state {
         // We should not allow updating cursor content the same time renderer draws it.
         // locking the mutex protecting the root window can cause waiting for the frame to be drawn which is unacceptable
         pthread_mutex_t lock;
-        uint32_t xhot, yhot, width, height;
         uint32_t bits[512*512]; // 1 megabyte should be enough for any cursor up to 512x512
         // Signals to renderer to update cursor's texture or its coordinates
         volatile uint8_t updated, moved, visible;
@@ -229,7 +228,7 @@ struct lorie_renderer_state {
 /* Shared with the activity, so it must have the same layout in 32- and 64-bit processes */
 struct lorie_shared_server_state {
     struct {
-        uint32_t x, y;
+        uint32_t x, y, xhot, yhot, width, height;
     } cursor;
 
     /* Written by the activity, the renderer applies it on EVENT_VIEW_CHANGED */
@@ -257,8 +256,42 @@ struct lorie_shared_server_state {
 
 #ifdef __cplusplus
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <GLES2/gl2.h>
+#include <android/surface_control.h>
 #include "list.h"
+
+static inline __always_inline bool lorieClearJniException(JNIEnv* env) {
+    if (!env->ExceptionCheck())
+        return false;
+
+    env->ExceptionDescribe();
+    env->ExceptionClear();
+    return true;
+}
+
+class ImageWriter {
+public:
+    static void load(JNIEnv* env);
+
+    bool create(JNIEnv* env, jobject surface);
+    void close(JNIEnv* env);
+    explicit operator bool() const { return writer != nullptr; }
+
+    jobject dequeueImage(JNIEnv* env) const { return env->CallObjectMethod(writer, dequeueInputImage); }
+    void queueImage(JNIEnv* env, jobject image) const { env->CallVoidMethod(writer, queueInputImage, image); }
+    static void discardImage(JNIEnv* env, jobject image) { env->CallVoidMethod(image, closeImage); }
+
+    static void* graphicBuffer(JNIEnv* env, jobject image);
+
+private:
+    static jclass writerClass;
+    static jmethodID newInstance, closeWriter, dequeueInputImage, queueInputImage, closeImage;
+    static jmethodID getHardwareBuffer, closeHardwareBuffer;
+    static jfieldID nativeBufferField;
+
+    jobject writer = nullptr;
+};
 
 struct Renderer : lorie_renderer_state {
     EGLDisplay egl_display = EGL_NO_DISPLAY;
@@ -273,9 +306,18 @@ struct Renderer : lorie_renderer_state {
     pthread_t thread = 0;
     bool initDone = false, legacyDrawingRequired = false;
     int* gpuPresentDisabled = nullptr;
-    volatile bool windowChanged = false, viewportChanged = false;
+    volatile bool windowChanged = false, cursorSurfaceChanged = false, viewportChanged = false;
     ANativeWindow* pendingWin = nullptr;
-    jobject pendingSurface = nullptr;
+    jobject pendingSurface = nullptr, pendingCursorSurface = nullptr;
+    ImageWriter cursorWriter;
+    ASurfaceControl* cursorControl = nullptr;
+    struct {
+        void* graphicBuffer;
+        EGLImageKHR image;
+        GLuint texture;
+    } cursorTargets[4]{};
+    int nextCursorTarget = 0, drawnCursorW = -1, drawnCursorH = -1;
+    GLuint cursorFbo = 0;
     volatile int viewportX = 0, viewportY = 0, viewportW = 0, viewportH = 0, expectedW = 0, expectedH = 0;
     volatile int hiddenBottom = 0;
     volatile int zoomPercent = 100;
@@ -284,6 +326,7 @@ struct Renderer : lorie_renderer_state {
     volatile float pinchAnchorFracX = 0.5f, pinchAnchorFracY = 0.5f;
     volatile bool followCursorPan = true;
     float panSourceLeft = 0.f, panSourceTop = 0.f;
+    float drawnSourceWidth = 0.f, drawnSourceHeight = 0.f, drawnScaleX = 0.f, drawnScaleY = 0.f;
     int drawnSurfaceW = 0, drawnSurfaceH = 0;
     float hiddenPanSourceTop = -1.f; // the vertical pan of the other keyboard state, negative until there was one
     bool bottomWasHidden = false;
@@ -332,6 +375,16 @@ struct Renderer : lorie_renderer_state {
     void applyView();
     void releaseWinAndSurface(ANativeWindow** anw, jobject* jsfc, EGLSurface* esfc);
     void refreshContext();
+    void setCursorSurface(JNIEnv* env, jobject surface);
+    void closeCursorOutput();
+    void refreshCursorOutput();
+    void releaseCursorTargets();
+    void* nextCursorBuffer(int w, int h);
+    GLuint cursorTargetTexture(void* graphicBuffer);
+    bool drawCursorImage(int w, int h);
+    void updateCursor();
+    void computePan(float cursorX, float cursorY, float sourceWidth, float sourceHeight, float* left, float* top) const;
+    bool cursorNeedsRedraw() const;
     LorieBuffer* findBufferWithRetry(uint64_t id);
     uint64_t applyPendingGpuCopiesLocked();
     void applyPendingGpuCopies();
@@ -343,7 +396,6 @@ struct Renderer : lorie_renderer_state {
     void notifyGpuCopyDone() const;
     void reportViewport(int dstX, int dstY, int dstW, int dstH, float left, float top, float width, float height);
     void drawRegion(GLuint id, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint8_t flip);
-    void drawCursor(float displayWidth, float displayHeight, float sourceLeft, float sourceTop, float cursorX, float cursorY);
 };
 #endif
 

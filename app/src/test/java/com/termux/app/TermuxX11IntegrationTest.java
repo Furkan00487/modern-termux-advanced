@@ -359,7 +359,7 @@ public class TermuxX11IntegrationTest {
         assertFalse(sharedStateBlock.contains("bits[512*512]"));
         assertFalse(sharedStateBlock.contains("damagedRows"));
         assertFalse(sharedStateBlock.contains("gpuCopyQueue"));
-        assertTrue(sharedStateBlock.contains("uint32_t x, y;"));
+        assertTrue(sharedStateBlock.contains("uint32_t x, y, xhot, yhot, width, height;"));
         assertTrue(sharedStateBlock.contains("struct lorie_view {"));
 
         File initOutput = new File("../x11/src/main/cpp/lorie/InitOutput.c");
@@ -388,5 +388,51 @@ public class TermuxX11IntegrationTest {
                         && rendererSrc.contains("surfaceW != ANativeWindow_getWidth(win) || surfaceH != ANativeWindow_getHeight(win)")
                         && rendererSrc.contains("drawnSurfaceW = surfaceW;")
                         && rendererSrc.contains("drawnSurfaceH = surfaceH;"));
+    }
+
+    @Test
+    public void testCursorSurfaceSeparationContracts() throws Exception {
+        java.lang.reflect.Method aidlMethod = com.termux.x11.ICmdEntryInterface.class.getDeclaredMethod(
+                "cursorWindowChanged", android.view.Surface.class);
+        assertEquals(void.class, aidlMethod.getReturnType());
+
+        java.lang.reflect.Method entryMethod = CmdEntryPoint.class.getDeclaredMethod(
+                "cursorWindowChanged", android.view.Surface.class);
+        assertEquals(void.class, entryMethod.getReturnType());
+
+        assertEquals(android.widget.FrameLayout.class, com.termux.x11.LorieView.class.getSuperclass());
+
+        File lorieViewFile = new File("../x11/src/main/java/com/termux/x11/LorieView.java");
+        if (!lorieViewFile.exists()) lorieViewFile = new File("x11/src/main/java/com/termux/x11/LorieView.java");
+        String lorieViewSrc = new String(java.nio.file.Files.readAllBytes(lorieViewFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(lorieViewSrc.contains("class HoleSurfaceView extends SurfaceView"));
+        assertTrue(lorieViewSrc.contains("cursorPlacer"));
+        assertTrue(lorieViewSrc.contains("void placeCursor()"));
+        assertTrue(lorieViewSrc.contains("getCursorState(long ptr, int[] state)"));
+        assertTrue(lorieViewSrc.contains("activity.cursorWindowChanged("));
+
+        File mainActivityFile = new File("../x11/src/main/java/com/termux/x11/MainActivity.java");
+        if (!mainActivityFile.exists()) mainActivityFile = new File("x11/src/main/java/com/termux/x11/MainActivity.java");
+        String mainActivitySrc = new String(java.nio.file.Files.readAllBytes(mainActivityFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(mainActivitySrc.contains("void cursorWindowChanged(Surface surface)"));
+        assertTrue(mainActivitySrc.contains("service.cursorWindowChanged(surface)"));
+        assertFalse(mainActivitySrc.contains("serverStalled"));
+
+        File lorieHeader = new File("../x11/src/main/cpp/lorie/lorie.h");
+        if (!lorieHeader.exists()) lorieHeader = new File("x11/src/main/cpp/lorie/lorie.h");
+        String headerSrc = new String(java.nio.file.Files.readAllBytes(lorieHeader.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(headerSrc.contains("class ImageWriter"));
+        assertTrue(headerSrc.contains("ASurfaceControl* cursorControl"));
+        assertFalse(headerSrc.contains("void drawCursor("));
+
+        File rendererFile = new File("../x11/src/main/cpp/lorie/renderer.cpp");
+        if (!rendererFile.exists()) rendererFile = new File("x11/src/main/cpp/lorie/renderer.cpp");
+        String rendererSrc = new String(java.nio.file.Files.readAllBytes(rendererFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(rendererSrc.contains("sizeof(lorie_shared_server_state) == 116"));
+        assertTrue(rendererSrc.contains("ASurfaceControl_createFromWindow"));
+        assertTrue(rendererSrc.contains("void Renderer::updateCursor()"));
+        assertTrue(rendererSrc.contains("bool Renderer::cursorNeedsRedraw()"));
+        assertTrue(rendererSrc.contains("else if (gpuCopyPending)"));
+        assertFalse(rendererSrc.contains("Renderer::drawCursor("));
     }
 }

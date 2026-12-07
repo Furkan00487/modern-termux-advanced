@@ -742,6 +742,20 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    void cursorWindowChanged(Surface surface) {
+        if (service == null) {
+            surfacePending = true;
+            return;
+        }
+
+        try {
+            service.cursorWindowChanged(surface);
+        } catch (RemoteException e) {
+            surfacePending = true;
+            Log.e("MainActivity", "Failed to hand the cursor surface over to the X server", e);
+        }
+    }
+
     @Keep
     void onServerHeartbeat(long timestamp) {
         lastServerHeartbeat = timestamp;

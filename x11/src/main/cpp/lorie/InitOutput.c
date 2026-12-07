@@ -471,14 +471,14 @@ static void lorieSetCursor(DeviceIntPtr pDev, unused ScreenPtr pScr, CursorPtr p
 
     pthread_mutex_lock(&pvfb->state->cursor.lock);
     if (pCurs && bits) {
-        pvfb->state->cursor.xhot = bits->xhot;
-        pvfb->state->cursor.yhot = bits->yhot;
-        pvfb->state->cursor.width = bits->width;
-        pvfb->state->cursor.height = bits->height;
+        pvfb->shared->cursor.xhot = bits->xhot;
+        pvfb->shared->cursor.yhot = bits->yhot;
+        pvfb->shared->cursor.width = bits->width;
+        pvfb->shared->cursor.height = bits->height;
         lorieConvertCursor(pCurs, pvfb->state->cursor.bits);
     } else {
-        pvfb->state->cursor.xhot = pvfb->state->cursor.yhot = 0;
-        pvfb->state->cursor.width = pvfb->state->cursor.height = 0;
+        pvfb->shared->cursor.xhot = pvfb->shared->cursor.yhot = 0;
+        pvfb->shared->cursor.width = pvfb->shared->cursor.height = 0;
     }
     pvfb->state->cursor.updated = true;
     pthread_mutex_unlock(&pvfb->state->cursor.lock);
