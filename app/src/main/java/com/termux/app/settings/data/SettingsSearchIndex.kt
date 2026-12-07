@@ -543,6 +543,19 @@ object SettingsSearchIndex {
         )
         add(
             SettingsSearchEntry(
+                key = "invertScrolling",
+                title = context.getString(X11R.string.lorie_pref_invertScrolling),
+                summary = context.getString(X11R.string.lorie_pref_invertScrolling_summary),
+                section = SettingsSection.X11,
+                categoryTitle = pointerCat,
+                targetRoute = SettingsRoute.X11Pointer,
+                controlType = SearchControlType.SWITCH,
+                currentBoolean = x11.invertScrolling,
+                keywords = "invert scroll scrolling mouse wheel touchpad kaydırma ters fare tekerlek",
+            ),
+        )
+        add(
+            SettingsSearchEntry(
                 key = "ignoreGamepadEvents",
                 title = context.getString(X11R.string.lorie_pref_ignoreGamepadEvents),
                 summary = context.getString(X11R.string.lorie_pref_ignoreGamepadEvents_summary),

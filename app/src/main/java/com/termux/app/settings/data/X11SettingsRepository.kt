@@ -128,6 +128,7 @@ data class X11SettingsUiState(
     val transformCapturedPointer: String = "no",
     val capturedPointerSpeedFactor: Int = 100,
     val tapToMove: Boolean = true,
+    val invertScrolling: Boolean = false,
     val ignoreGamepadEvents: Boolean = false,
     val zoomFollowsCursor: Boolean = true,
 
@@ -335,6 +336,7 @@ class X11SettingsRepository(
             transformCapturedPointer = prefs.transformCapturedPointer.get(),
             capturedPointerSpeedFactor = prefs.capturedPointerSpeedFactor.get(),
             tapToMove = prefs.tapToMove.get(),
+            invertScrolling = prefs.invertScrolling.get(),
             ignoreGamepadEvents = prefs.ignoreGamepadEvents.get(),
             zoomFollowsCursor = prefs.zoomFollowsCursor.get(),
             showAdditionalKbd = prefs.showAdditionalKbd.get(),

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
@@ -364,7 +365,7 @@ fun X11PointerScreen(
     var activeChoice by remember { mutableStateOf<ChoiceDialogState?>(null) }
 
     val touchCount = 3 + if (state.stylusAvailable) 3 else 0
-    val mouseCount = 5 + if (state.pointerCaptureAvailable) 1 else 0
+    val mouseCount = 6 + if (state.pointerCaptureAvailable) 1 else 0
 
     Scaffold(
         modifier = modifier
@@ -510,6 +511,15 @@ fun X11PointerScreen(
                             checked = state.tapToMove,
                             onCheckedChange = { onSetBoolean("tapToMove", it) },
                             icon = Icons.Rounded.TouchApp,
+                            index = idx++,
+                            count = mouseCount,
+                        )
+                        ExpressiveSwitchRow(
+                            title = stringResource(X11R.string.lorie_pref_invertScrolling),
+                            summary = stringResource(X11R.string.lorie_pref_invertScrolling_summary),
+                            checked = state.invertScrolling,
+                            onCheckedChange = { onSetBoolean("invertScrolling", it) },
+                            icon = Icons.Rounded.SwapVert,
                             index = idx++,
                             count = mouseCount,
                         )
