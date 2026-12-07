@@ -284,6 +284,7 @@ struct Renderer : lorie_renderer_state {
     volatile float pinchAnchorFracX = 0.5f, pinchAnchorFracY = 0.5f;
     volatile bool followCursorPan = true;
     float panSourceLeft = 0.f, panSourceTop = 0.f;
+    int drawnSurfaceW = 0, drawnSurfaceH = 0;
     float hiddenPanSourceTop = -1.f; // the vertical pan of the other keyboard state, negative until there was one
     bool bottomWasHidden = false;
     JNIEnv* rendererEnv = nullptr;

@@ -371,4 +371,22 @@ public class TermuxX11IntegrationTest {
         assertTrue(initSrc.contains("pvfb->shared->cursor.x = x;"));
         assertTrue(initSrc.contains("lorieStartRenderer(lorieScreen.shared, &lorieScreen.state, &lorieScreen.gpuPresentDisabled)"));
     }
+
+    @Test
+    public void testRendererRedrawsOnSurfaceResizeMismatch() throws Exception {
+        File lorieHeader = new File("../x11/src/main/cpp/lorie/lorie.h");
+        if (!lorieHeader.exists()) lorieHeader = new File("x11/src/main/cpp/lorie/lorie.h");
+        String headerSrc = new String(java.nio.file.Files.readAllBytes(lorieHeader.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue("Renderer tracks drawn surface dimensions",
+                headerSrc.contains("int drawnSurfaceW = 0, drawnSurfaceH = 0;"));
+
+        File rendererFile = new File("../x11/src/main/cpp/lorie/renderer.cpp");
+        if (!rendererFile.exists()) rendererFile = new File("x11/src/main/cpp/lorie/renderer.cpp");
+        String rendererSrc = new String(java.nio.file.Files.readAllBytes(rendererFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue("redrawLocked requests another frame when surface size changes or ANativeWindow resized mid-draw",
+                rendererSrc.contains("surfaceW != drawnSurfaceW || surfaceH != drawnSurfaceH")
+                        && rendererSrc.contains("surfaceW != ANativeWindow_getWidth(win) || surfaceH != ANativeWindow_getHeight(win)")
+                        && rendererSrc.contains("drawnSurfaceW = surfaceW;")
+                        && rendererSrc.contains("drawnSurfaceH = surfaceH;"));
+    }
 }
