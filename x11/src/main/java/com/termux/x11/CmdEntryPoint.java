@@ -27,6 +27,7 @@ import dalvik.annotation.optimization.CriticalNative;
 import java.io.File;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -48,6 +49,15 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
      * @param args The command-line arguments
      */
     public static void main(String[] args) {
+        try {
+            Method setExitWithoutCleanup = Class.forName("com.android.internal.os.RuntimeInit")
+                    .getDeclaredMethod("nativeSetExitWithoutCleanup", boolean.class);
+            setExitWithoutCleanup.setAccessible(true);
+            setExitWithoutCleanup.invoke(null, true);
+        } catch (ReflectiveOperationException e) {
+            Log.e("CmdEntryPoint", "Failed to disable static destructors at exit", e);
+        }
+
         initEntryPoint();
         final String[] effectiveArgs = appendHardwareAccelArgs(args, hardwareAccelerationEnabled);
         android.util.Log.i("CmdEntryPoint", "commit " + BuildConfig.COMMIT);
