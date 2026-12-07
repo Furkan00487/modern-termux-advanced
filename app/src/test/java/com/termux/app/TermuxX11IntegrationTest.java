@@ -222,8 +222,8 @@ public class TermuxX11IntegrationTest {
 
     @Test
     public void testInitOutputUsesDri3FlipAndCpuFallbackSafetyHelpers() throws Exception {
-        File initOutput = new File("../x11/src/main/cpp/lorie/InitOutput.c");
-        if (!initOutput.exists()) initOutput = new File("x11/src/main/cpp/lorie/InitOutput.c");
+        File initOutput = new File("../x11/src/main/cpp/lorie/xserver/InitOutput.c");
+        if (!initOutput.exists()) initOutput = new File("x11/src/main/cpp/lorie/xserver/InitOutput.c");
         assertTrue("InitOutput.c exists", initOutput.exists());
         String initSrc = new String(java.nio.file.Files.readAllBytes(initOutput.toPath()), java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(initSrc.contains("lorieCanFlipBuffer"));
@@ -306,8 +306,8 @@ public class TermuxX11IntegrationTest {
         assertTrue(headerSrc.contains("lorieNotifyGpuCopyDone"));
         assertTrue(headerSrc.contains("damagedRows"));
 
-        File initOutput = new File("../x11/src/main/cpp/lorie/InitOutput.c");
-        if (!initOutput.exists()) initOutput = new File("x11/src/main/cpp/lorie/InitOutput.c");
+        File initOutput = new File("../x11/src/main/cpp/lorie/xserver/InitOutput.c");
+        if (!initOutput.exists()) initOutput = new File("x11/src/main/cpp/lorie/xserver/InitOutput.c");
         String initSrc = new String(java.nio.file.Files.readAllBytes(initOutput.toPath()), java.nio.charset.StandardCharsets.UTF_8);
         assertFalse(initSrc.contains("PTHREAD_PROCESS_SHARED"));
         assertFalse(initSrc.contains("lorie_mutex_"));
@@ -362,8 +362,8 @@ public class TermuxX11IntegrationTest {
         assertTrue(sharedStateBlock.contains("uint32_t x, y, xhot, yhot, width, height;"));
         assertTrue(sharedStateBlock.contains("struct lorie_view {"));
 
-        File initOutput = new File("../x11/src/main/cpp/lorie/InitOutput.c");
-        if (!initOutput.exists()) initOutput = new File("x11/src/main/cpp/lorie/InitOutput.c");
+        File initOutput = new File("../x11/src/main/cpp/lorie/xserver/InitOutput.c");
+        if (!initOutput.exists()) initOutput = new File("x11/src/main/cpp/lorie/xserver/InitOutput.c");
         String initSrc = new String(java.nio.file.Files.readAllBytes(initOutput.toPath()), java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(initSrc.contains("struct lorie_shared_server_state* shared;"));
         assertTrue(initSrc.contains("struct lorie_renderer_state* state;"));
