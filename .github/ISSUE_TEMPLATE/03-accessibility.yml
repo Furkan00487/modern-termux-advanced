@@ -1,0 +1,57 @@
+name: "Accessibility report"
+description: "Report an accessibility barrier, missing label, focus issue, or contrast problem"
+title: "[Accessibility]: "
+labels: ["accessibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to report accessibility barriers in Modern Termux Advanced (for example: TalkBack label gaps, keyboard navigation issues, focus traps, or contrast problems).
+        See [ACCESSIBILITY.md](https://github.com/Furkan00487/modern-termux-advanced/blob/master/ACCESSIBILITY.md) for current implementation scope and known limitations.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Concise description of the barrier and which screen, dialog, or workflow it affects.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the actions or navigation steps needed to reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: Describe the expected accessible behavior (announcement, focus movement, contrast, or input handling).
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Describe what currently happens instead. Attach screenshots or recordings if useful.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment details
+      description: Provide relevant device and assistive technology details (leave blank anything unknown).
+      value: |
+        * App version and ABI:
+        * Android OS version:
+        * Device model:
+        * Assistive technology or input hardware (e.g. TalkBack version, physical keyboard, switch):
+    validations:
+      required: true
+  - type: checkboxes
+    id: code-of-conduct
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I agree to follow this project's [Code of Conduct](https://github.com/Furkan00487/modern-termux-advanced/blob/master/CODE_OF_CONDUCT.md).
+          required: true

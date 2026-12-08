@@ -15,7 +15,7 @@ If you discover a security vulnerability in Modern Termux, please report it resp
 
 ### How to report
 
-1. Open a confidential report via [GitHub Private Vulnerability Reporting](https://github.com/Furkan00487/modern-termux/security/advisories/new).
+1. Open a confidential report via [GitHub Private Vulnerability Reporting](https://github.com/Furkan00487/modern-termux-advanced/security/advisories/new).
 2. If the advisory tab is unavailable, contact via email at `furkan00487@users.noreply.github.com` with the subject `[SECURITY] Modern Termux Vulnerability`.
 
 ### What to include
