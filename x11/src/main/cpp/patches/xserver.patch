@@ -306,7 +306,7 @@
      if (*type == 'r') {
          iop = fdopen(pdes[0], type);
          close(pdes[1]);
-@@ -1628,6 +1684,8 @@
+@@ -1641,6 +1697,8 @@
          pid = waitpid(cur->pid, &pstat, 0);
      } while (pid == -1 && errno == EINTR);
  
