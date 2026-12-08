@@ -183,7 +183,10 @@ static ANativeWindow* createDefaultWindow(JNIEnv* env) {
     if (__builtin_available(android 24, *)) {
         AImageReader* reader = nullptr; // Never released, lives as long as the renderer does, same as the window
         ANativeWindow* win = nullptr;
-        if (AImageReader_new(1, 1, AIMAGE_FORMAT_RGBA_8888, 2, &reader) != AMEDIA_OK) {
+        // On API 24-25 AImageReader cannot be created with RGBA. With a JVM the window then comes from a SurfaceTexture below,
+        // without one YUV is used only for that reason.
+        int32_t format = env || android_get_device_api_level() >= 26 ? AIMAGE_FORMAT_RGBA_8888 : AIMAGE_FORMAT_YUV_420_888;
+        if (AImageReader_new(1, 1, format, 2, &reader) != AMEDIA_OK) {
             log("Failed to initialise ImageReader");
         } else {
             AImageReader_ImageListener listener = { .context = nullptr, .onImageAvailable = [](void* context, AImageReader* reader) {
@@ -203,6 +206,8 @@ static ANativeWindow* createDefaultWindow(JNIEnv* env) {
         if (win)
             return win;
     }
+    if (!env)
+        return nullptr;
 
     jclass surfaceTextureClass = env->FindClass("android/graphics/SurfaceTexture");
     jclass surfaceClass = env->FindClass("android/view/Surface");
@@ -226,7 +231,7 @@ static ANativeWindow* createDefaultWindow(JNIEnv* env) {
 
 void* Renderer::initThread() {
     JavaVMAttachArgs attachArgs = { JNI_VERSION_1_6, "LorieRendererThread", nullptr };
-    bool ready = jvm->AttachCurrentThread(&rendererEnv, &attachArgs) == JNI_OK;
+    bool ready = !jvm || jvm->AttachCurrentThread(&rendererEnv, &attachArgs) == JNI_OK;
     if (!ready)
         log("Failed to attach renderer thread to JVM");
 
@@ -247,10 +252,12 @@ bool Renderer::initGl() {
     EGLint numConfigs;
     EGLint *const alphaAttrib = &configAttribs[11];
 
-    jclass surfaceClass = rendererEnv->FindClass("android/view/Surface");
-    surfaceRelease = surfaceClass ? rendererEnv->GetMethodID(surfaceClass, "release", "()V") : nullptr;
-    surfaceDestroy = surfaceClass ? rendererEnv->GetMethodID(surfaceClass, "destroy", "()V") : nullptr;
-    rendererEnv->ExceptionClear();
+    if (rendererEnv) {
+        jclass surfaceClass = rendererEnv->FindClass("android/view/Surface");
+        surfaceRelease = surfaceClass ? rendererEnv->GetMethodID(surfaceClass, "release", "()V") : nullptr;
+        surfaceDestroy = surfaceClass ? rendererEnv->GetMethodID(surfaceClass, "destroy", "()V") : nullptr;
+        rendererEnv->ExceptionClear();
+    }
 
     egl_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (egl_display == EGL_NO_DISPLAY)
@@ -635,22 +642,15 @@ void Renderer::removeBuffer(uint64_t id) {
     pthread_spin_unlock(&bufferLock);
 }
 
-void Renderer::setWindow(JNIEnv *env, jobject jsfc) {
-    ANativeWindow* newWin = jsfc ? ANativeWindow_fromSurface(env, jsfc) : nullptr;
-
+void Renderer::setWindow(ANativeWindow* newWin, jobject jsfc) {
     pthread_mutex_lock(&stateLock);
     while(windowChanged)
         pthread_cond_wait(&stateChangeFinishCond, &stateLock);
 
-    if (newWin && win == newWin) {
-        ANativeWindow_release(newWin);
-        pthread_mutex_unlock(&stateLock);
-        return;
-    }
-
+    if (!newWin || win != newWin)
+        expectedW = expectedH = 0;
     pendingWin = newWin;
-    pendingSurface = newWin ? env->NewGlobalRef(jsfc) : nullptr;
-    expectedW = expectedH = 0;
+    pendingSurface = jsfc;
     windowChanged = TRUE;
 
     pthread_cond_signal(&stateCond);
@@ -719,6 +719,16 @@ void Renderer::applyView() {
 }
 
 void Renderer::refreshContext() {
+    if (pendingWin && pendingWin == win) {
+        ANativeWindow_release(pendingWin);
+        if (pendingSurface)
+            rendererEnv->DeleteGlobalRef(pendingSurface);
+        pendingWin = nullptr;
+        pendingSurface = nullptr;
+        windowChanged = FALSE;
+        return;
+    }
+
     int width = pendingWin ? ANativeWindow_getWidth(pendingWin) : 0;
     int height = pendingWin ? ANativeWindow_getHeight(pendingWin) : 0;
     log("rendererSetWindow %p %d %d", pendingWin, width, height);
