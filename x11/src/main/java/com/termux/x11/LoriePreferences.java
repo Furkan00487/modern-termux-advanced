@@ -286,10 +286,12 @@ public class LoriePreferences extends ComponentActivity {
                 String[] v;
                 while (scanner.hasNextLine()) {
                     line = scanner.nextLine();
+                    if (line.isEmpty())
+                        continue;
                     if (!line.contains("="))
                         help();
 
-                    v = line.split("=");
+                    v = line.split("=", 2);
                     if (v[0].startsWith("\"") && v[0].endsWith("\""))
                         v[0] = v[0].substring(1, v[0].length() - 1);
                     if (v[1].startsWith("\"") && v[1].endsWith("\""))
@@ -302,7 +304,7 @@ public class LoriePreferences extends ComponentActivity {
                 if ("list".equals(a)) {
                     i.putExtra("list", "");
                 } else if (a != null && a.contains(":")) {
-                    String[] v = a.split(":");
+                    String[] v = a.split(":", 2);
                     i.putExtra(v[0], v[1]);
                 } else
                     help();

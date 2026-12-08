@@ -261,6 +261,7 @@ struct lorie_shared_server_state {
 #include <GLES2/gl2.h>
 #include <android/surface_control.h>
 #include "list.h"
+#include "utils.h"
 
 static inline __always_inline bool lorieClearJniException(JNIEnv* env) {
     if (!env->ExceptionCheck())
@@ -308,12 +309,13 @@ struct Renderer : lorie_renderer_state {
     bool initDone = false, legacyDrawingRequired = false;
     int* gpuPresentDisabled = nullptr;
     volatile bool windowChanged = false, cursorSurfaceChanged = false, viewportChanged = false;
-    ANativeWindow* pendingWin = nullptr;
-    jobject pendingSurface = nullptr, pendingCursorSurface = nullptr;
+    ANativeWindow* pendingWin = nullptr, *pendingCursorWindow = nullptr, *cursorWindow = nullptr;
+    jobject pendingSurface = nullptr, pendingCursorSurface = nullptr, cursorSurface = nullptr;
     ImageWriter cursorWriter;
+    SurfaceQueue cursorQueue;
     ASurfaceControl* cursorControl = nullptr;
     struct {
-        void* graphicBuffer;
+        void* buffer;
         EGLImageKHR image;
         GLuint texture;
     } cursorTargets[4]{};
@@ -376,12 +378,12 @@ struct Renderer : lorie_renderer_state {
     void applyView();
     void releaseWinAndSurface(ANativeWindow** anw, jobject* jsfc, EGLSurface* esfc);
     void refreshContext();
-    void setCursorSurface(JNIEnv* env, jobject surface);
+    void setCursorWindow(ANativeWindow* window, jobject surface);
     void closeCursorOutput();
     void refreshCursorOutput();
     void releaseCursorTargets();
     void* nextCursorBuffer(int w, int h);
-    GLuint cursorTargetTexture(void* graphicBuffer);
+    GLuint cursorTargetTexture(void* buffer);
     bool drawCursorImage(int w, int h);
     void updateCursor();
     void computePan(float cursorX, float cursorY, float sourceWidth, float sourceHeight, float* left, float* top) const;

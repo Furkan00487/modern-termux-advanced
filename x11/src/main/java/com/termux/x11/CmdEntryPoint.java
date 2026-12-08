@@ -115,42 +115,55 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
                 Log.i("Broadcast", "Context is null, falling back to manual broadcasting");
             else
                 Log.e("Broadcast", "Falling back to manual broadcasting, failed to broadcast intent through Context:", e);
+            sendBroadcastManually(intent);
+        }
+    }
 
-            String packageName;
+    private static void sendBroadcastManually(Intent intent) {
+        String packageName;
+        try {
+            packageName = android.app.ActivityThread.getPackageManager().getPackagesForUid(getuid())[0];
+        } catch (RemoteException ex) {
+            throw new RuntimeException(ex);
+        }
+        IActivityManager am;
+        try {
+            //noinspection JavaReflectionMemberAccess
+            am = (IActivityManager) android.app.ActivityManager.class
+                    .getMethod("getService")
+                    .invoke(null);
+        } catch (Exception e2) {
             try {
-                packageName = android.app.ActivityThread.getPackageManager().getPackagesForUid(getuid())[0];
-            } catch (RemoteException ex) {
-                throw new RuntimeException(ex);
-            }
-            IActivityManager am;
-            try {
-                //noinspection JavaReflectionMemberAccess
-                am = (IActivityManager) android.app.ActivityManager.class
-                        .getMethod("getService")
+                am = (IActivityManager) Class.forName("android.app.ActivityManagerNative")
+                        .getMethod("getDefault")
                         .invoke(null);
-            } catch (Exception e2) {
-                try {
-                    am = (IActivityManager) Class.forName("android.app.ActivityManagerNative")
-                            .getMethod("getDefault")
-                            .invoke(null);
-                } catch (Exception e3) {
-                    throw new RuntimeException(e3);
-                }
+            } catch (Exception e3) {
+                throw new RuntimeException(e3);
             }
+        }
 
-            assert am != null;
-            IIntentSender sender = am.getIntentSender(1, packageName, null, null, 0, new Intent[] { intent },
-                    null, PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_ONE_SHOT, null, 0);
-            try {
-                //noinspection JavaReflectionMemberAccess
-                IIntentSender.class
-                        .getMethod("send", int.class, Intent.class, String.class, IBinder.class, IIntentReceiver.class, String.class, Bundle.class)
-                        .invoke(sender, 0, intent, null, null, new IIntentReceiver.Stub() {
-                            @Override public void performReceive(Intent i, int r, String d, Bundle e, boolean o, boolean s, int a) {}
-                        }, null, null);
-            } catch (Exception ex) {
-                throw new RuntimeException(ex);
+        assert am != null;
+        IIntentSender sender = am.getIntentSender(1, packageName, null, null, 0, new Intent[] { intent },
+                null, PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_ONE_SHOT, null, 0);
+        IIntentReceiver receiver = new IIntentReceiver.Stub() {
+            @Override public void performReceive(Intent i, int r, String d, Bundle e, boolean o, boolean s, int a) {}
+        };
+        // The signature differs between Android versions (7.x has no whitelist token), so arguments go by parameter type.
+        try {
+            for (Method send : IIntentSender.class.getMethods()) {
+                if (!"send".equals(send.getName()))
+                    continue;
+                Class<?>[] types = send.getParameterTypes();
+                Object[] args = new Object[types.length];
+                for (int i = 0; i < types.length; i++)
+                    args[i] = types[i].isPrimitive() ? java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(types[i], 1), 0)
+                            : types[i] == Intent.class ? intent : types[i] == IIntentReceiver.class ? receiver : null;
+                send.invoke(sender, args);
+                return;
             }
+            throw new NoSuchMethodException("IIntentSender.send");
+        } catch (Exception ex) {
+            throw new RuntimeException(ex);
         }
     }
 

@@ -764,12 +764,13 @@ void Renderer::refreshContext() {
     log("Xlorie: new surface applied: %p\n", sfc);
 }
 
-void Renderer::setCursorSurface(JNIEnv* env, jobject surface) {
+void Renderer::setCursorWindow(ANativeWindow* window, jobject surface) {
     pthread_mutex_lock(&stateLock);
     while(cursorSurfaceChanged)
         pthread_cond_wait(&stateChangeFinishCond, &stateLock);
 
-    pendingCursorSurface = surface ? env->NewGlobalRef(surface) : nullptr;
+    pendingCursorWindow = window;
+    pendingCursorSurface = surface;
     cursorSurfaceChanged = true;
     pthread_cond_signal(&stateCond);
 
@@ -785,9 +786,9 @@ void Renderer::releaseCursorTargets() {
             eglDestroyImageKHR(egl_display, target.image);
         if (target.texture)
             glDeleteTextures(1, &target.texture);
-        if (cursorControl && target.graphicBuffer)
+        if (cursorControl && target.buffer)
             if (__builtin_available(android 26, *))
-                AHardwareBuffer_release((AHardwareBuffer*) target.graphicBuffer);
+                AHardwareBuffer_release((AHardwareBuffer*) target.buffer);
         target = {};
     }
     nextCursorTarget = 0;
@@ -800,7 +801,7 @@ void* Renderer::nextCursorBuffer(int w, int h) {
     w = (w + 31) / 32 * 32;
     h = (h + 31) / 32 * 32;
     AHardwareBuffer_Desc desc = {};
-    auto* buffer = (AHardwareBuffer*) cursorTargets[nextCursorTarget].graphicBuffer;
+    auto* buffer = (AHardwareBuffer*) cursorTargets[nextCursorTarget].buffer;
     if (buffer)
         AHardwareBuffer_describe(buffer, &desc);
     if (buffer && ((int) desc.width != w || (int) desc.height != h)) {
@@ -830,6 +831,7 @@ void* Renderer::nextCursorBuffer(int w, int h) {
 void Renderer::closeCursorOutput() {
     releaseCursorTargets();
     cursorWriter.close(rendererEnv);
+    cursorQueue.close();
     if (cursorControl) {
         if (__builtin_available(android 29, *)) {
             ASurfaceTransaction* transaction = ASurfaceTransaction_create();
@@ -840,24 +842,25 @@ void Renderer::closeCursorOutput() {
         }
         cursorControl = nullptr;
     }
+    releaseWinAndSurface(&cursorWindow, &cursorSurface, nullptr);
+    cursorWindow = nullptr;
 }
 
-// ImageWriter leaks its surface on Android 15 QPR1 and newer, so a child layer is used from API 29.
+// A child layer is used from API 29; below that SurfaceQueue avoids ImageWriter surface leaks, keeping ImageWriter as a final fallback.
 void Renderer::refreshCursorOutput() {
     closeCursorOutput();
 
-    if (pendingCursorSurface) {
-        if (__builtin_available(android 29, *)) {
-            ANativeWindow* window = ANativeWindow_fromSurface(rendererEnv, pendingCursorSurface);
-            if (window) {
-                cursorControl = ASurfaceControl_createFromWindow(window, "cursor");
-                ANativeWindow_release(window);
-            }
-        }
+    cursorWindow = pendingCursorWindow;
+    cursorSurface = pendingCursorSurface;
+    pendingCursorWindow = nullptr;
+    pendingCursorSurface = nullptr;
+    if (cursorWindow) {
+        if (__builtin_available(android 29, *))
+            cursorControl = ASurfaceControl_createFromWindow(cursorWindow, "cursor");
         if (!cursorControl)
-            cursorWriter.create(rendererEnv, pendingCursorSurface);
-        rendererEnv->DeleteGlobalRef(pendingCursorSurface);
-        pendingCursorSurface = nullptr;
+            cursorQueue.create(cursorWindow);
+        if (!cursorControl && !cursorQueue && cursorSurface)
+            cursorWriter.create(rendererEnv, cursorSurface);
     }
 
     cursorSurfaceChanged = false;
@@ -877,30 +880,31 @@ static EGLClientBuffer graphicBufferToClientBuffer(void* graphicBuffer) {
     return nullptr;
 }
 
-GLuint Renderer::cursorTargetTexture(void* graphicBuffer) {
+GLuint Renderer::cursorTargetTexture(void* buffer) {
     const EGLint imageAttributes[] = { EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE };
-    EGLClientBuffer clientBuffer;
+    EGLClientBuffer clientBuffer = buffer;
 
     for (auto& target : cursorTargets)
-        if (target.graphicBuffer == graphicBuffer)
+        if (target.buffer == buffer)
             return target.texture;
 
     for (auto& target : cursorTargets) {
-        if (target.graphicBuffer)
+        if (target.buffer)
             continue;
 
-        if (!(clientBuffer = graphicBufferToClientBuffer(graphicBuffer)) ||
-            (target.image = eglCreateImageKHR(egl_display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer, imageAttributes)) == EGL_NO_IMAGE_KHR)
+        if ((cursorControl || cursorWriter) && !(clientBuffer = graphicBufferToClientBuffer(buffer)))
+            return 0;
+        if ((target.image = eglCreateImageKHR(egl_display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer, imageAttributes)) == EGL_NO_IMAGE_KHR)
             return 0;
 
-        target.graphicBuffer = graphicBuffer;
+        target.buffer = buffer;
         glGenTextures(1, &target.texture);
         glBindTexture(GL_TEXTURE_2D, target.texture);
         glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, target.image);
         return target.texture;
     }
 
-    loge("Xlorie: the cursor ImageWriter cycles more than %zu buffers", sizeof(cursorTargets) / sizeof(cursorTargets[0]));
+    loge("Xlorie: the cursor surface cycles more than %zu buffers", sizeof(cursorTargets) / sizeof(cursorTargets[0]));
     return 0;
 }
 
@@ -916,6 +920,8 @@ bool Renderer::drawCursorImage(int w, int h) {
 
     if (cursorControl)
         buffer = nextCursorBuffer(w, h);
+    else if (cursorQueue)
+        buffer = cursorQueue.dequeue();
     else if ((image = cursorWriter.dequeueImage(env)))
         buffer = ImageWriter::graphicBuffer(env, image);
     if (buffer)
@@ -940,9 +946,14 @@ bool Renderer::drawCursorImage(int w, int h) {
         waitForFence(egl_display, eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr), EGL_SYNC_FLUSH_COMMANDS_BIT_KHR);
         if (cursorControl)
             showCursorBuffer(cursorControl, (AHardwareBuffer*) buffer);
-        else
+        else if (cursorQueue) {
+            if (!cursorQueue.queue(buffer))
+                texture = 0;
+        } else
             cursorWriter.queueImage(env, image);
-    } else if (image)
+    } else if (cursorQueue && buffer)
+        cursorQueue.cancel(buffer);
+    else if (image)
         ImageWriter::discardImage(env, image);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
@@ -955,7 +966,7 @@ bool Renderer::drawCursorImage(int w, int h) {
 
 void Renderer::updateCursor() {
     cursor.moved = FALSE;
-    if (!cursorWriter && !cursorControl) {
+    if (!cursorWriter && !cursorControl && !cursorQueue) {
         cursor.updated = FALSE;
         return;
     }

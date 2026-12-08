@@ -1,6 +1,9 @@
 #include <elf.h>
+#include <poll.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+#include <android/hardware_buffer.h>
 #include "utils.h"
 
 const ElfW(Dyn) *dynamicSection(const dl_phdr_info *info) {
@@ -92,46 +95,83 @@ found:
 
 static struct {
     void **vtable;
+    int (*connect)(void *self, int api);
     int (*disconnect)(void *self, int api, int mode);
+    int (*setBuffersFormat)(void *self, int format);
+    int (*setUsage32)(void *self, uint32_t usage);
+    int (*setUsage64)(void *self, uint64_t usage);
+    int (*setSwapInterval)(void *self, int interval);
+    int (*dequeueBuffer)(void *self, void **buffer, int *fence);
+    int (*queueBuffer)(void *self, void *buffer, int fence);
+    int (*cancelBuffer)(void *self, void *buffer, int fence);
 } gui;
 
-/* Resolves the android::Surface methods in the libgui the process already has; returns whether disconnectWindow can work */
-static bool loadGui() {
-    static int loaded = -1;
-    if (loaded != -1)
-        return loaded != 0;
+/* Resolves the android::Surface methods in the libgui the process already has; returns whether the requested capability set is ready */
+static bool loadGui(bool requireQueue) {
+    static int disconnectReady = -1, queueReady = -1;
+    if (disconnectReady != -1)
+        return (requireQueue ? queueReady : disconnectReady) != 0;
 
-    static char missing[256];
-    missing[0] = '\0';
+    static char missingDisconnect[256], missingQueue[512];
+    missingDisconnect[0] = '\0';
+    missingQueue[0] = '\0';
     bool present = forEachLibrary("libgui.so", [](const dl_phdr_info *library) {
-#define F(field, type, ...) \
+#define F(field, type, req, ...) \
         do { \
             const char *candidates[] = { __VA_ARGS__ }; \
             for (const char *name : candidates) \
                 if (!*(void**) &gui.field) \
                     *(void**) &gui.field = findSymbol(library, name, type); \
-            if (!gui.field) { \
-                strlcat(missing, " ", sizeof(missing)); \
-                strlcat(missing, candidates[0], sizeof(missing)); \
+            if (!gui.field && (req) == 1) { \
+                strlcat(missingDisconnect, " ", sizeof(missingDisconnect)); \
+                strlcat(missingDisconnect, candidates[0], sizeof(missingDisconnect)); \
+            } else if (!gui.field && (req) == 2) { \
+                strlcat(missingQueue, " ", sizeof(missingQueue)); \
+                strlcat(missingQueue, candidates[0], sizeof(missingQueue)); \
             } \
         } while (0);
-        F(vtable, STT_OBJECT, "_ZTVN7android7SurfaceE")
-        F(disconnect, STT_FUNC, "_ZN7android7Surface10disconnectEiNS_22IGraphicBufferProducer14DisconnectModeE", "_ZN7android7Surface10disconnectEi")
+        F(vtable, STT_OBJECT, 1, "_ZTVN7android7SurfaceE")
+        F(disconnect, STT_FUNC, 1, "_ZN7android7Surface10disconnectEiNS_22IGraphicBufferProducer14DisconnectModeE", "_ZN7android7Surface10disconnectEi")
+        F(connect, STT_FUNC, 2, "_ZN7android7Surface7connectEi")
+        F(setBuffersFormat, STT_FUNC, 2, "_ZN7android7Surface16setBuffersFormatEi")
+        F(setUsage32, STT_FUNC, 0, "_ZN7android7Surface8setUsageEj")
+        F(setUsage64, STT_FUNC, 0, sizeof(long) == 8 ? "_ZN7android7Surface8setUsageEm" : "_ZN7android7Surface8setUsageEy")
+        F(setSwapInterval, STT_FUNC, 0, "_ZN7android7Surface15setSwapIntervalEi")
+        F(dequeueBuffer, STT_FUNC, 2, "_ZN7android7Surface13dequeueBufferEPP19ANativeWindowBufferPi")
+        F(queueBuffer, STT_FUNC, 2, "_ZN7android7Surface11queueBufferEP19ANativeWindowBufferi")
+        F(cancelBuffer, STT_FUNC, 2, "_ZN7android7Surface12cancelBufferEP19ANativeWindowBufferi")
 #undef F
         return true;
     });
-    if (!present)
+    if (!present) {
         fprintf(stderr, "libgui.so is not loaded in this process\n");
-    else if (*missing)
-        fprintf(stderr, "libgui.so has no%s\n", missing);
-    if (!present || *missing)
         gui = {};
-    return (loaded = (present && !*missing) ? 1 : 0) != 0;
+        disconnectReady = queueReady = 0;
+        return false;
+    }
+    if (*missingDisconnect) {
+        fprintf(stderr, "libgui.so has no%s\n", missingDisconnect);
+        gui = {};
+        disconnectReady = queueReady = 0;
+        return false;
+    }
+    disconnectReady = 1;
+    if (!gui.setUsage32 && !gui.setUsage64)
+        strlcat(missingQueue, " android::Surface::setUsage", sizeof(missingQueue));
+    if (*missingQueue) {
+        fprintf(stderr, "SurfaceQueue: libgui.so has no%s\n", missingQueue);
+        queueReady = 0;
+    } else {
+        if (!gui.setSwapInterval)
+            fprintf(stderr, "SurfaceQueue: libgui.so has no android::Surface::setSwapInterval, dequeueBuffer may wait for the compositor\n");
+        queueReady = 1;
+    }
+    return (requireQueue ? queueReady : disconnectReady) != 0;
 }
 
 /* Returns the android::Surface the window is a part of if it comes from the loaded libgui */
-static void* guiSurface(ANativeWindow* window) {
-    if (!loadGui())
+static void* guiSurface(ANativeWindow* window, bool requireQueue) {
+    if (!window || !loadGui(requireQueue))
         return nullptr;
     for (int i = 1; i <= 8; i++)
         if (((void**) window)[-i] == gui.vtable + 2)
@@ -141,6 +181,70 @@ static void* guiSurface(ANativeWindow* window) {
 }
 
 void disconnectWindow(ANativeWindow* window, int api) {
-    if (void* surface = guiSurface(window))
+    if (void* surface = guiSurface(window, false))
         gui.disconnect(surface, api, 0 /* DisconnectMode::Api */);
+}
+
+bool SurfaceQueue::create(ANativeWindow *nativeWindow) {
+    surface = guiSurface(nativeWindow, true);
+    if (!surface)
+        return false;
+
+    const uint64_t usage = AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE;
+    int status;
+    if ((status = gui.connect(surface, 1 /* NATIVE_WINDOW_API_EGL */))) {
+        fprintf(stderr, "SurfaceQueue: android::Surface::connect failed: %s\n", strerror(-status));
+        surface = nullptr;
+        return false;
+    }
+    if ((status = gui.setBuffersFormat(surface, WINDOW_FORMAT_RGBA_8888)))
+        fprintf(stderr, "SurfaceQueue: android::Surface::setBuffersFormat failed: %s\n", strerror(-status));
+    if ((status = gui.setUsage64 ? gui.setUsage64(surface, usage) : gui.setUsage32(surface, (uint32_t) usage)))
+        fprintf(stderr, "SurfaceQueue: android::Surface::setUsage failed: %s\n", strerror(-status));
+    if (gui.setSwapInterval && (status = gui.setSwapInterval(surface, 0)))
+        fprintf(stderr, "SurfaceQueue: android::Surface::setSwapInterval failed: %s\n", strerror(-status));
+    window = nativeWindow;
+    ANativeWindow_acquire(window);
+    return true;
+}
+
+void SurfaceQueue::close() {
+    if (!surface)
+        return;
+
+    int status = gui.disconnect(surface, 1 /* NATIVE_WINDOW_API_EGL */, 0 /* DisconnectMode::Api */);
+    if (status)
+        fprintf(stderr, "SurfaceQueue: android::Surface::disconnect failed: %s\n", strerror(-status));
+    ANativeWindow_release(window);
+    window = nullptr;
+    surface = nullptr;
+}
+
+void *SurfaceQueue::dequeue() {
+    void *buffer = nullptr;
+    int fence = -1;
+    int status = gui.dequeueBuffer(surface, &buffer, &fence);
+    if (status)
+        return fprintf(stderr, "SurfaceQueue: android::Surface::dequeueBuffer failed: %s\n", strerror(-status)), nullptr;
+    if (fence != -1) {
+        struct pollfd p = { .fd = fence, .events = POLLIN };
+        if (poll(&p, 1, 1000) != 1)
+            fprintf(stderr, "SurfaceQueue: the fence of the dequeued buffer did not signal within a second\n");
+        ::close(fence);
+    }
+    return buffer;
+}
+
+bool SurfaceQueue::queue(void *buffer) {
+    int status = gui.queueBuffer(surface, buffer, -1);
+    if (status)
+        fprintf(stderr, "SurfaceQueue: android::Surface::queueBuffer failed: %s\n", strerror(-status));
+    return !status;
+}
+
+bool SurfaceQueue::cancel(void *buffer) {
+    int status = gui.cancelBuffer(surface, buffer, -1);
+    if (status)
+        fprintf(stderr, "SurfaceQueue: android::Surface::cancelBuffer failed: %s\n", strerror(-status));
+    return !status;
 }
