@@ -32,6 +32,7 @@
 #include "list.h"
 #include "lorie.h"
 #include "renderer_format.h"
+#include "utils.h"
 
 static_assert(LORIEBUFFER_AHARDWAREBUFFER == 3, "Keep renderer_format.h in sync with buffer.h");
 static_assert(AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM == 1, "Keep renderer_format.h in sync with NDK AHB format");
@@ -743,6 +744,7 @@ void Renderer::refreshContext() {
         return;
     }
 
+    disconnectWindow(win, 1 /* NATIVE_WINDOW_API_EGL */);
     sfc = eglCreateWindowSurface(egl_display, cfg, win, nullptr);
     if (sfc == EGL_NO_SURFACE)
         return vprintEglError("eglCreateWindowSurface failed", __LINE__);

@@ -291,6 +291,7 @@ add_library(Xlorie SHARED
         "lorie/buffer.c"
         "lorie/activity/activity.cpp"
         "lorie/cmdentrypoint.cpp"
+        "lorie/utils.cpp"
         "lorie/workqueue.cpp")
 target_include_directories(Xlorie PRIVATE ${inc} "libxcvt/include" "lorie")
 # -nostdlib++ keeps this shared object free of any libc++ dependency; renderer.cpp, activity.cpp,
