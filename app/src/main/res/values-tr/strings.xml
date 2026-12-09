@@ -83,7 +83,10 @@
     <string name="msg_terminal_reset">Terminal sıfırlandı</string>
 
     <string name="action_kill_process">Süreci sonlandır (%d)</string>
+    <string name="title_kill_process_dialog">Süreci sonlandır</string>
     <string name="title_confirm_kill_process">Bu oturum gerçekten kapatılsın mı?</string>
+    <string name="msg_kill_process_pid_badge">PID %d</string>
+    <string name="action_confirm_kill_process">Süreci sonlandır</string>
 
     <string name="action_style_terminal">Görünüm ve Tema</string>
     <string name="action_toggle_keep_screen_on">Ekranı açık tut</string>

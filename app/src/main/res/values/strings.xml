@@ -91,7 +91,10 @@
     <string name="msg_terminal_reset">Terminal reset</string>
 
     <string name="action_kill_process">Kill process (%d)</string>
+    <string name="title_kill_process_dialog">Kill process</string>
     <string name="title_confirm_kill_process">Really kill this session?</string>
+    <string name="msg_kill_process_pid_badge">PID %d</string>
+    <string name="action_confirm_kill_process">Kill process</string>
 
     <string name="action_style_terminal">Style</string>
     <string name="action_toggle_keep_screen_on">Keep screen on</string>

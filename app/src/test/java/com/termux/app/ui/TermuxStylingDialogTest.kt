@@ -1,8 +1,11 @@
 package com.termux.app.ui
 
 import android.app.Application
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,6 +52,39 @@ class TermuxStylingDialogTest {
         assertTrue(installed)
 
         composeRule.onNodeWithTag("styling_cancel_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun killSessionConfirmationDialogShowsPidAndInvokesConfirmAndDismiss() {
+        val context = RuntimeEnvironment.getApplication()
+        var confirmed = false
+        var dismissed = false
+
+        composeRule.setContent {
+            ModernTermuxTheme {
+                KillSessionConfirmationDialog(
+                    pid = 4242,
+                    onConfirm = { confirmed = true },
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("kill_session_dialog").assertIsDisplayed()
+        composeRule.onAllNodesWithText(context.getString(R.string.title_kill_process_dialog))
+            .assertCountEquals(2)
+            .onFirst()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.title_confirm_kill_process)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.msg_kill_process_pid_badge, 4242)).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("kill_session_confirm_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(confirmed)
+
+        composeRule.onNodeWithTag("kill_session_cancel_button").performClick()
         composeRule.waitForIdle()
         assertTrue(dismissed)
     }
