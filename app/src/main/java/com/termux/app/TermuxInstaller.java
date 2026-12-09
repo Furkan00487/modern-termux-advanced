@@ -275,12 +275,20 @@ final class TermuxInstaller {
     }
 
     public static void ensureTermuxClipboardFilesExist(Context context) {
+        ensureTermuxClipboardFilesExist(context, TERMUX_PREFIX_DIR);
+    }
+
+    static void ensureTermuxClipboardFilesExist(Context context, File prefixDir) {
         try {
+            if (prefixDir == null) return;
+            File binDir = new File(prefixDir, "bin");
+            if (!binDir.exists() || !binDir.isDirectory()) return;
+
             if (context != null && context.getApplicationInfo() != null &&
                     context.getApplicationInfo().nativeLibraryDir != null) {
                 File nativeBinary = new File(context.getApplicationInfo().nativeLibraryDir, "libtermux-clipboard-api.so");
                 if (nativeBinary.exists()) {
-                    File libexecDir = new File(TERMUX_PREFIX_DIR, "libexec");
+                    File libexecDir = new File(prefixDir, "libexec");
                     if (!libexecDir.exists()) {
                         //noinspection ResultOfMethodCallIgnored
                         libexecDir.mkdirs();
@@ -292,13 +300,16 @@ final class TermuxInstaller {
                 }
             }
 
-            File binDir = TermuxConstants.TERMUX_BIN_PREFIX_DIR;
-            if (!binDir.exists() || !binDir.isDirectory()) return;
-
             writeManagedClipboardScript(binDir, "termux-clipboard-get", getTermuxClipboardGetScriptContent());
             writeManagedClipboardScript(binDir, "termux-clipboard-set", getTermuxClipboardSetScriptContent());
         } catch (Exception ignored) {
         }
+    }
+
+    static boolean shouldInstallBootstrap(File prefixDir, boolean prefixDirectoryEmpty) {
+        if (prefixDirectoryEmpty || prefixDir == null) return true;
+        File binDir = new File(prefixDir, "bin");
+        return !binDir.exists() || !binDir.isDirectory();
     }
 
     static String getTermuxX11ScriptContent() {
@@ -610,8 +621,8 @@ final class TermuxInstaller {
 
         // If prefix directory exists, even if its a symlink to a valid directory and symlink is not broken/dangling
         if (FileUtils.directoryFileExists(TERMUX_PREFIX_DIR_PATH, true)) {
-            if (TermuxFileUtils.isTermuxPrefixDirectoryEmpty()) {
-                Logger.logInfo(LOG_TAG, "The termux prefix directory \"" + TERMUX_PREFIX_DIR_PATH + "\" exists but is empty or only contains specific unimportant files.");
+            if (shouldInstallBootstrap(TERMUX_PREFIX_DIR, TermuxFileUtils.isTermuxPrefixDirectoryEmpty())) {
+                Logger.logInfo(LOG_TAG, "The termux prefix directory \"" + TERMUX_PREFIX_DIR_PATH + "\" is empty, only contains ignored files, or is missing bin/.");
             } else {
                 TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(activity);
                 SharedPreferences sharedPreferences = preferences != null ? preferences.getSharedPreferences() : null;
