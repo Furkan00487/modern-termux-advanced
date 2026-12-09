@@ -142,6 +142,17 @@
             android:documentLaunchMode="intoExisting" />
 
         <activity
+            android:name=".app.activities.TermuxReportActivity"
+            android:documentLaunchMode="intoExisting"
+            android:exported="false"
+            android:label="@string/action_report_issue"
+            android:parentActivityName=".app.TermuxActivity"
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.TermuxSettings.OLED"
+            android:windowSoftInputMode="adjustResize"
+            tools:targetApi="n" />
+
+        <activity
             android:name=".app.api.file.FileReceiverActivity"
             android:excludeFromRecents="true"
             android:exported="false"

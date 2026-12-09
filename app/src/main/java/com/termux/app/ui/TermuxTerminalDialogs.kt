@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.AlertDialog
@@ -57,6 +60,37 @@ object TermuxTerminalDialogHost {
                     onInstall = {
                         hide(composeView)
                         onInstall()
+                    },
+                    onDismiss = {
+                        hide(composeView)
+                        onDismiss()
+                    },
+                )
+            }
+        }
+    }
+
+    @JvmStatic
+    fun showReportIssueConfirmation(
+        composeView: ComposeView,
+        onIncludeDebug: () -> Unit,
+        onExcludeDebug: () -> Unit,
+        onDismiss: () -> Unit,
+    ) {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
+        )
+        composeView.visibility = View.VISIBLE
+        composeView.setContent {
+            ModernTermuxTheme {
+                ReportIssueConfirmationDialog(
+                    onIncludeDebug = {
+                        hide(composeView)
+                        onIncludeDebug()
+                    },
+                    onExcludeDebug = {
+                        hide(composeView)
+                        onExcludeDebug()
                     },
                     onDismiss = {
                         hide(composeView)
@@ -171,6 +205,96 @@ fun StylingNotInstalledDialog(
                 modifier = Modifier.testTag("styling_cancel_button"),
             ) {
                 Text(text = stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@Composable
+fun ReportIssueConfirmationDialog(
+    onIncludeDebug: () -> Unit,
+    onExcludeDebug: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("report_issue_confirm_dialog"),
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        icon = {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(52.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.BugReport,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.action_report_issue),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(R.string.msg_add_termux_debug_info),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.report_confirm_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TextButton(
+                    onClick = onDismiss,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.testTag("report_confirm_cancel_button"),
+                ) {
+                    Text(text = stringResource(R.string.action_report_cancel))
+                }
+                TextButton(
+                    onClick = onExcludeDebug,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.testTag("report_confirm_exclude_debug_button"),
+                ) {
+                    Text(text = stringResource(R.string.action_report_exclude_debug))
+                }
+                TextButton(
+                    onClick = onIncludeDebug,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.testTag("report_confirm_include_debug_button"),
+                ) {
+                    Text(text = stringResource(R.string.action_report_include_debug))
+                }
             }
         },
     )

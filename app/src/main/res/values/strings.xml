@@ -101,6 +101,20 @@
     <string name="action_report_issue">Report Issue</string>
     <string name="msg_generating_report">Generating Report</string>
     <string name="msg_add_termux_debug_info">Add termux debug info to report?</string>
+    <string name="action_report_include_debug">Yes, include debug output</string>
+    <string name="action_report_exclude_debug">No, skip debug output</string>
+    <string name="action_report_cancel">Cancel</string>
+    <string name="report_confirm_subtitle">Debug info adds package versions, device details, and APT state. You can also include only the terminal output.</string>
+    <string name="report_section_badge">Diagnostic Report</string>
+    <string name="report_mode_sections">Sections</string>
+    <string name="report_mode_markdown">Raw Markdown</string>
+    <string name="report_action_copy">Copy</string>
+    <string name="report_action_share">Share</string>
+    <string name="report_action_save">Save</string>
+    <string name="report_copy_section">Copy section</string>
+    <string name="report_truncated_notice">Preview truncated because the report is too large. Copy and Save still export the full report.</string>
+    <string name="report_save_target_label">Save path: %1$s</string>
+    <string name="msg_report_copied_to_clipboard">Report copied to clipboard</string>
 
     <string name="error_styling_not_installed">The &TERMUX_STYLING_APP_NAME; Plugin App is not installed.</string>
     <string name="action_styling_install">Install</string>

@@ -77,7 +77,6 @@ public class TermuxUtils {
     }
 
     private static final List<ModernTermuxRepo> PUBLIC_MODERN_TERMUX_REPOS = Collections.unmodifiableList(Arrays.asList(
-        new ModernTermuxRepo(TermuxConstants.MODERN_TERMUX_STANDARD_APP_NAME, TermuxConstants.MODERN_TERMUX_STANDARD_GITHUB_REPO_URL),
         new ModernTermuxRepo(TermuxConstants.MODERN_TERMUX_ADVANCED_APP_NAME, TermuxConstants.MODERN_TERMUX_ADVANCED_GITHUB_REPO_URL),
         new ModernTermuxRepo(TermuxConstants.MODERN_TERMUX_TV_APP_NAME, TermuxConstants.MODERN_TERMUX_TV_GITHUB_REPO_URL),
         new ModernTermuxRepo(TermuxConstants.MODERN_TERMUX_MOTD_APP_NAME, TermuxConstants.MODERN_TERMUX_MOTD_GITHUB_REPO_URL)

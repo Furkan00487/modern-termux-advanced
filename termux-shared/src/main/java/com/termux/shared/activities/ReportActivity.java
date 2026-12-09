@@ -1,6 +1,7 @@
 package com.termux.shared.activities;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
@@ -52,8 +53,9 @@ public class ReportActivity extends AppCompatActivity {
     private static final String CLASS_NAME = ReportActivity.class.getCanonicalName();
     private static final String ACTION_DELETE_REPORT_INFO_OBJECT_FILE = CLASS_NAME + ".ACTION_DELETE_REPORT_INFO_OBJECT_FILE";
 
-    private static final String EXTRA_REPORT_INFO_OBJECT = CLASS_NAME + ".EXTRA_REPORT_INFO_OBJECT";
-    private static final String EXTRA_REPORT_INFO_OBJECT_FILE_PATH = CLASS_NAME + ".EXTRA_REPORT_INFO_OBJECT_FILE_PATH";
+    public static final String EXTRA_REPORT_INFO_OBJECT = CLASS_NAME + ".EXTRA_REPORT_INFO_OBJECT";
+    public static final String EXTRA_REPORT_INFO_OBJECT_FILE_PATH = CLASS_NAME + ".EXTRA_REPORT_INFO_OBJECT_FILE_PATH";
+    private static final String MODERN_REPORT_ACTIVITY_CLASS_NAME = "com.termux.app.activities.TermuxReportActivity";
 
     private static final String CACHE_DIR_BASENAME = "report_activity";
     private static final String CACHE_FILE_BASENAME_PREFIX = "report_info_";
@@ -66,6 +68,7 @@ public class ReportActivity extends AppCompatActivity {
     private String mReportInfoFilePath;
     private String mReportActivityMarkdownString;
     private Bundle mBundle;
+    private boolean mForwardedToModernReportActivity;
 
     private static final String LOG_TAG = "ReportActivity";
 
@@ -73,6 +76,10 @@ public class ReportActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Logger.logVerbose(LOG_TAG, "onCreate");
+
+        if (tryForwardToModernReportActivity(getIntent())) {
+            return;
+        }
 
         AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true);
 
@@ -103,6 +110,9 @@ public class ReportActivity extends AppCompatActivity {
 
         if (intent != null) {
             deleteReportInfoFile(this, mReportInfoFilePath);
+            if (tryForwardToModernReportActivity(intent)) {
+                return;
+            }
             mBundle = intent.getExtras();
             updateUI();
         }
@@ -186,7 +196,9 @@ public class ReportActivity extends AppCompatActivity {
         super.onDestroy();
         Logger.logVerbose(LOG_TAG, "onDestroy");
 
-        deleteReportInfoFile(this, mReportInfoFilePath);
+        if (!mForwardedToModernReportActivity) {
+            deleteReportInfoFile(this, mReportInfoFilePath);
+        }
     }
 
     @Override
@@ -351,8 +363,37 @@ public class ReportActivity extends AppCompatActivity {
         }
     }
 
+    @Nullable
+    private static Intent createModernReportIntent(@NonNull final Context context) {
+        Intent intent = new Intent();
+        intent.setClassName(context.getPackageName(), MODERN_REPORT_ACTIVITY_CLASS_NAME);
+        PackageManager packageManager = context.getPackageManager();
+        if (packageManager != null && packageManager.resolveActivity(intent, 0) != null) {
+            return intent;
+        }
+        return null;
+    }
+
+    private boolean tryForwardToModernReportActivity(@Nullable final Intent sourceIntent) {
+        if (sourceIntent == null) return false;
+        Intent forwardIntent = createModernReportIntent(this);
+        if (forwardIntent == null) return false;
+        Bundle extras = sourceIntent.getExtras();
+        if (extras != null) {
+            forwardIntent.putExtras(extras);
+        }
+        forwardIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NEW_DOCUMENT);
+        mForwardedToModernReportActivity = true;
+        startActivity(forwardIntent);
+        finishAndRemoveTask();
+        return true;
+    }
+
     private static Intent createContentIntent(@NonNull final Context context, final ReportInfo reportInfo, final String reportInfoFilePath) {
-        Intent intent = new Intent(context, ReportActivity.class);
+        Intent intent = createModernReportIntent(context);
+        if (intent == null) {
+            intent = new Intent(context, ReportActivity.class);
+        }
         Bundle bundle = new Bundle();
 
         if (reportInfoFilePath != null) {
@@ -394,7 +435,7 @@ public class ReportActivity extends AppCompatActivity {
         return FileUtils.getCanonicalPath(context.getCacheDir().getAbsolutePath(), null) + "/" + CACHE_DIR_BASENAME;
     }
 
-    private static void deleteReportInfoFile(Context context, String reportInfoFilePath) {
+    public static void deleteReportInfoFile(Context context, String reportInfoFilePath) {
         if (context == null || reportInfoFilePath == null) return;
 
         // Extra protection for mainly if someone set `exported="true"` for ReportActivityBroadcastReceiver

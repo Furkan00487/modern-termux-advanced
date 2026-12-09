@@ -15,7 +15,6 @@ import static org.junit.Assert.assertTrue;
 public class TermuxLinksTest {
 
     private static final String[][] PUBLIC_MODERN_TERMUX_REPOS = new String[][] {
-        { "Modern Termux", "https://github.com/Furkan00487/modern-termux" },
         { "Modern Termux Advanced", "https://github.com/Furkan00487/modern-termux-advanced" },
         { "Modern Termux TV", "https://github.com/Furkan00487/modern-termux-tv" },
         { "Modern Termux:MOTD", "https://github.com/Furkan00487/modern-termux-motd" }
@@ -53,6 +52,9 @@ public class TermuxLinksTest {
             assertTrue("Missing releases link for " + name, links.contains("[" + name + " Releases](" + url + "/releases)"));
         }
 
+        assertFalse(links.contains("](" + TermuxConstants.MODERN_TERMUX_STANDARD_GITHUB_REPO_URL + ")"));
+        assertFalse(links.contains("](" + TermuxConstants.MODERN_TERMUX_STANDARD_GITHUB_REPO_URL + "/issues)"));
+        assertFalse(links.contains("](" + TermuxConstants.MODERN_TERMUX_STANDARD_GITHUB_REPO_URL + "/releases)"));
         assertFalse(links.contains("modern-termux-gamepad"));
         assertFalse(links.contains("Modern Termux:Gamepad"));
 
@@ -77,6 +79,7 @@ public class TermuxLinksTest {
             assertTrue("Missing issues link for " + repo[0], report.contains("[" + repo[0] + "](" + repo[1] + "/issues)"));
         }
 
+        assertFalse(report.contains("](" + TermuxConstants.MODERN_TERMUX_STANDARD_GITHUB_REPO_URL + "/issues)"));
         assertFalse(report.contains("modern-termux-gamepad"));
         assertFalse(report.contains("Modern Termux:Gamepad"));
         assertTrue(report.contains("[Termux (Upstream)](https://github.com/termux/termux-app/issues)"));
@@ -87,22 +90,22 @@ public class TermuxLinksTest {
     public void testGetSiblingModernTermuxReposExcludesActiveRepo() {
         List<TermuxUtils.ModernTermuxRepo> siblings = TermuxUtils.getSiblingModernTermuxRepos();
 
-        assertEquals(3, siblings.size());
+        assertEquals(2, siblings.size());
         Set<String> urls = new HashSet<>();
         for (TermuxUtils.ModernTermuxRepo repo : siblings) {
             assertFalse(repo.name.trim().isEmpty());
             assertFalse(repo.url.trim().isEmpty());
             assertNotEquals(TermuxConstants.MODERN_TERMUX_GITHUB_REPO_URL, repo.url);
+            assertNotEquals(TermuxConstants.MODERN_TERMUX_STANDARD_GITHUB_REPO_URL, repo.url);
             assertFalse(repo.url.contains("modern-termux-gamepad"));
             urls.add(repo.url);
         }
-        assertEquals(3, urls.size());
+        assertEquals(2, urls.size());
     }
 
     @Test
     public void testGetSiblingModernTermuxReposByActiveUrlCoversAllVariants() {
         List<String> allUrls = Arrays.asList(
-            TermuxConstants.MODERN_TERMUX_STANDARD_GITHUB_REPO_URL,
             TermuxConstants.MODERN_TERMUX_ADVANCED_GITHUB_REPO_URL,
             TermuxConstants.MODERN_TERMUX_TV_GITHUB_REPO_URL,
             TermuxConstants.MODERN_TERMUX_MOTD_GITHUB_REPO_URL
@@ -110,12 +113,13 @@ public class TermuxLinksTest {
 
         for (String activeUrl : allUrls) {
             List<TermuxUtils.ModernTermuxRepo> siblings = TermuxUtils.getSiblingModernTermuxRepos(activeUrl);
-            assertEquals("Expected 3 siblings for " + activeUrl, 3, siblings.size());
+            assertEquals("Expected 2 siblings for " + activeUrl, 2, siblings.size());
             Set<String> siblingUrls = new HashSet<>();
             for (TermuxUtils.ModernTermuxRepo sibling : siblings) {
                 siblingUrls.add(sibling.url);
             }
             assertFalse("Active repo must be excluded: " + activeUrl, siblingUrls.contains(activeUrl));
+            assertFalse("Archived repo must be excluded: " + activeUrl, siblingUrls.contains(TermuxConstants.MODERN_TERMUX_STANDARD_GITHUB_REPO_URL));
             for (String otherUrl : allUrls) {
                 if (!otherUrl.equals(activeUrl)) {
                     assertTrue("Missing sibling " + otherUrl + " for " + activeUrl, siblingUrls.contains(otherUrl));
@@ -124,7 +128,10 @@ public class TermuxLinksTest {
         }
 
         List<TermuxUtils.ModernTermuxRepo> allForUnknown = TermuxUtils.getSiblingModernTermuxRepos("https://example.com/other");
-        assertEquals(4, allForUnknown.size());
+        assertEquals(3, allForUnknown.size());
+        for (TermuxUtils.ModernTermuxRepo sibling : allForUnknown) {
+            assertNotEquals(TermuxConstants.MODERN_TERMUX_STANDARD_GITHUB_REPO_URL, sibling.url);
+        }
     }
 
     @Test

@@ -194,7 +194,7 @@ class TermuxAboutScreenTest {
         composeRule.onNodeWithText(issueSummary).assertIsDisplayed()
 
         val siblings = TermuxUtils.getSiblingModernTermuxRepos()
-        assertEquals(3, siblings.size)
+        assertEquals(2, siblings.size)
         val expectedPairs = mutableListOf(
             TermuxConstants.MODERN_TERMUX_VARIANT_NAME to TermuxConstants.MODERN_TERMUX_GITHUB_REPO_URL,
             issueTitle to TermuxConstants.MODERN_TERMUX_GITHUB_ISSUES_REPO_URL,
