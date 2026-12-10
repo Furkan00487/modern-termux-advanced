@@ -429,4 +429,10 @@ public class TerminalRowTest extends TestCase {
 		// assertEquals(' ', line.mText[line.findStartOfColumn(COLUMNS - 1)]);
 	}
 
+	public void testClearResetsLineWrap() {
+		row.mLineWrap = true;
+		row.clear(0);
+		assertFalse(row.mLineWrap);
+	}
+
 }
