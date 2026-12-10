@@ -62,7 +62,8 @@
 
     <!-- Terminal Popup -->
     <string name="action_select_url">Bağlantı seç (URL)</string>
-    <string name="title_select_url_dialog">Kopyalamak için tıklayın, açmak için basılı tutun</string>
+    <string name="action_open_url">Aç</string>
+    <string name="title_select_url_dialog">Kopyalamak için bağlantıya dokunun veya Aç ile görüntüleyin</string>
     <string name="title_select_url_none_found">Terminalde bağlantı (URL) bulunamadı.</string>
     <string name="msg_select_url_copied_to_clipboard">Bağlantı panoya kopyalandı</string>
 

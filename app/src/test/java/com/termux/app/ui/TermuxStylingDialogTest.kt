@@ -144,4 +144,63 @@ class TermuxStylingDialogTest {
         composeRule.waitForIdle()
         assertTrue(dismissed)
     }
+
+    @Test
+    fun urlSelectionDialogShowsEmptyStateAndDismisses() {
+        val context = RuntimeEnvironment.getApplication()
+        var dismissed = false
+
+        composeRule.setContent {
+            ModernTermuxTheme {
+                UrlSelectionDialog(
+                    urls = emptyList(),
+                    onCopyUrl = {},
+                    onOpenUrl = {},
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("url_selection_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("url_selection_empty_state").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.title_select_url_none_found)).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("url_selection_close_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun urlSelectionDialogCopiesWithoutDismissingAndInvokesOpenAndDismiss() {
+        val copied = mutableListOf<String>()
+        val opened = mutableListOf<String>()
+        var dismissed = false
+        val urls = listOf("https://termux.dev", "https://example.org/docs")
+
+        composeRule.setContent {
+            ModernTermuxTheme {
+                UrlSelectionDialog(
+                    urls = urls,
+                    onCopyUrl = { copied.add(it) },
+                    onOpenUrl = { opened.add(it) },
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("url_selection_dialog").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("url_selection_item_0").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf("https://termux.dev"), copied)
+        composeRule.onNodeWithTag("url_selection_dialog").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("url_selection_open_1").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf("https://example.org/docs"), opened)
+
+        composeRule.onNodeWithTag("url_selection_close_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(dismissed)
+    }
 }

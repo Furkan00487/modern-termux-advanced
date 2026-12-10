@@ -39,6 +39,9 @@ import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY;
 import com.termux.app.activities.HelpActivity;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.activities.TermuxWebViewerActivity;
+import com.termux.shared.interact.ShareUtils;
+import com.termux.shared.webkit.TermuxWebViewHelper;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.app.terminal.TermuxSessionsListViewController;
@@ -70,6 +73,7 @@ import androidx.viewpager.widget.ViewPager;
 import kotlin.Unit;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * A terminal emulator activity.
@@ -751,6 +755,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> Unit.INSTANCE
             );
         }
+    }
+
+    public void showUrlSelectionDialog(@NonNull List<String> urls) {
+        if (mTerminalDialogComposeView == null) return;
+        TermuxTerminalDialogHost.showUrlSelection(
+            mTerminalDialogComposeView,
+            urls,
+            url -> {
+                ShareUtils.copyTextToClipboard(
+                    this,
+                    url,
+                    getString(R.string.msg_select_url_copied_to_clipboard)
+                );
+                return Unit.INSTANCE;
+            },
+            url -> {
+                if (TermuxWebViewHelper.isHttpOrHttpsUrl(url)) {
+                    ActivityUtils.startActivity(this, TermuxWebViewerActivity.createIntent(this, url, url));
+                } else {
+                    ShareUtils.openUrl(this, url);
+                }
+                return Unit.INSTANCE;
+            },
+            () -> Unit.INSTANCE
+        );
     }
 
     public void showReportIssueConfirmationDialog(Runnable onIncludeDebug, Runnable onExcludeDebug) {
