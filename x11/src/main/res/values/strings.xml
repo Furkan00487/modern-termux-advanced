@@ -91,13 +91,7 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="lorie_pref_hardwareKbdScancodesWorkaround_summary">Fixes scancodes on some devices. May cause issues with multiple layouts.</string>
     <string name="lorie_pref_dexMetaKeyCapture">Capture system shortcuts</string>
     <string name="lorie_pref_dexMetaKeyCapture_summary">Samsung DeX only. Enables capturing \"Alt+F4\", \"Meta+D\", \"Meta+E\", etc.</string>
-    <string name="lorie_pref_enableAccessibilityService">Enable Accessibility service manually</string>
-    <string name="lorie_pref_enableAccessibilityService_summary">Open Android Accessibility settings to intercept system shortcuts.</string>
-    <string name="lorie_pref_enableAccessibilityServiceAutomatically">Enable Accessibility service automatically</string>
-    <string name="lorie_pref_enableAccessibilityServiceAutomatically_summary">Requires WRITE_SECURE_SETTINGS permission.</string>
     <string name="lorie_pref_pauseKeyInterceptingWithEsc">Pause key intercepting with Esc</string>
-    <string name="lorie_pref_filterOutWinkey">Filter captured Win (Meta/Mod4) key</string>
-    <string name="lorie_pref_filterOutWinkey_summary">Allows using DeX shortcuts while capturing keys. Requires Accessibility service.</string>
     <string name="lorie_pref_enforceCharBasedInput">Enforce character-based input</string>
     <string name="lorie_pref_enforceCharBasedInput_summary">Disables word suggestions, predictive text, and CJK input</string>
 
@@ -127,7 +121,7 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="lorie_pref_mediaKeysAction">Media keys</string>
 
     <string name="lorie_pref_summary_requiresExactOrCustom">Requires \"Display resolution mode\" set to \"Exact\" or \"Custom\"</string>
-    <string name="lorie_pref_summary_requiresIntercepting">Requires capturing system shortcuts via DeX mode or Accessibility service</string>
+    <string name="lorie_pref_summary_requiresIntercepting">Requires \"Capture system shortcuts\" enabled in DeX mode</string>
     <string name="lorie_pref_summary_requiresTrackpadAndNative">Requires \"Touchscreen input mode\" set to \"Trackpad\" and resolution mode not \"Native\"</string>
     <string name="lorie_pref_hardware_acceleration">Hardware acceleration (GPU)</string>
     <string name="lorie_pref_hardware_acceleration_summary">Accelerate X11 apps using the device GPU (Vulkan/Zink)</string>
@@ -137,8 +131,6 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="lorie_timeout_minutes">%d min</string>
     <string name="lorie_copied_to_clipboard">Copied to clipboard</string>
     <string name="lorie_invalid_resolution_format">Invalid resolution format (use WxH, e.g. 1920x1080)</string>
-    <string name="lorie_permission_denied_title">Permission required</string>
-    <string name="lorie_write_secure_settings_message">Automatically starting the Accessibility service requires Android WRITE_SECURE_SETTINGS permission.\nRun this command via ADB:</string>
     <string name="lorie_no_action_with_default">No action (%s)</string>
     <string name="lorie_default_action_volume">Android volume control</string>
     <string name="lorie_default_action_media">Android media control</string>

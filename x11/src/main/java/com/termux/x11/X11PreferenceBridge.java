@@ -1,7 +1,6 @@
 package com.termux.x11;
 
 import static android.Manifest.permission.POST_NOTIFICATIONS;
-import static android.Manifest.permission.WRITE_SECURE_SETTINGS;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 
 import android.app.ActivityOptions;
@@ -19,7 +18,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
-import com.termux.x11.utils.KeyInterceptor;
 import com.termux.x11.utils.SamsungDexUtils;
 
 import java.util.Arrays;
@@ -132,10 +130,6 @@ public final class X11PreferenceBridge {
         return context.getString(R.string.lorie_timeout_minutes, (int) (timeoutMs / 60_000L));
     }
 
-    public static boolean hasWriteSecureSettings(@NonNull Context context) {
-        return context.checkSelfPermission(WRITE_SECURE_SETTINGS) == PERMISSION_GRANTED;
-    }
-
     public static boolean hasPostNotifications(@NonNull Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return true;
@@ -152,14 +146,6 @@ public final class X11PreferenceBridge {
 
     public static boolean isDexAvailable() {
         return SamsungDexUtils.available();
-    }
-
-    public static boolean isKeyInterceptorLaunched() {
-        return KeyInterceptor.isLaunched();
-    }
-
-    public static void shutdownKeyInterceptor(boolean force) {
-        KeyInterceptor.shutdown(force);
     }
 
     public static boolean isValidCustomResolution(@Nullable String value) {

@@ -435,4 +435,18 @@ public class TermuxX11IntegrationTest {
         assertTrue(rendererSrc.contains("else if (gpuCopyPending)"));
         assertFalse(rendererSrc.contains("Renderer::drawCursor("));
     }
+
+    @Test
+    public void testX11ManifestReceiversNotExportedAndNoAccessibilityLeftovers() throws Exception {
+        File x11Manifest = new File("../x11/src/main/AndroidManifest.xml");
+        if (!x11Manifest.exists()) x11Manifest = new File("x11/src/main/AndroidManifest.xml");
+        assertTrue("x11 AndroidManifest.xml exists", x11Manifest.exists());
+        String src = new String(java.nio.file.Files.readAllBytes(x11Manifest.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+
+        assertTrue(src.contains("android:name=\".LoriePreferences$Receiver\" android:exported=\"false\""));
+        assertTrue(src.contains("android:name=\".LorieApp$Receiver\" android:exported=\"false\""));
+        assertFalse(src.contains("ExportedReceiver"));
+        assertFalse(src.contains("WRITE_SECURE_SETTINGS"));
+        assertFalse(src.contains("<queries>"));
+    }
 }

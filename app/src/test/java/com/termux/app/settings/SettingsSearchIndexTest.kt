@@ -110,4 +110,28 @@ class SettingsSearchIndexTest {
         assertFalse("adjustResolution must be disabled in native mode", adjustEntry.enabled)
         assertFalse("displayStretch must be disabled in native mode", stretchEntry.enabled)
     }
+
+    @Test
+    fun excludesDeadAccessibilityEntriesAndGatesDexShortcuts() {
+        val nonDexEntries = SettingsSearchIndex.buildVisibleEntries(
+            context,
+            TermuxSettingsUiState(),
+            X11SettingsUiState(dexAvailable = false),
+        ).map { it.key }.toSet()
+
+        assertFalse("enableAccessibilityService" in nonDexEntries)
+        assertFalse("enableAccessibilityServiceAutomatically" in nonDexEntries)
+        assertFalse("filterOutWinkey" in nonDexEntries)
+        assertFalse("dexMetaKeyCapture" in nonDexEntries)
+        assertFalse("pauseKeyInterceptingWithEsc" in nonDexEntries)
+
+        val dexEntries = SettingsSearchIndex.buildVisibleEntries(
+            context,
+            TermuxSettingsUiState(),
+            X11SettingsUiState(dexAvailable = true),
+        ).map { it.key }.toSet()
+
+        assertTrue("dexMetaKeyCapture" in dexEntries)
+        assertTrue("pauseKeyInterceptingWithEsc" in dexEntries)
+    }
 }

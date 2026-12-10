@@ -1,6 +1,5 @@
 package com.termux.x11;
 
-import static android.Manifest.permission.WRITE_SECURE_SETTINGS;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static android.os.Build.VERSION.SDK_INT;
 import static android.view.KeyEvent.*;
@@ -75,14 +74,12 @@ import com.termux.x11.input.InputEventSender;
 import com.termux.x11.input.InputStub;
 import com.termux.x11.input.TouchInputHandler;
 import com.termux.x11.utils.ImeHeightProvider;
-import com.termux.x11.utils.KeyInterceptor;
 import com.termux.x11.utils.TermuxX11ExtraKeys;
 import com.termux.x11.utils.X11ToolbarViewPager;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -105,7 +102,6 @@ public class MainActivity extends AppCompatActivity {
     private boolean showIMEWhileExternalConnected = true;
     private boolean externalKeyboardConnected = false;
     private View.OnKeyListener mLorieKeyListener;
-    private boolean filterOutWinKey = false;
     boolean useTermuxEKBarBehaviour = false;
     private boolean isInPictureInPictureMode = false;
     /** The display the system letterboxed us on instead of rotating, {@code null} until it does. */
@@ -245,44 +241,6 @@ public class MainActivity extends AppCompatActivity {
                 return a;
         }
         return null;
-    }
-
-    private final Set<Integer> pressedKeys = new LinkedHashSet<>();
-
-    public void markKeyPressed(int keyCode) {
-        pressedKeys.add(keyCode);
-    }
-
-    public void markKeyReleased(int keyCode) {
-        pressedKeys.remove(keyCode);
-    }
-
-    /** The window that considers the given key code held down, if any. */
-    public static MainActivity getInstanceWithPressedKey(int keyCode) {
-        for (WeakReference<MainActivity> ref : instances.values()) {
-            MainActivity a = ref.get();
-            if (a != null && a.pressedKeys.contains(keyCode))
-                return a;
-        }
-        return null;
-    }
-
-    /** Whether any window still has a key held down. */
-    public static boolean anyInstanceHasPressedKeys() {
-        for (WeakReference<MainActivity> ref : instances.values()) {
-            MainActivity a = ref.get();
-            if (a != null && !a.pressedKeys.isEmpty())
-                return true;
-        }
-        return false;
-    }
-
-    public static void clearAllPressedKeys() {
-        for (WeakReference<MainActivity> ref : instances.values()) {
-            MainActivity a = ref.get();
-            if (a != null)
-                a.pressedKeys.clear();
-        }
     }
 
     /** Unwraps the {@link MainActivity} a view's {@link Context} was inflated with, if any. */
@@ -838,12 +796,6 @@ public class MainActivity extends AppCompatActivity {
 
         lorieView.triggerCallback();
 
-        filterOutWinKey = prefs.filterOutWinkey.get();
-        if (prefs.enableAccessibilityServiceAutomatically.get())
-            KeyInterceptor.launch(this);
-        else if (checkSelfPermission(WRITE_SECURE_SETTINGS) == PERMISSION_GRANTED)
-            KeyInterceptor.shutdown(true);
-
         useTermuxEKBarBehaviour = prefs.useTermuxEKBarBehaviour.get();
         showIMEWhileExternalConnected = prefs.showIMEWhileExternalConnected.get();
 
@@ -1030,8 +982,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public boolean handleKey(KeyEvent e) {
-        if (filterOutWinKey && (e.getKeyCode() == KEYCODE_META_LEFT || e.getKeyCode() == KEYCODE_META_RIGHT || e.isMetaPressed()))
-            return false;
         return mLorieKeyListener.onKey(getLorieView(), e.getKeyCode(), e);
     }
 
@@ -1055,11 +1005,9 @@ public class MainActivity extends AppCompatActivity {
         setTerminalToolbarView();
     }
 
-    @SuppressLint("WrongConstant")
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        KeyInterceptor.recheck();
 
         // The system bars come back when the window loses focus.
         if (hasFocus && !redirected) {
@@ -1348,14 +1296,6 @@ public class MainActivity extends AppCompatActivity {
     public void setCapturingEnabled(boolean enabled) {
         if (mInputHandler != null)
             mInputHandler.setCapturingEnabled(enabled);
-    }
-
-    public boolean shouldInterceptKeys() {
-        View textInput = findViewById(R.id.terminal_toolbar_text_input);
-        if (mInputHandler == null || !hasWindowFocus() || (textInput != null && textInput.isFocused()))
-            return false;
-
-        return mInputHandler.shouldInterceptKeys();
     }
 
     public void setExternalKeyboardConnected(boolean connected) {

@@ -1,7 +1,5 @@
 package com.termux.x11;
 
-import static android.Manifest.permission.WRITE_SECURE_SETTINGS;
-import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static android.system.Os.getuid;
 
 import android.annotation.SuppressLint;
@@ -25,8 +23,6 @@ import androidx.activity.ComponentActivity;
 import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
 import androidx.preference.PreferenceDataStore;
-
-import com.termux.x11.utils.KeyInterceptor;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -152,19 +148,6 @@ public class LoriePreferences extends ComponentActivity {
                                 }
 
                                 edit.putString("displayResolutionCustom", newValue.trim());
-                                break;
-                            }
-                            case "enableAccessibilityServiceAutomatically": {
-                                if (!"true".equals(newValue))
-                                    KeyInterceptor.shutdown(false);
-                                else if (context.checkSelfPermission(WRITE_SECURE_SETTINGS) != PERMISSION_GRANTED) {
-                                    sendResponse(remote, 1, 1, context.getString(R.string.lorie_permission_denied_title) + "\n" +
-                                            context.getString(R.string.lorie_write_secure_settings_message) + "\n" +
-                                            "adb shell pm grant " + context.getPackageName() + " android.permission.WRITE_SECURE_SETTINGS");
-                                    return;
-                                }
-
-                                edit.putBoolean("enableAccessibilityServiceAutomatically", "true".contentEquals(newValue));
                                 break;
                             }
                             case "extra_keys_config": {
@@ -483,8 +466,7 @@ public class LoriePreferences extends ComponentActivity {
 
         /** Settings that must have a single value app-wide, regardless of which store is otherwise current. */
         private static boolean isSharedAcrossDisplays(String key) {
-            return "storeSecondaryDisplayPreferencesSeparately".contentEquals(key)
-                    || "enableAccessibilityServiceAutomatically".contentEquals(key);
+            return "storeSecondaryDisplayPreferencesSeparately".contentEquals(key);
         }
 
         protected void attach(Context ctx, SharedPreferences preferences) {

@@ -647,65 +647,24 @@ object SettingsSearchIndex {
                     targetRoute = SettingsRoute.X11Keyboard,
                     controlType = SearchControlType.SWITCH,
                     currentBoolean = x11.dexMetaKeyCapture,
-                    enabled = x11.isDexCaptureEnabled,
                     keywords = "dex samsung meta alt+f4 kısayol",
                 ),
             )
+            add(
+                SettingsSearchEntry(
+                    key = "pauseKeyInterceptingWithEsc",
+                    title = context.getString(X11R.string.lorie_pref_pauseKeyInterceptingWithEsc),
+                    summary = context.getString(X11R.string.lorie_pref_summary_requiresIntercepting),
+                    section = SettingsSection.X11,
+                    categoryTitle = kbdCat,
+                    targetRoute = SettingsRoute.X11Keyboard,
+                    controlType = SearchControlType.SWITCH,
+                    currentBoolean = x11.pauseKeyInterceptingWithEsc,
+                    enabled = x11.isPauseEscEnabled,
+                    keywords = "esc pause intercept",
+                ),
+            )
         }
-        add(
-            SettingsSearchEntry(
-                key = "enableAccessibilityService",
-                title = context.getString(X11R.string.lorie_pref_enableAccessibilityService),
-                summary = context.getString(X11R.string.lorie_pref_enableAccessibilityService_summary),
-                section = SettingsSection.X11,
-                categoryTitle = kbdCat,
-                targetRoute = SettingsRoute.X11Keyboard,
-                controlType = SearchControlType.ACTION,
-                keywords = "accessibility erişilebilirlik",
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                key = "enableAccessibilityServiceAutomatically",
-                title = context.getString(X11R.string.lorie_pref_enableAccessibilityServiceAutomatically),
-                summary = context.getString(X11R.string.lorie_pref_enableAccessibilityServiceAutomatically_summary),
-                section = SettingsSection.X11,
-                categoryTitle = kbdCat,
-                targetRoute = SettingsRoute.X11Keyboard,
-                controlType = SearchControlType.SWITCH,
-                currentBoolean = x11.enableAccessibilityServiceAutomatically,
-                enabled = x11.isAutoAccessibilityEnabled,
-                keywords = "accessibility write_secure_settings adb",
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                key = "pauseKeyInterceptingWithEsc",
-                title = context.getString(X11R.string.lorie_pref_pauseKeyInterceptingWithEsc),
-                summary = context.getString(X11R.string.lorie_pref_summary_requiresIntercepting),
-                section = SettingsSection.X11,
-                categoryTitle = kbdCat,
-                targetRoute = SettingsRoute.X11Keyboard,
-                controlType = SearchControlType.SWITCH,
-                currentBoolean = x11.pauseKeyInterceptingWithEsc,
-                enabled = x11.isPauseEscEnabled,
-                keywords = "esc pause intercept",
-            ),
-        )
-        add(
-            SettingsSearchEntry(
-                key = "filterOutWinkey",
-                title = context.getString(X11R.string.lorie_pref_filterOutWinkey),
-                summary = context.getString(X11R.string.lorie_pref_filterOutWinkey_summary),
-                section = SettingsSection.X11,
-                categoryTitle = kbdCat,
-                targetRoute = SettingsRoute.X11Keyboard,
-                controlType = SearchControlType.SWITCH,
-                currentBoolean = x11.filterOutWinkey,
-                enabled = x11.isFilterWinKeyEnabled,
-                keywords = "win meta mod4 super",
-            ),
-        )
         add(
             SettingsSearchEntry(
                 key = "enforceCharBasedInput",

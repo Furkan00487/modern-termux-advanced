@@ -6,11 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Resources
-import android.database.ContentObserver
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
 import android.view.Display
 import com.termux.x11.BuildConfig as X11BuildConfig
 import com.termux.x11.LorieApp
@@ -50,24 +46,7 @@ object X11SettingsRules {
 
     fun isMouseHelperEnabled(touchMode: String): Boolean = touchMode == "1"
 
-    fun isDexCaptureEnabled(enableAccessibilityAuto: Boolean): Boolean = !enableAccessibilityAuto
-
-    fun isAutoAccessibilityEnabled(
-        dexMetaKeyCapture: Boolean,
-        enableAccessibilityAuto: Boolean,
-        keyInterceptorLaunched: Boolean,
-    ): Boolean = !dexMetaKeyCapture && (enableAccessibilityAuto || keyInterceptorLaunched)
-
-    fun isPauseEscEnabled(
-        dexMetaKeyCapture: Boolean,
-        enableAccessibilityAuto: Boolean,
-        keyInterceptorLaunched: Boolean,
-    ): Boolean = dexMetaKeyCapture || enableAccessibilityAuto || keyInterceptorLaunched
-
-    fun isFilterWinKeyEnabled(
-        enableAccessibilityAuto: Boolean,
-        keyInterceptorLaunched: Boolean,
-    ): Boolean = enableAccessibilityAuto || keyInterceptorLaunched
+    fun isPauseEscEnabled(dexMetaKeyCapture: Boolean): Boolean = dexMetaKeyCapture
 
     fun hasScreenIdleTimeoutConflict(mode: String, systemTimeoutMs: Long): Boolean {
         if (mode == "never" || mode == "system") return false
@@ -83,11 +62,6 @@ sealed interface ResolutionUpdateResult {
     data object InvalidFormat : ResolutionUpdateResult
 }
 
-sealed interface AccessibilityToggleResult {
-    data object Updated : AccessibilityToggleResult
-    data object RequiresWriteSecureSettings : AccessibilityToggleResult
-}
-
 data class X11SettingsUiState(
     // Capabilities / environment
     val hasHardwareAccelerationFeature: Boolean = false,
@@ -95,7 +69,6 @@ data class X11SettingsUiState(
     val pointerCaptureAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
     val dexAvailable: Boolean = false,
     val stylusAvailable: Boolean = false,
-    val keyInterceptorLaunched: Boolean = false,
     val notificationPermissionVisible: Boolean = false,
     val systemTimeoutMs: Long = 0L,
     val systemTimeoutFormatted: String = "",
@@ -139,9 +112,7 @@ data class X11SettingsUiState(
     val preferScancodes: Boolean = false,
     val hardwareKbdScancodesWorkaround: Boolean = true,
     val dexMetaKeyCapture: Boolean = false,
-    val enableAccessibilityServiceAutomatically: Boolean = false,
     val pauseKeyInterceptingWithEsc: Boolean = false,
-    val filterOutWinkey: Boolean = false,
     val enforceCharBasedInput: Boolean = false,
 
     // Other
@@ -176,18 +147,7 @@ data class X11SettingsUiState(
     val isDisplayStretchEnabled: Boolean get() = X11SettingsRules.isDisplayStretchEnabled(displayResolutionMode)
     val isScaleTouchpadEnabled: Boolean get() = X11SettingsRules.isScaleTouchpadEnabled(touchMode, displayResolutionMode)
     val isMouseHelperEnabled: Boolean get() = X11SettingsRules.isMouseHelperEnabled(touchMode)
-    val isDexCaptureEnabled: Boolean get() =
-        X11SettingsRules.isDexCaptureEnabled(enableAccessibilityServiceAutomatically)
-    val isAutoAccessibilityEnabled: Boolean get() =
-        X11SettingsRules.isAutoAccessibilityEnabled(
-            dexMetaKeyCapture,
-            enableAccessibilityServiceAutomatically,
-            keyInterceptorLaunched,
-        )
-    val isPauseEscEnabled: Boolean get() =
-        X11SettingsRules.isPauseEscEnabled(dexMetaKeyCapture, enableAccessibilityServiceAutomatically, keyInterceptorLaunched)
-    val isFilterWinKeyEnabled: Boolean get() =
-        X11SettingsRules.isFilterWinKeyEnabled(enableAccessibilityServiceAutomatically, keyInterceptorLaunched)
+    val isPauseEscEnabled: Boolean get() = X11SettingsRules.isPauseEscEnabled(dexMetaKeyCapture)
     val hasScreenIdleConflict: Boolean get() =
         X11SettingsRules.hasScreenIdleTimeoutConflict(screenIdleTimeout, systemTimeoutMs)
 
@@ -199,7 +159,6 @@ class X11SettingsRepository(
     private val context: Context,
     private val displayId: Int = Display.DEFAULT_DISPLAY,
 ) {
-    private val mainHandler = Handler(Looper.getMainLooper())
     private val prefs: Prefs = resolveOrCreatePrefs()
     private val _state = MutableStateFlow(readState(context))
     val state: StateFlow<X11SettingsUiState> = _state.asStateFlow()
@@ -211,14 +170,6 @@ class X11SettingsRepository(
             ) {
                 refresh()
             }
-        }
-    }
-
-    private val refreshRunnable = Runnable { refresh() }
-    private val accessibilityObserver = object : ContentObserver(mainHandler) {
-        override fun onChange(selfChange: Boolean) {
-            mainHandler.removeCallbacks(refreshRunnable)
-            mainHandler.postDelayed(refreshRunnable, 150)
         }
     }
 
@@ -246,23 +197,11 @@ class X11SettingsRepository(
         } else {
             context.registerReceiver(broadcastReceiver, filter)
         }
-        context.contentResolver.registerContentObserver(
-            Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
-            true,
-            accessibilityObserver,
-        )
-        context.contentResolver.registerContentObserver(
-            Settings.Secure.getUriFor(Settings.Secure.ACCESSIBILITY_ENABLED),
-            true,
-            accessibilityObserver,
-        )
         refresh()
     }
 
     fun stopObserving() {
         runCatching { context.unregisterReceiver(broadcastReceiver) }
-        runCatching { context.contentResolver.unregisterContentObserver(accessibilityObserver) }
-        mainHandler.removeCallbacks(refreshRunnable)
     }
 
     fun refresh(localizedContext: Context = context) {
@@ -309,7 +248,6 @@ class X11SettingsRepository(
             hardwareAcceleration = prefs.hardwareAcceleration.get(),
             dexAvailable = X11PreferenceBridge.isDexAvailable(),
             stylusAvailable = X11PreferenceBridge.hasStylusInputDevice(),
-            keyInterceptorLaunched = X11PreferenceBridge.isKeyInterceptorLaunched(),
             notificationPermissionVisible = !X11PreferenceBridge.hasPostNotifications(context),
             systemTimeoutMs = systemTimeoutMs,
             systemTimeoutFormatted = systemTimeoutText,
@@ -345,9 +283,7 @@ class X11SettingsRepository(
             preferScancodes = prefs.preferScancodes.get(),
             hardwareKbdScancodesWorkaround = prefs.hardwareKbdScancodesWorkaround.get(),
             dexMetaKeyCapture = prefs.dexMetaKeyCapture.get(),
-            enableAccessibilityServiceAutomatically = prefs.enableAccessibilityServiceAutomatically.get(),
             pauseKeyInterceptingWithEsc = prefs.pauseKeyInterceptingWithEsc.get(),
-            filterOutWinkey = prefs.filterOutWinkey.get(),
             enforceCharBasedInput = prefs.enforceCharBasedInput.get(),
             clipboardEnable = prefs.clipboardEnable.get(),
             storeSecondaryDisplayPreferencesSeparately = prefs.storeSecondaryDisplayPreferencesSeparately.get(),
@@ -423,23 +359,6 @@ class X11SettingsRepository(
         X11PreferenceBridge.notifyPreferenceChanged(context, "displayResolutionCustom")
         refresh()
         return ResolutionUpdateResult.Saved
-    }
-
-    fun setAccessibilityAuto(enabled: Boolean): AccessibilityToggleResult {
-        if (!enabled) {
-            X11PreferenceBridge.shutdownKeyInterceptor(false)
-            prefs.enableAccessibilityServiceAutomatically.put(false)
-            X11PreferenceBridge.notifyPreferenceChanged(context, "enableAccessibilityServiceAutomatically")
-            refresh()
-            return AccessibilityToggleResult.Updated
-        }
-        if (!X11PreferenceBridge.hasWriteSecureSettings(context)) {
-            return AccessibilityToggleResult.RequiresWriteSecureSettings
-        }
-        prefs.enableAccessibilityServiceAutomatically.put(true)
-        X11PreferenceBridge.notifyPreferenceChanged(context, "enableAccessibilityServiceAutomatically")
-        refresh()
-        return AccessibilityToggleResult.Updated
     }
 
     fun setExtraKeysConfig(rawValue: String) {

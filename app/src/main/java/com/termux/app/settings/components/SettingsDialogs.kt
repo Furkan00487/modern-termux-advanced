@@ -5,7 +5,6 @@ import android.text.Spanned
 import android.text.style.StyleSpan
 import android.text.style.URLSpan
 import android.text.style.UnderlineSpan
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -366,64 +365,6 @@ fun ExtraKeysConfigDialog(
                 },
             ) {
                 Text(stringResource(R.string.settings_reset))
-            }
-        },
-    )
-}
-
-@Composable
-fun WriteSecureSettingsDialog(
-    packageName: String,
-    onCopyCommand: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val adbCommand = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = {
-            Text(
-                text = stringResource(X11R.string.lorie_permission_denied_title),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(X11R.string.lorie_write_secure_settings_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(12.dp))
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = adbCommand,
-                        style = MonospaceValueTextStyle,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(12.dp),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onCopyCommand(adbCommand)
-                    onDismiss()
-                },
-            ) {
-                Text(stringResource(R.string.settings_copy))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.settings_ok))
             }
         },
     )

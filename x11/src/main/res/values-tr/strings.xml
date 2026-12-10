@@ -91,13 +91,7 @@
     <string name="lorie_pref_hardwareKbdScancodesWorkaround_summary">Bazı cihazlarda tarama kodlarını düzeltir. Çoklu klavye düzenlerinde sorunlara yol açabilir.</string>
     <string name="lorie_pref_dexMetaKeyCapture">Sistem kısayollarını yakala</string>
     <string name="lorie_pref_dexMetaKeyCapture_summary">Yalnızca Samsung DeX. &quot;Alt+F4&quot;, &quot;Meta+D&quot;, &quot;Meta+E&quot; vb. kısayolların yakalanmasını sağlar.</string>
-    <string name="lorie_pref_enableAccessibilityService">Sistem kısayollarını elle yakalamak için Erişilebilirlik servisini etkinleştir</string>
-    <string name="lorie_pref_enableAccessibilityService_summary">Erişilebilirlik ayarlarını aç.</string>
-    <string name="lorie_pref_enableAccessibilityServiceAutomatically">Sistem kısayollarını otomatik yakalamak için Erişilebilirlik servisini etkinleştir</string>
-    <string name="lorie_pref_enableAccessibilityServiceAutomatically_summary">WRITE_SECURE_SETTINGS izni gerektirir.</string>
     <string name="lorie_pref_pauseKeyInterceptingWithEsc">Esc tuşu ile tuş yakalamayı duraklat</string>
-    <string name="lorie_pref_filterOutWinkey">Yakalanan Win (Meta/Mod4) tuşunu filtrele</string>
-    <string name="lorie_pref_filterOutWinkey_summary">Yakalama aktifken DeX kısayollarını kullanmanıza olanak tanır. Çalışması için Erişilebilirlik servisi gerekir.</string>
     <string name="lorie_pref_enforceCharBasedInput">Karakter tabanlı girişi zorla</string>
     <string name="lorie_pref_enforceCharBasedInput_summary">Kelime önerilerini, tahminli yazmayı ve CJK dillerini devre dışı bırakır</string>
 
@@ -127,7 +121,7 @@
     <string name="lorie_pref_mediaKeysAction">Medya tuşları</string>
 
     <string name="lorie_pref_summary_requiresExactOrCustom">&quot;Ekran çözünürlük modu&quot;nun &quot;Tam (Exact)&quot; veya &quot;Özel (Custom)&quot; olmasını gerektirir</string>
-    <string name="lorie_pref_summary_requiresIntercepting">DeX modu veya Erişilebilirlik servisi ile sistem kısayollarının yakalanmasını gerektirir</string>
+    <string name="lorie_pref_summary_requiresIntercepting">DeX modunda &quot;Sistem kısayollarını yakala&quot;nın etkin olmasını gerektirir</string>
     <string name="lorie_pref_summary_requiresTrackpadAndNative">&quot;Dokunmatik ekran giriş modu&quot;nun &quot;Dokunmatik yüzey (Trackpad)&quot; olmasını ve &quot;Ekran çözünürlük modu&quot;nun &quot;Doğal (Native)&quot; olmamasını gerektirir</string>
     <string name="lorie_pref_hardware_acceleration">Donanım Hızlandırma (GPU)</string>
     <string name="lorie_pref_hardware_acceleration_summary">X11 uygulamalarını cihazın yerel GPU\'sunu (Vulkan/Zink) kullanarak hızlandır</string>
@@ -137,8 +131,6 @@
     <string name="lorie_timeout_minutes">%d dk</string>
     <string name="lorie_copied_to_clipboard">Panoya kopyalandı</string>
     <string name="lorie_invalid_resolution_format">Geçersiz çözünürlük biçimi (ör. 1920x1080)</string>
-    <string name="lorie_permission_denied_title">İzin gerekli</string>
-    <string name="lorie_write_secure_settings_message">Erişilebilirlik servisini otomatik başlatmak için Android WRITE_SECURE_SETTINGS izni gerekir.\nLütfen ADB üzerinden şu komutu çalıştırın:</string>
     <string name="lorie_no_action_with_default">İşlem yok (%s)</string>
     <string name="lorie_default_action_volume">Android ses kontrolü</string>
     <string name="lorie_default_action_media">Android medya kontrolü</string>

@@ -11,7 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DisplaySettings
@@ -59,8 +58,6 @@ import com.termux.app.settings.components.SettingsDetailTopBar
 import com.termux.app.settings.components.SettingsGroupHeader
 import com.termux.app.settings.components.SettingsInfoBanner
 import com.termux.app.settings.components.SettingsSegmentedGroup
-import com.termux.app.settings.components.WriteSecureSettingsDialog
-import com.termux.app.settings.data.AccessibilityToggleResult
 import com.termux.app.settings.data.ResolutionUpdateResult
 import com.termux.app.settings.data.X11SettingsRules
 import com.termux.app.settings.data.X11SettingsUiState
@@ -561,20 +558,13 @@ fun X11PointerScreen(
 @Composable
 fun X11KeyboardScreen(
     state: X11SettingsUiState,
-    packageName: String,
     showBackButton: Boolean,
     onBack: () -> Unit,
     onOpenEkBar: () -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
     onSetBoolean: (String, Boolean) -> Unit,
-    onSetAccessibilityAuto: (Boolean) -> AccessibilityToggleResult,
-    onCopyCommand: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var showWriteSecureDialog by remember { mutableStateOf(false) }
-
-    val interceptCount = 4 + if (state.dexAvailable) 1 else 0
 
     Scaffold(
         modifier = modifier
@@ -659,81 +649,39 @@ fun X11KeyboardScreen(
                 }
             }
 
-            item(key = "kbd_intercept_accessibility") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingsGroupHeader(stringResource(R.string.settings_group_x11_kbd_intercept))
-                    SettingsSegmentedGroup {
-                        var idx = 0
-                        if (state.dexAvailable) {
+            if (state.dexAvailable) {
+                item(key = "kbd_intercept_dex") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SettingsGroupHeader(stringResource(R.string.settings_group_x11_kbd_intercept))
+                        SettingsSegmentedGroup {
                             ExpressiveSwitchRow(
                                 title = stringResource(X11R.string.lorie_pref_dexMetaKeyCapture),
                                 summary = stringResource(X11R.string.lorie_pref_dexMetaKeyCapture_summary),
                                 checked = state.dexMetaKeyCapture,
-                                enabled = state.isDexCaptureEnabled,
                                 onCheckedChange = { onSetBoolean("dexMetaKeyCapture", it) },
                                 icon = Icons.Rounded.Tv,
-                                index = idx++,
-                                count = interceptCount,
+                                index = 0,
+                                count = 2,
+                            )
+                            ExpressiveSwitchRow(
+                                title = stringResource(X11R.string.lorie_pref_pauseKeyInterceptingWithEsc),
+                                summary = if (!state.isPauseEscEnabled) {
+                                    stringResource(X11R.string.lorie_pref_summary_requiresIntercepting)
+                                } else {
+                                    null
+                                },
+                                checked = state.pauseKeyInterceptingWithEsc,
+                                enabled = state.isPauseEscEnabled,
+                                onCheckedChange = { onSetBoolean("pauseKeyInterceptingWithEsc", it) },
+                                icon = Icons.Rounded.Keyboard,
+                                index = 1,
+                                count = 2,
                             )
                         }
-                        ExpressiveActionRow(
-                            title = stringResource(X11R.string.lorie_pref_enableAccessibilityService),
-                            summary = stringResource(X11R.string.lorie_pref_enableAccessibilityService_summary),
-                            icon = Icons.Rounded.AccessibilityNew,
-                            index = idx++,
-                            count = interceptCount,
-                            onClick = onOpenAccessibilitySettings,
-                        )
-                        ExpressiveSwitchRow(
-                            title = stringResource(X11R.string.lorie_pref_enableAccessibilityServiceAutomatically),
-                            summary = stringResource(X11R.string.lorie_pref_enableAccessibilityServiceAutomatically_summary),
-                            checked = state.enableAccessibilityServiceAutomatically,
-                            enabled = state.isAutoAccessibilityEnabled,
-                            onCheckedChange = { next ->
-                                if (onSetAccessibilityAuto(next) == AccessibilityToggleResult.RequiresWriteSecureSettings) {
-                                    showWriteSecureDialog = true
-                                }
-                            },
-                            icon = Icons.Rounded.AccessibilityNew,
-                            index = idx++,
-                            count = interceptCount,
-                        )
-                        ExpressiveSwitchRow(
-                            title = stringResource(X11R.string.lorie_pref_pauseKeyInterceptingWithEsc),
-                            summary = if (!state.isPauseEscEnabled) {
-                                stringResource(X11R.string.lorie_pref_summary_requiresIntercepting)
-                            } else {
-                                null
-                            },
-                            checked = state.pauseKeyInterceptingWithEsc,
-                            enabled = state.isPauseEscEnabled,
-                            onCheckedChange = { onSetBoolean("pauseKeyInterceptingWithEsc", it) },
-                            icon = Icons.Rounded.Keyboard,
-                            index = idx++,
-                            count = interceptCount,
-                        )
-                        ExpressiveSwitchRow(
-                            title = stringResource(X11R.string.lorie_pref_filterOutWinkey),
-                            summary = stringResource(X11R.string.lorie_pref_filterOutWinkey_summary),
-                            checked = state.filterOutWinkey,
-                            enabled = state.isFilterWinKeyEnabled,
-                            onCheckedChange = { onSetBoolean("filterOutWinkey", it) },
-                            icon = Icons.Rounded.Keyboard,
-                            index = idx,
-                            count = interceptCount,
-                        )
                     }
                 }
             }
         }
-    }
-
-    if (showWriteSecureDialog) {
-        WriteSecureSettingsDialog(
-            packageName = packageName,
-            onCopyCommand = onCopyCommand,
-            onDismiss = { showWriteSecureDialog = false },
-        )
     }
 }
 

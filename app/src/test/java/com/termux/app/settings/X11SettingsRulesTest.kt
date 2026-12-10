@@ -1,7 +1,6 @@
 package com.termux.app.settings
 
 import android.content.Context
-import com.termux.app.settings.data.AccessibilityToggleResult
 import com.termux.app.settings.data.ResolutionUpdateResult
 import com.termux.app.settings.data.X11SettingsRepository
 import com.termux.app.settings.data.X11SettingsRules
@@ -56,96 +55,23 @@ class X11SettingsRulesTest {
     }
 
     @Test
-    fun mutualExclusionAndAccessibilityPermissionGuard() {
+    fun pauseEscRuleFollowsDexMetaKeyCapture() {
         val repo = X11SettingsRepository(context)
-        assertTrue(repo.state.value.isDexCaptureEnabled)
-        assertFalse(repo.state.value.isAutoAccessibilityEnabled)
+        assertFalse(repo.state.value.dexMetaKeyCapture)
+        assertFalse(repo.state.value.isPauseEscEnabled)
 
-        // Enabling without WRITE_SECURE_SETTINGS must be blocked safely.
-        assertEquals(
-            AccessibilityToggleResult.RequiresWriteSecureSettings,
-            repo.setAccessibilityAuto(true),
-        )
-        assertFalse(repo.state.value.enableAccessibilityServiceAutomatically)
+        assertFalse(X11SettingsRules.isPauseEscEnabled(dexMetaKeyCapture = false))
+        assertTrue(X11SettingsRules.isPauseEscEnabled(dexMetaKeyCapture = true))
+        assertFalse(X11SettingsUiState().isPauseEscEnabled)
+        assertTrue(X11SettingsUiState(dexMetaKeyCapture = true).isPauseEscEnabled)
 
         repo.setBoolean("dexMetaKeyCapture", true)
-        assertFalse(repo.state.value.isAutoAccessibilityEnabled)
+        assertTrue(repo.state.value.dexMetaKeyCapture)
         assertTrue(repo.state.value.isPauseEscEnabled)
-    }
 
-    @Test
-    fun autoAccessibilityRuleRequiresNonDexAndActiveOrLaunchedInterceptor() {
-        // Both false branches
-        assertFalse(
-            X11SettingsRules.isAutoAccessibilityEnabled(
-                dexMetaKeyCapture = false,
-                enableAccessibilityAuto = false,
-                keyInterceptorLaunched = false,
-            ),
-        )
-        // True branch via enableAccessibilityAuto
-        assertTrue(
-            X11SettingsRules.isAutoAccessibilityEnabled(
-                dexMetaKeyCapture = false,
-                enableAccessibilityAuto = true,
-                keyInterceptorLaunched = false,
-            ),
-        )
-        // True branch via keyInterceptorLaunched
-        assertTrue(
-            X11SettingsRules.isAutoAccessibilityEnabled(
-                dexMetaKeyCapture = false,
-                enableAccessibilityAuto = false,
-                keyInterceptorLaunched = true,
-            ),
-        )
-        // True branch when both are active
-        assertTrue(
-            X11SettingsRules.isAutoAccessibilityEnabled(
-                dexMetaKeyCapture = false,
-                enableAccessibilityAuto = true,
-                keyInterceptorLaunched = true,
-            ),
-        )
-        // dexMetaKeyCapture = true disables auto-accessibility across all combinations
-        for (auto in listOf(false, true)) {
-            for (launched in listOf(false, true)) {
-                assertFalse(
-                    X11SettingsRules.isAutoAccessibilityEnabled(
-                        dexMetaKeyCapture = true,
-                        enableAccessibilityAuto = auto,
-                        keyInterceptorLaunched = launched,
-                    ),
-                )
-            }
-        }
-
-        // X11SettingsUiState delegation
-        assertFalse(X11SettingsUiState().isAutoAccessibilityEnabled)
-        assertTrue(X11SettingsUiState().isDexCaptureEnabled)
-        assertTrue(X11SettingsUiState(enableAccessibilityServiceAutomatically = true).isAutoAccessibilityEnabled)
-        assertFalse(X11SettingsUiState(enableAccessibilityServiceAutomatically = true).isDexCaptureEnabled)
-        assertTrue(X11SettingsUiState(keyInterceptorLaunched = true).isAutoAccessibilityEnabled)
-        assertFalse(
-            X11SettingsUiState(
-                dexMetaKeyCapture = true,
-                enableAccessibilityServiceAutomatically = true,
-                keyInterceptorLaunched = true,
-            ).isAutoAccessibilityEnabled,
-        )
-
-        // Repository round-trip when enableAccessibilityServiceAutomatically is persisted true
-        context.getSharedPreferences(LorieApp.X11_PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean("enableAccessibilityServiceAutomatically", true)
-            .commit()
-        val repo = X11SettingsRepository(context)
-        assertTrue(repo.state.value.enableAccessibilityServiceAutomatically)
-        assertTrue(repo.state.value.isAutoAccessibilityEnabled)
-        assertFalse(repo.state.value.isDexCaptureEnabled)
-
-        repo.setBoolean("dexMetaKeyCapture", true)
-        assertFalse(repo.state.value.isAutoAccessibilityEnabled)
+        repo.setBoolean("dexMetaKeyCapture", false)
+        assertFalse(repo.state.value.dexMetaKeyCapture)
+        assertFalse(repo.state.value.isPauseEscEnabled)
     }
 
     @Test

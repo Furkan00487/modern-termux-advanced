@@ -589,10 +589,6 @@ public class TouchInputHandler {
         return builder;
     }
 
-    public boolean shouldInterceptKeys() {
-        return !mInjector.pauseKeyInterceptingWithEsc || keyIntercepting;
-    }
-
     private void moveCursorByOffset(float deltaX, float deltaY) {
         if (mInputStrategy instanceof InputStrategyInterface.TrackpadInputStrategy)
             mInjector.sendCursorMove(-deltaX, -deltaY, true);

@@ -1,13 +1,10 @@
 package com.termux.app.settings.navigation
 
 import android.Manifest
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
@@ -178,14 +175,6 @@ fun SettingsNavHost(
         }
     }
 
-    fun openAccessibilitySettings() {
-        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-        if (context !is Activity) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { context.startActivity(intent) }
-    }
-
     fun requestNotifications() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -252,7 +241,6 @@ fun SettingsNavHost(
                                 "donate" -> termuxRepo.openDonate(context)
                                 "version" -> copyAndNotify(x11State.x11VersionName)
                                 "requestNotificationPermission" -> requestNotifications()
-                                "enableAccessibilityService" -> openAccessibilitySettings()
                                 else -> backStack.replaceDetail(entry.targetRoute)
                             }
                         },
@@ -265,7 +253,6 @@ fun SettingsNavHost(
                                 "soft_keyboard_enabled_only_if_no_hardware" -> termuxRepo.setSoftKeyboardOnlyIfNoHardware(nextValue)
                                 "terminal_margin_adjustment" -> termuxRepo.setTerminalMarginAdjustment(nextValue)
                                 "plugin_float_key_logging" -> termuxRepo.setPluginKeyLogging(PluginKind.FLOAT, nextValue)
-                                "enableAccessibilityServiceAutomatically" -> backStack.replaceDetail(entry.targetRoute)
                                 else -> x11Repo.setBoolean(entry.key, nextValue)
                             }
                         },
@@ -397,14 +384,10 @@ fun SettingsNavHost(
                 ) {
                     X11KeyboardScreen(
                         state = x11State,
-                        packageName = context.packageName,
                         showBackButton = backStack.size > 1,
                         onBack = ::handleBack,
                         onOpenEkBar = { backStack.pushChildDetail(SettingsRoute.X11ExtraKeysBar) },
-                        onOpenAccessibilitySettings = ::openAccessibilitySettings,
                         onSetBoolean = x11Repo::setBoolean,
-                        onSetAccessibilityAuto = x11Repo::setAccessibilityAuto,
-                        onCopyCommand = ::copyAndNotify,
                     )
                 }
 

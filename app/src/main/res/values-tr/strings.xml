@@ -297,13 +297,13 @@
     <string name="settings_group_x11_touch">Dokunmatik ve Kalem</string>
     <string name="settings_group_x11_mouse">İşaretçi Yakalama ve Giriş</string>
     <string name="settings_group_x11_kbd_bars">Ekran ve Donanım Klavyesi</string>
-    <string name="settings_group_x11_kbd_intercept">Kısayollar ve Erişilebilirlik</string>
+    <string name="settings_group_x11_kbd_intercept">Sistem Kısayolları (DeX)</string>
     <string name="settings_group_x11_other_actions">Eylemler ve Ekran Kapsamı</string>
     <string name="settings_group_x11_ekbar_layout">Çubuk Düzeni</string>
     <string name="settings_group_x11_ekbar_keys">Tuş Tanımı</string>
     <string name="settings_x11_output_summary">Çözünürlük modu, ölçekleme, tam ekran, zaman aşımı</string>
     <string name="settings_x11_pointer_summary">Trackpad, fare yardımcısı, kalem, işaretçi yakalama</string>
-    <string name="settings_x11_kbd_summary">Ek tuş çubuğu, scancode, DeX ve erişilebilirlik</string>
+    <string name="settings_x11_kbd_summary">Ek tuş çubuğu, scancode, DeX kısayolları</string>
     <string name="settings_x11_other_summary">Pano paylaşımı, hareket eylemleri, çoklu ekran</string>
     <string name="settings_about_summary">Uygulama sürümü, tanılama ve proje bağlantıları</string>
     <string name="settings_donate_summary">Orijinal Termux projesini destekle (termux.dev)</string>
