@@ -15,7 +15,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      release_version_name: ${{ steps.build_release.outputs.release_version_name }}
+      apk_basename_prefix: ${{ steps.build_release.outputs.apk_basename_prefix }}
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +40,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build Release APKs (Java 17)
+        id: build_release
         shell: bash {0}
         env:
           PACKAGE_VARIANT: ${{ matrix.package_variant }}
@@ -64,11 +68,13 @@ jobs:
           APK_VERSION_TAG="$RELEASE_VERSION_NAME-${{ env.PACKAGE_VARIANT }}-github-release" # Pure Release build
           APK_BASENAME_PREFIX="termux-app-advanced_$APK_VERSION_TAG"
 
-          # Used by attachment steps later
+          # Used by attachment and release steps later
           echo "RELEASE_VERSION_NAME=$RELEASE_VERSION_NAME" >> $GITHUB_ENV
           echo "APK_DIR_PATH=$APK_DIR_PATH" >> $GITHUB_ENV
           echo "APK_VERSION_TAG=$APK_VERSION_TAG" >> $GITHUB_ENV
           echo "APK_BASENAME_PREFIX=$APK_BASENAME_PREFIX" >> $GITHUB_ENV
+          echo "release_version_name=$RELEASE_VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_basename_prefix=$APK_BASENAME_PREFIX" >> "$GITHUB_OUTPUT"
 
           echo "Building Release APKs for '$APK_VERSION_TAG' (arm64-v8a)"
           export TERMUX_APP_VERSION_NAME="${RELEASE_VERSION_NAME/v/}" # Used by app/build.gradle
@@ -199,16 +205,37 @@ jobs:
             ${{ env.APK_DIR_PATH }}/${{ env.APK_BASENAME_PREFIX }}_sha256sums.txt
             ${{ env.APK_DIR_PATH }}/output-metadata.json
 
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Release APK artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.apk_basename_prefix }}_arm64-v8a
+          path: ./release-assets
+
+      - name: Download sha256sums artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.apk_basename_prefix }}_sha256sums
+          path: ./release-assets
+
       - name: Create or Update Draft GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.release_version_name }}
+          APK_BASENAME_PREFIX: ${{ needs.build.outputs.apk_basename_prefix }}
         run: |
           set -euo pipefail
-          TAG="$RELEASE_VERSION_NAME"
+          (cd ./release-assets && sha256sum -c "${APK_BASENAME_PREFIX}_sha256sums.txt")
+
           ASSETS=(
-            "${APK_DIR_PATH}/${APK_BASENAME_PREFIX}_arm64-v8a.apk"
-            "${APK_DIR_PATH}/${APK_BASENAME_PREFIX}_sha256sums.txt"
+            "./release-assets/${APK_BASENAME_PREFIX}_arm64-v8a.apk"
+            "./release-assets/${APK_BASENAME_PREFIX}_sha256sums.txt"
           )
 
           is_draft="$(gh release list --limit 30 --json tagName,isDraft --jq ".[] | select(.tagName == \"$TAG\") | .isDraft" | head -n 1 || true)"

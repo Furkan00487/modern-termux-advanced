@@ -10,7 +10,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      debug_version_name: ${{ steps.build_vars.outputs.debug_version_name }}
+      apk_basename_prefix: ${{ steps.build_vars.outputs.apk_basename_prefix }}
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +35,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build Debug APKs (Java 17)
+        id: build_vars
         shell: bash {0}
         env:
           PACKAGE_VARIANT: ${{ matrix.package_variant }}
@@ -52,11 +56,13 @@ jobs:
           APK_VERSION_TAG="$DEBUG_VERSION_NAME-${{ env.PACKAGE_VARIANT }}-github-debug"
           APK_BASENAME_PREFIX="termux-app-advanced_$APK_VERSION_TAG"
 
-          # Used by attachment steps later
+          # Used by attachment and upload steps later
           echo "DEBUG_VERSION_NAME=$DEBUG_VERSION_NAME" >> $GITHUB_ENV
           echo "APK_DIR_PATH=$APK_DIR_PATH" >> $GITHUB_ENV
           echo "APK_VERSION_TAG=$APK_VERSION_TAG" >> $GITHUB_ENV
           echo "APK_BASENAME_PREFIX=$APK_BASENAME_PREFIX" >> $GITHUB_ENV
+          echo "debug_version_name=$DEBUG_VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_basename_prefix=$APK_BASENAME_PREFIX" >> "$GITHUB_OUTPUT"
 
           echo "Building Debug APKs for '$APK_VERSION_TAG' (arm64-v8a)"
           export TERMUX_APP_VERSION_NAME="${DEBUG_VERSION_NAME/v/}" # Used by app/build.gradle
@@ -123,23 +129,46 @@ jobs:
             ${{ env.APK_DIR_PATH }}/${{ env.APK_BASENAME_PREFIX }}_sha256sums.txt
             ${{ env.APK_DIR_PATH }}/output-metadata.json
 
-      - name: Upload Debug Assets to Latest GitHub Release
+  upload:
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Debug APK artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.apk_basename_prefix }}_arm64-v8a
+          path: ./debug-assets
+
+      - name: Download sha256sums artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.apk_basename_prefix }}_sha256sums
+          path: ./debug-assets
+
+      - name: Upload Debug Assets to Matching Published Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.debug_version_name }}
+          APK_BASENAME_PREFIX: ${{ needs.build.outputs.apk_basename_prefix }}
         run: |
           set -euo pipefail
           exit_on_error() { echo "$1"; exit 1; }
 
-          TAG="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName' || true)"
-          if [ -z "$TAG" ]; then
-            exit_on_error "No published (non-draft) GitHub release found to upload debug assets."
+          (cd ./debug-assets && sha256sum -c "${APK_BASENAME_PREFIX}_sha256sums.txt")
+
+          is_draft="$(gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null || true)"
+          if [ "$is_draft" != "false" ]; then
+            exit_on_error "No published (non-draft) GitHub release found for tag '$TAG' to upload debug assets."
           fi
 
           ASSETS=(
-            "${APK_DIR_PATH}/${APK_BASENAME_PREFIX}_arm64-v8a.apk"
-            "${APK_DIR_PATH}/${APK_BASENAME_PREFIX}_sha256sums.txt"
+            "./debug-assets/${APK_BASENAME_PREFIX}_arm64-v8a.apk"
+            "./debug-assets/${APK_BASENAME_PREFIX}_sha256sums.txt"
           )
 
-          echo "Uploading debug assets to latest published release $TAG..."
+          echo "Uploading debug assets to published release $TAG..."
           gh release upload "$TAG" "${ASSETS[@]}" --clobber
