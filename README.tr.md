@@ -211,7 +211,7 @@ Android sistemine yayın (broadcast) göndererek mikrofon izni isteme iletişim 
 
 Modern Termux, **Android 7.0 veya daha yeni** bir sürüm ve **`arm64-v8a`** işlemci mimarisi gerektirir.
 
-1. [En Son Sürümler (Releases)](https://github.com/Furkan00487/modern-termux/releases/latest) sayfasını açın.
+1. [En Son Sürümler (Releases)](https://github.com/Furkan00487/modern-termux-advanced/releases/latest) sayfasını açın.
 2. `termux-app_<surum>-apt-android-7-github-release_arm64-v8a.apk` ve ilgili `..._sha256sums.txt` dosyasını indirin.
 3. [İndirmeyi doğrulayın](#indirilen-dosyayı-doğrulama) ve APK dosyasını kurun.
 
@@ -264,8 +264,8 @@ Verified using v3 scheme (APK Signature Scheme v3): true
 
 ```bash
 # Alt modüllerle birlikte depoyu klonlayın
-git clone --recursive https://github.com/Furkan00487/modern-termux.git
-cd modern-termux
+git clone --recurse-submodules https://github.com/Furkan00487/modern-termux-advanced.git
+cd modern-termux-advanced
 
 # Birim testlerini çalıştırın
 ./gradlew testDebugUnitTest
@@ -274,7 +274,7 @@ cd modern-termux
 ./gradlew downloadBootstraps assembleRelease
 ```
 
-Yerel X11 bileşenleri alt modül (submodule) olarak bağlandığından depoyu `--recursive` parametresiyle klonlayın. CI üzerindeki sürüm imzalama adımı `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` ve `KEYSTORE_ALIAS` secret'larını kullanır. Yerel derlemede bu anahtarlar bulunmadığında `assembleRelease` imzasız APK üretir; bu APK'yı cihazınıza yüklemeden önce kendi anahtarınızla imzalamanız gerekir.
+Yerel X11 bileşenleri alt modül (submodule) olarak bağlandığından depoyu `--recurse-submodules` parametresiyle klonlayın. CI üzerindeki sürüm imzalama adımı `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` ve `KEYSTORE_ALIAS` secret'larını kullanır. Yerel derlemede bu anahtarlar bulunmadığında `assembleRelease` imzasız APK üretir; bu APK'yı cihazınıza yüklemeden önce kendi anahtarınızla imzalamanız gerekir.
 
 ---
 

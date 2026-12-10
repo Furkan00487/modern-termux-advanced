@@ -211,7 +211,7 @@ Refreshes and displays the dynamic MOTD banner with live Battery, RAM, and Stora
 
 Modern Termux requires **Android 7.0 or later** and currently targets **`arm64-v8a`** architecture.
 
-1. Navigate to the [latest release](https://github.com/Furkan00487/modern-termux/releases/latest).
+1. Navigate to the [latest release](https://github.com/Furkan00487/modern-termux-advanced/releases/latest).
 2. Download `termux-app_<version>-apt-android-7-github-release_arm64-v8a.apk` and its corresponding `..._sha256sums.txt` file.
 3. [Verify the download integrity](#verifying-a-download), then install the APK on your device.
 
@@ -263,8 +263,8 @@ Verified using v3 scheme (APK Signature Scheme v3): true
 
 ```bash
 # Clone the repository with its submodules
-git clone --recursive https://github.com/Furkan00487/modern-termux.git
-cd modern-termux
+git clone --recurse-submodules https://github.com/Furkan00487/modern-termux-advanced.git
+cd modern-termux-advanced
 
 # Run unit tests
 ./gradlew testDebugUnitTest
@@ -273,7 +273,7 @@ cd modern-termux
 ./gradlew downloadBootstraps assembleRelease
 ```
 
-Native X11 modules are linked as submodules, so clone with `--recursive`. Release signing in CI uses the `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, and `KEYSTORE_ALIAS` secrets. In local environments without these variables, `assembleRelease` produces an unsigned APK.
+Native X11 modules are linked as submodules, so clone with `--recurse-submodules`. Release signing in CI uses the `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, and `KEYSTORE_ALIAS` secrets. In local environments without these variables, `assembleRelease` produces an unsigned APK.
 
 ---
 
