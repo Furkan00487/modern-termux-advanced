@@ -2,6 +2,7 @@ package com.termux.app.ui
 
 import android.view.View
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,31 +11,55 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -126,6 +151,39 @@ object TermuxTerminalDialogHost {
                     onDismiss = {
                         hide(composeView)
                         onDismiss()
+                    },
+                )
+            }
+        }
+    }
+
+    @JvmStatic
+    fun showTerminalMenu(
+        composeView: ComposeView,
+        config: TerminalMenuConfig,
+        onAction: (TerminalMenuAction) -> Unit,
+        onToggleKeepScreenOn: () -> Boolean,
+        onDismiss: () -> Unit,
+        onAfterMenuClose: () -> Unit,
+    ) {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
+        )
+        composeView.visibility = View.VISIBLE
+        composeView.setContent {
+            ModernTermuxTheme {
+                TerminalMoreMenuDialog(
+                    config = config,
+                    onAction = { action ->
+                        hide(composeView)
+                        onAction(action)
+                        onAfterMenuClose()
+                    },
+                    onToggleKeepScreenOn = onToggleKeepScreenOn,
+                    onDismiss = {
+                        hide(composeView)
+                        onDismiss()
+                        onAfterMenuClose()
                     },
                 )
             }
@@ -415,12 +473,272 @@ fun KillSessionConfirmationDialog(
             }
         },
         dismissButton = {
+                TextButton(
+                    onClick = onDismiss,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.testTag("kill_session_cancel_button"),
+                ) {
+                    Text(text = stringResource(android.R.string.cancel))
+                }
+            },
+        )
+}
+
+enum class TerminalMenuAction {
+    SELECT_URL,
+    SHARE_TRANSCRIPT,
+    SHARE_SELECTED_TEXT,
+    COPY_SELECTED_TEXT_SINGLE_LINE,
+    AUTOFILL_USERNAME,
+    AUTOFILL_PASSWORD,
+    RESET_TERMINAL,
+    KILL_PROCESS,
+    STYLING,
+    HELP,
+    SETTINGS,
+    REPORT_ISSUE,
+}
+
+data class TerminalMenuConfig(
+    val pid: Int,
+    val isSessionRunning: Boolean,
+    val hasSelectedText: Boolean,
+    val autoFillEnabled: Boolean,
+    val keepScreenOn: Boolean,
+)
+
+private data class TerminalMenuRow(
+    val tag: String,
+    val label: String,
+    val icon: ImageVector,
+    val action: TerminalMenuAction? = null,
+    val enabled: Boolean = true,
+    val isDestructive: Boolean = false,
+    val isKeepScreenOnToggle: Boolean = false,
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun TerminalMoreMenuDialog(
+    config: TerminalMenuConfig,
+    onAction: (TerminalMenuAction) -> Unit,
+    onToggleKeepScreenOn: () -> Boolean,
+    onDismiss: () -> Unit,
+) {
+    var keepScreenOn by remember(config.keepScreenOn) { mutableStateOf(config.keepScreenOn) }
+
+    val rows = buildList {
+        add(TerminalMenuRow("terminal_menu_item_select_url", stringResource(R.string.action_select_url), Icons.Rounded.Link, TerminalMenuAction.SELECT_URL))
+        add(TerminalMenuRow("terminal_menu_item_share_transcript", stringResource(R.string.action_share_transcript), Icons.Rounded.Description, TerminalMenuAction.SHARE_TRANSCRIPT))
+        if (config.hasSelectedText) {
+            add(TerminalMenuRow("terminal_menu_item_share_selected", stringResource(R.string.action_share_selected_text), Icons.Rounded.Share, TerminalMenuAction.SHARE_SELECTED_TEXT))
+            add(TerminalMenuRow("terminal_menu_item_copy_single_line", stringResource(R.string.action_copy_selected_text_single_line), Icons.Rounded.ContentCopy, TerminalMenuAction.COPY_SELECTED_TEXT_SINGLE_LINE))
+        }
+        if (config.autoFillEnabled) {
+            add(TerminalMenuRow("terminal_menu_item_autofill_username", stringResource(R.string.action_autofill_username), Icons.Rounded.Person, TerminalMenuAction.AUTOFILL_USERNAME))
+            add(TerminalMenuRow("terminal_menu_item_autofill_password", stringResource(R.string.action_autofill_password), Icons.Rounded.Key, TerminalMenuAction.AUTOFILL_PASSWORD))
+        }
+        add(TerminalMenuRow("terminal_menu_item_reset", stringResource(R.string.action_reset_terminal), Icons.Rounded.Refresh, TerminalMenuAction.RESET_TERMINAL))
+        add(
+            TerminalMenuRow(
+                tag = "terminal_menu_item_kill_process",
+                label = stringResource(R.string.action_kill_process, config.pid),
+                icon = Icons.Rounded.PowerSettingsNew,
+                action = TerminalMenuAction.KILL_PROCESS,
+                enabled = config.isSessionRunning,
+                isDestructive = true,
+            ),
+        )
+        add(TerminalMenuRow("terminal_menu_item_style", stringResource(R.string.action_style_terminal), Icons.Rounded.Palette, TerminalMenuAction.STYLING))
+        add(
+            TerminalMenuRow(
+                tag = "terminal_menu_item_keep_screen_on",
+                label = stringResource(R.string.action_toggle_keep_screen_on),
+                icon = Icons.Rounded.BrightnessHigh,
+                isKeepScreenOnToggle = true,
+            ),
+        )
+        add(TerminalMenuRow("terminal_menu_item_help", stringResource(R.string.action_open_help), Icons.AutoMirrored.Rounded.HelpOutline, TerminalMenuAction.HELP))
+        add(TerminalMenuRow("terminal_menu_item_settings", stringResource(R.string.action_open_settings), Icons.Rounded.Settings, TerminalMenuAction.SETTINGS))
+        add(TerminalMenuRow("terminal_menu_item_report_issue", stringResource(R.string.action_report_issue), Icons.Rounded.BugReport, TerminalMenuAction.REPORT_ISSUE))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("more_menu_dialog"),
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        icon = {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(52.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreHoriz,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.title_more_menu_dialog),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        },
+        text = {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    rows.forEachIndexed { idx, row ->
+                        when {
+                            row.isDestructive -> {
+                                val bgColor = if (row.enabled) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                                }
+                                val fgColor = if (row.enabled) {
+                                    MaterialTheme.colorScheme.onError
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                                }
+                                Surface(
+                                    color = bgColor,
+                                    contentColor = fgColor,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .then(
+                                            if (row.enabled && row.action != null) {
+                                                Modifier.clickable { onAction(row.action) }
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .testTag(row.tag),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = row.icon,
+                                            contentDescription = null,
+                                            tint = fgColor,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = row.label,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = fgColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                            row.isKeepScreenOnToggle -> {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .toggleable(
+                                            value = keepScreenOn,
+                                            role = Role.Switch,
+                                            onValueChange = { keepScreenOn = onToggleKeepScreenOn() },
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                        .testTag(row.tag),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = row.icon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = row.label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Switch(
+                                        checked = keepScreenOn,
+                                        onCheckedChange = null,
+                                        modifier = Modifier.testTag("terminal_menu_keep_screen_on_switch"),
+                                    )
+                                }
+                            }
+                            else -> {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clickable(enabled = row.enabled && row.action != null) {
+                                            row.action?.let(onAction)
+                                        }
+                                        .alpha(if (row.enabled) 1f else 0.38f)
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                        .testTag(row.tag),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = row.icon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = row.label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                        if (idx < rows.lastIndex) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
             TextButton(
                 onClick = onDismiss,
                 shape = MaterialTheme.shapes.large,
-                modifier = Modifier.testTag("kill_session_cancel_button"),
+                modifier = Modifier.testTag("more_menu_close_button"),
             ) {
-                Text(text = stringResource(android.R.string.cancel))
+                Text(text = stringResource(R.string.action_more_menu_close))
             }
         },
     )

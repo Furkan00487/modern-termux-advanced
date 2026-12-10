@@ -270,7 +270,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             } else if (unicodeChar == 'k'/* keyboard */) {
                 onToggleSoftKeyboardRequest();
             } else if (unicodeChar == 'm'/* menu */) {
-                mActivity.getTerminalView().showContextMenu();
+                mActivity.showTerminalContextMenu();
             } else if (unicodeChar == 'r'/* rename */) {
                 mTermuxTerminalSessionActivityClient.renameSession(currentSession);
             } else if (unicodeChar == 'c'/* create */) {
@@ -804,6 +804,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 TermuxReportActivity.start(mActivity, reportInfo);
             }
         }.start();
+    }
+
+    @Override
+    public void onShowContextMenu() {
+        mActivity.showTerminalContextMenu();
     }
 
     @Override

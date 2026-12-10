@@ -113,6 +113,8 @@
 
     <string name="error_styling_not_installed">&TERMUX_STYLING_APP_NAME; eklenti uygulaması yüklü değil.</string>
     <string name="action_styling_install">Yükle</string>
+    <string name="title_more_menu_dialog">Daha fazla</string>
+    <string name="action_more_menu_close">Kapat</string>
 
 
 

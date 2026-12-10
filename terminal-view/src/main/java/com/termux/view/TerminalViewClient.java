@@ -67,6 +67,12 @@ public interface TerminalViewClient {
 
 
     /**
+     * Called when the terminal context / "More..." menu should be shown.
+     */
+    default void onShowContextMenu() {
+    }
+
+    /**
      * Called when multi-line text is pasted or committed via IME/clipboard.
      * @param text The text being pasted.
      * @return {@code true} if handled by the client, {@code false} to allow default terminal emulator paste.

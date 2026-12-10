@@ -3,15 +3,19 @@ package com.termux.app.ui
 import android.app.Application
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.termux.R
 import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.shared.termux.TermuxConstants
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -85,6 +89,58 @@ class TermuxStylingDialogTest {
         assertTrue(confirmed)
 
         composeRule.onNodeWithTag("kill_session_cancel_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun terminalMoreMenuDialogTogglesKeepScreenOnWithoutDismissingAndInvokesActions() {
+        val context = RuntimeEnvironment.getApplication()
+        var keepScreenOn = false
+        var selectedAction: TerminalMenuAction? = null
+        var dismissed = false
+
+        composeRule.setContent {
+            ModernTermuxTheme {
+                TerminalMoreMenuDialog(
+                    config = TerminalMenuConfig(
+                        pid = 4242,
+                        isSessionRunning = true,
+                        hasSelectedText = false,
+                        autoFillEnabled = false,
+                        keepScreenOn = false,
+                    ),
+                    onAction = { selectedAction = it },
+                    onToggleKeepScreenOn = {
+                        keepScreenOn = !keepScreenOn
+                        keepScreenOn
+                    },
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("more_menu_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.title_more_menu_dialog)).assertIsDisplayed()
+        composeRule.onNodeWithTag("terminal_menu_item_share_selected").assertDoesNotExist()
+        composeRule.onNodeWithTag("terminal_menu_item_autofill_username").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("terminal_menu_item_keep_screen_on")
+            .performScrollTo()
+            .assertIsOff()
+            .performClick()
+        composeRule.waitForIdle()
+        assertTrue(keepScreenOn)
+        composeRule.onNodeWithTag("more_menu_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("terminal_menu_item_keep_screen_on").assertIsOn()
+
+        composeRule.onNodeWithTag("terminal_menu_item_kill_process")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+        assertEquals(TerminalMenuAction.KILL_PROCESS, selectedAction)
+
+        composeRule.onNodeWithTag("more_menu_close_button").performClick()
         composeRule.waitForIdle()
         assertTrue(dismissed)
     }

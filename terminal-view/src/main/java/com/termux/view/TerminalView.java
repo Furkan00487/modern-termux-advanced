@@ -545,6 +545,19 @@ public final class TerminalView extends View {
         return skipScrolling ? clampedTopRow : 0;
     }
 
+    @Override
+    public boolean showContextMenu() {
+        if (mClient != null) mClient.onShowContextMenu();
+        return true;
+    }
+
+    @RequiresApi(api = Build.VERSION_CODES.N)
+    @Override
+    public boolean showContextMenu(float x, float y) {
+        if (mClient != null) mClient.onShowContextMenu();
+        return true;
+    }
+
     /** This must be called by the hosting activity in {@link Activity#onContextMenuClosed(Menu)}
      * when context menu for the {@link TerminalView} is started by
      * {@link TextSelectionCursorController#ACTION_MORE} is closed. */
