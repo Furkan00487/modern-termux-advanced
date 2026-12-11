@@ -47,6 +47,8 @@ public class TerminalViewScrollLockTest {
             @Override public void logVerbose(String tag, String message) {}
             @Override public void logStackTraceWithMessage(String tag, String message, Exception e) {}
             @Override public void logStackTrace(String tag, Exception e) {}
+            @Override public boolean hasLogLevelDebug() { return false; }
+            @Override public boolean hasLogLevelVerbose() { return false; }
         };
         TerminalEmulator emulator = new TerminalEmulator(output, cols, rows, 10, 20, 1000, client);
         StringBuilder sb = new StringBuilder();
