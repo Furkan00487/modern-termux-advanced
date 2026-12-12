@@ -12,9 +12,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.termux.R
+import com.termux.app.activities.TermuxWebViewerActivity
 import com.termux.app.settings.screens.TermuxWebViewerScreen
 import com.termux.app.settings.theme.ModernTermuxTheme
-import com.termux.shared.interact.ShareUtils
 import com.termux.shared.termux.TermuxConstants
 
 /**
@@ -44,7 +44,7 @@ class HelpActivity : ComponentActivity() {
                         initialTitle = helpTitle,
                         initialUrl = TermuxConstants.TERMUX_DOCS_URL,
                         onBack = { finish() },
-                        onOpenInBrowser = { targetUrl -> ShareUtils.openUrl(this, targetUrl) },
+                        onOpenInBrowser = { targetUrl -> TermuxWebViewerActivity.openInExternalBrowser(this, targetUrl) },
                     )
                 }
             }

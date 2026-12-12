@@ -52,6 +52,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.termux.app.activities.SettingsActivity
 import com.termux.app.activities.SettingsSection
+import com.termux.app.activities.TermuxWebViewerActivity
 import com.termux.app.settings.data.PluginKind
 import com.termux.app.settings.data.SearchControlType
 import com.termux.app.settings.data.SettingsSearchIndex
@@ -347,7 +348,7 @@ fun SettingsNavHost(
                         initialUrl = route.url,
                         onBack = ::handleBack,
                         onOpenInBrowser = { targetUrl ->
-                            termuxRepo.openExternalUrl(context, targetUrl)
+                            TermuxWebViewerActivity.openInExternalBrowser(context, targetUrl)
                         },
                     )
                 }
