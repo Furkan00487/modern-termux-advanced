@@ -19,14 +19,14 @@ ext {
 }
 
 android {
-    namespace "com.termux"
+    namespace = "com.termux"
 
     compileSdk {
-        version = release(project.properties.compileSdkVersion.toInteger()) {
-            it.minorApiLevel = project.properties.compileSdkMinorVersion.toInteger()
+        version = release(providers.gradleProperty("compileSdkVersion").get().toInteger()) {
+            it.minorApiLevel = providers.gradleProperty("compileSdkMinorVersion").get().toInteger()
         }
     }
-    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
+    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: providers.gradleProperty("ndkVersion").get()
     def appVersionName = System.getenv("TERMUX_APP_VERSION_NAME") ?: ""
     def apkVersionTag = System.getenv("TERMUX_APK_VERSION_TAG") ?: ""
     def splitAPKsForDebugBuilds = System.getenv("TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS") ?: "1"
@@ -72,10 +72,10 @@ android {
     }
 
     defaultConfig {
-        minSdkVersion project.properties.minSdkVersion.toInteger()
-        targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 193
-        versionName "0.131.7"
+        minSdkVersion providers.gradleProperty("minSdkVersion").get().toInteger()
+        targetSdkVersion providers.gradleProperty("targetSdkVersion").get().toInteger()
+        versionCode 194
+        versionName "0.131.8"
 
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)
@@ -106,11 +106,11 @@ android {
 
         splits {
             abi {
-                enable ((gradle.startParameter.taskNames.any { it.contains("Debug") } && splitAPKsForDebugBuilds == "1") ||
+                enable = ((gradle.startParameter.taskNames.any { it.contains("Debug") } && splitAPKsForDebugBuilds == "1") ||
                     (gradle.startParameter.taskNames.any { it.contains("Release") } && splitAPKsForReleaseBuilds == "1"))
                 reset ()
                 include 'arm64-v8a'
-                universalApk false
+                universalApk = false
             }
         }
     }
@@ -137,10 +137,10 @@ android {
     buildTypes {
         release {
             if (signingConfigs.release.storeFile != null) {
-                signingConfig signingConfigs.release
+                signingConfig = signingConfigs.release
             }
-            minifyEnabled true
-            shrinkResources true
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
 
@@ -150,7 +150,7 @@ android {
 
     compileOptions {
         // Flag to enable support for the new language APIs
-        coreLibraryDesugaringEnabled true
+        coreLibraryDesugaringEnabled = true
 
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -265,7 +265,7 @@ def validateVersionName(String versionName) {
         throw new GradleException("The versionName '"  + versionName + "' is not a valid version as per semantic version '2.0.0' spec in the format 'major.minor.patch(-prerelease)(+buildmetadata)'. https://semver.org/spec/v2.0.0.html.")
 }
 
-def patchBootstrapMotd(File zipFile) {
+def patchBootstrapMotd(File appProjectDir, org.gradle.api.logging.Logger buildLogger, File zipFile) {
     File tempFile = new File(zipFile.parentFile, zipFile.name + ".motd.tmp")
     java.util.zip.ZipFile zf = new java.util.zip.ZipFile(zipFile)
     java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new BufferedOutputStream(new FileOutputStream(tempFile)))
@@ -424,7 +424,7 @@ def patchBootstrapMotd(File zipFile) {
         hostXkbDir = new File("/data/data/com.termux/files/usr/share/X11/xkb")
     }
     if (hostXkbDir.exists() && hostXkbDir.isDirectory()) {
-        File assetsDir = new File(projectDir, "src/main/assets")
+        File assetsDir = new File(appProjectDir, "src/main/assets")
         assetsDir.mkdirs()
         File xkbAssetZip = new File(assetsDir, "xkb.zip")
         java.util.zip.ZipOutputStream xkbAssetZos = new java.util.zip.ZipOutputStream(new BufferedOutputStream(new FileOutputStream(xkbAssetZip)))
@@ -458,13 +458,13 @@ def patchBootstrapMotd(File zipFile) {
     if (!tempFile.renameTo(zipFile)) {
         throw new GradleException("Failed to rename patched bootstrap zip file")
     }
-    logger.quiet("Patched bootstrap zip (" + zipFile.name + ") with custom Turkish MOTD banner, termux-setup-storage, termux-setup-microphone, termux-x11 and xkeyboard-config")
+    buildLogger.quiet("Patched bootstrap zip (" + zipFile.name + ") with custom Turkish MOTD banner, termux-setup-storage, termux-setup-microphone, termux-x11 and xkeyboard-config")
 }
 
-def downloadBootstrap(String arch, String expectedChecksum, String version) {
+def downloadBootstrap(File appProjectDir, org.gradle.api.logging.Logger buildLogger, String arch, String expectedChecksum, String version) {
     def localUrl = "src/main/cpp/bootstrap-" + arch + ".zip"
-    def file = new File(projectDir, localUrl)
-    def patchedMarker = new File(projectDir, "src/main/cpp/bootstrap-" + arch + ".patched3")
+    def file = new File(appProjectDir, localUrl)
+    def patchedMarker = new File(appProjectDir, "src/main/cpp/bootstrap-" + arch + ".patched3")
     if (file.exists() && patchedMarker.exists()) {
         return
     }
@@ -482,18 +482,18 @@ def downloadBootstrap(String arch, String expectedChecksum, String version) {
         def checksum = new BigInteger(1, digest.digest()).toString(16)
         while (checksum.length() < 64) { checksum = "0" + checksum }
         if (checksum == expectedChecksum) {
-            patchBootstrapMotd(file)
+            patchBootstrapMotd(appProjectDir, buildLogger, file)
             patchedMarker.text = "patched"
             return
         } else {
-            logger.quiet("Deleting old local file with wrong hash: " + localUrl + ": expected: " + expectedChecksum + ", actual: " + checksum)
+            buildLogger.quiet("Deleting old local file with wrong hash: " + localUrl + ": expected: " + expectedChecksum + ", actual: " + checksum)
             file.delete()
             patchedMarker.delete()
         }
     }
 
     def remoteUrl = "https://github.com/termux/termux-packages/releases/download/bootstrap-" + version + "/bootstrap-" + arch + ".zip"
-    logger.quiet("Downloading " + remoteUrl + " ...")
+    buildLogger.quiet("Downloading " + remoteUrl + " ...")
 
     file.parentFile.mkdirs()
     def out = new BufferedOutputStream(new FileOutputStream(file))
@@ -512,29 +512,32 @@ def downloadBootstrap(String arch, String expectedChecksum, String version) {
         throw new GradleException("Wrong checksum for " + remoteUrl + ": expected: " + expectedChecksum + ", actual: " + checksum)
     }
 
-    patchBootstrapMotd(file)
+    patchBootstrapMotd(appProjectDir, buildLogger, file)
     patchedMarker.text = "patched"
 }
 
+def configuredPackageVariant = project.ext.packageVariant
+File appProjectDir = projectDir
+
 clean {
     doLast {
-        def tree = fileTree(new File(projectDir, 'src/main/cpp'))
+        def tree = fileTree(new File(appProjectDir, 'src/main/cpp'))
         tree.include 'bootstrap-*'
         tree.each { it.delete() }
     }
 }
 
 task downloadBootstraps() {
+    def buildLogger = logger
     doLast {
-        def packageVariant = project.ext.packageVariant
-        if (packageVariant == "apt-android-7") {
+        if (configuredPackageVariant == "apt-android-7") {
             def version = "2026.02.12-r1" + "%2B" + "apt.android-7"
-            downloadBootstrap("aarch64", "ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3", version)
-        } else if (packageVariant == "apt-android-5") {
-            def version = "2022.04.28-r6" + "%2B" + packageVariant
-            downloadBootstrap("aarch64", "913609d439415c828c5640be1b0561467e539cb1c7080662decaaca2fb4820e7", version)
+            downloadBootstrap(appProjectDir, buildLogger, "aarch64", "ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3", version)
+        } else if (configuredPackageVariant == "apt-android-5") {
+            def version = "2022.04.28-r6" + "%2B" + configuredPackageVariant
+            downloadBootstrap(appProjectDir, buildLogger, "aarch64", "913609d439415c828c5640be1b0561467e539cb1c7080662decaaca2fb4820e7", version)
         } else {
-            throw new GradleException("Unsupported TERMUX_PACKAGE_VARIANT \"" + packageVariant + "\"")
+            throw new GradleException("Unsupported TERMUX_PACKAGE_VARIANT \"" + configuredPackageVariant + "\"")
         }
     }
 }

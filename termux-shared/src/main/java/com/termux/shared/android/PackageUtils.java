@@ -17,6 +17,7 @@ import android.os.UserManager;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.core.content.pm.PackageInfoCompat;
 
 import com.termux.shared.R;
 import com.termux.shared.data.DataUtils;
@@ -508,7 +509,7 @@ public class PackageUtils {
      */
     @Nullable
     public static Integer getVersionCodeForPackage(@Nullable final PackageInfo packageInfo) {
-        return packageInfo != null ? packageInfo.versionCode : null;
+        return packageInfo != null ? (int) PackageInfoCompat.getLongVersionCode(packageInfo) : null;
     }
 
 

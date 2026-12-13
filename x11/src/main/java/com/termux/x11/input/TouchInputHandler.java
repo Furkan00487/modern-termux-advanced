@@ -21,6 +21,7 @@ import android.hardware.display.DisplayManager;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Build;
 import android.util.DisplayMetrics;
 import android.view.Display;
@@ -651,7 +652,7 @@ public class TouchInputHandler {
             mGestureListenerHandler.postDelayed(() -> mActivity.getLorieView().clearPinchZoomFocus(), CURSOR_SYNC_RELEASE_GRACE_MS);
         }
 
-        private final Handler mGestureListenerHandler = new Handler(msg -> {
+        private final Handler mGestureListenerHandler = new Handler(Looper.getMainLooper(), msg -> {
             if (msg.what == InputStub.BUTTON_LEFT)
                 mInputStrategy.onTap(InputStub.BUTTON_LEFT);
             return true;
@@ -1159,7 +1160,7 @@ public class TouchInputHandler {
         DexListener(Context ctx) {
             mScroller = new GestureDetector(ctx, this, null, false);
         }
-        private final Handler handler = new Handler();
+        private final Handler handler = new Handler(Looper.getMainLooper());
         private final Runnable mouseDownRunnable = () -> mInjector.sendMouseEvent(mRenderData.getCursorPosition(), InputStub.BUTTON_LEFT, true, false);
 
         private final int[][] buttons = {

@@ -4,17 +4,17 @@ apply from: 'version.gradle'
 def hostApplicationId = "com.termux"
 
 android {
-    namespace 'com.termux.x11'
+    namespace = 'com.termux.x11'
     compileSdk {
-        version = release(project.properties.compileSdkVersion.toInteger()) {
-            it.minorApiLevel = project.properties.compileSdkMinorVersion.toInteger()
+        version = release(providers.gradleProperty("compileSdkVersion").get().toInteger()) {
+            it.minorApiLevel = providers.gradleProperty("compileSdkMinorVersion").get().toInteger()
         }
     }
-    ndkVersion System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
+    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: providers.gradleProperty("ndkVersion").get()
     defaultConfig {
-        minSdkVersion project.properties.minSdkVersion.toInteger()
+        minSdkVersion providers.gradleProperty("minSdkVersion").get().toInteger()
         buildConfigField "String", "VERSION_NAME", "\"${termuxX11VersionName}\""
-        buildConfigField "String", "COMMIT", "\"" + ("git rev-parse HEAD\n".execute().getText().trim() ?: (System.getenv('CURRENT_COMMIT') ?: "NO_COMMIT")) + "\""
+        buildConfigField "String", "COMMIT", "\"" + (providers.exec { commandLine 'git', 'rev-parse', 'HEAD'; ignoreExitValue = true }.standardOutput.asText.get().trim() ?: (System.getenv('CURRENT_COMMIT') ?: "NO_COMMIT")) + "\""
         buildConfigField "String", "APPLICATION_ID", "\"${hostApplicationId}\""
 
         consumerProguardFiles 'proguard-rules.pro'

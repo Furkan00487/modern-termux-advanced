@@ -2,17 +2,17 @@ apply plugin: 'com.android.library'
 apply plugin: 'maven-publish'
 
 android {
-    namespace "com.termux.emulator"
+    namespace = "com.termux.emulator"
 
     compileSdk {
-        version = release(project.properties.compileSdkVersion.toInteger()) {
-            it.minorApiLevel = project.properties.compileSdkMinorVersion.toInteger()
+        version = release(providers.gradleProperty("compileSdkVersion").get().toInteger()) {
+            it.minorApiLevel = providers.gradleProperty("compileSdkMinorVersion").get().toInteger()
         }
     }
-    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
+    ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: providers.gradleProperty("ndkVersion").get()
 
     defaultConfig {
-        minSdkVersion project.properties.minSdkVersion.toInteger()
+        minSdkVersion providers.gradleProperty("minSdkVersion").get().toInteger()
 
         externalNativeBuild {
             ndkBuild {
@@ -80,7 +80,7 @@ afterEvaluate {
                 from components.default
                 groupId = 'com.termux'
                 artifactId = 'terminal-emulator'
-                version = '0.131.7'
+                version = '0.131.8'
                 artifact(sourceJar)
             }
         }

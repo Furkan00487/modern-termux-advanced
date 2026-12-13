@@ -219,7 +219,7 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
         try {
             if (Looper.getMainLooper() == null)
                 Looper.prepareMainLooper();
-            h = new Handler();
+            h = new Handler(Looper.getMainLooper());
         } catch (Throwable e) {
             // Ignored in host JVM unit test environment
         }

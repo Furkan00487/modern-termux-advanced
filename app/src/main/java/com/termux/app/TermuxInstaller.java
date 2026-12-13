@@ -2,14 +2,17 @@ package com.termux.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Environment;
 import android.system.Os;
 import android.util.Pair;
+import android.view.Gravity;
 import android.view.WindowManager;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 
 import com.termux.BuildConfig;
 import com.termux.R;
@@ -630,7 +633,7 @@ final class TermuxInstaller {
                 int currentVersionCode = BuildConfig.VERSION_CODE;
 
                 if (lastVersionCode < currentVersionCode) {
-                    final ProgressDialog updateProgress = ProgressDialog.show(activity, null, activity.getString(R.string.bootstrap_updater_body), true, false);
+                    final AlertDialog updateProgress = showProgressDialog(activity, activity.getString(R.string.bootstrap_updater_body));
                     new Thread() {
                         @Override
                         public void run() {
@@ -670,7 +673,7 @@ final class TermuxInstaller {
             Logger.logInfo(LOG_TAG, "The termux prefix directory \"" + TERMUX_PREFIX_DIR_PATH + "\" does not exist but another file exists at its destination.");
         }
 
-        final ProgressDialog progress = ProgressDialog.show(activity, null, activity.getString(R.string.bootstrap_installer_body), true, false);
+        final AlertDialog progress = showProgressDialog(activity, activity.getString(R.string.bootstrap_installer_body));
         new Thread() {
             @Override
             public void run() {
@@ -1009,6 +1012,28 @@ final class TermuxInstaller {
                 }
             }
         }.start();
+    }
+
+    private static AlertDialog showProgressDialog(final Activity activity, final CharSequence message) {
+        final int padding = Math.round(16 * activity.getResources().getDisplayMetrics().density);
+        final LinearLayout layout = new LinearLayout(activity);
+        layout.setOrientation(LinearLayout.HORIZONTAL);
+        layout.setGravity(Gravity.CENTER_VERTICAL);
+        layout.setPadding(padding, padding, padding, padding);
+
+        layout.addView(new ProgressBar(activity));
+
+        final TextView textView = new TextView(activity);
+        textView.setText(message);
+        final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.setMarginStart(padding);
+        layout.addView(textView, params);
+
+        return new AlertDialog.Builder(activity)
+            .setView(layout)
+            .setCancelable(false)
+            .show();
     }
 
     private static Error ensureDirectoryExists(File directory) {

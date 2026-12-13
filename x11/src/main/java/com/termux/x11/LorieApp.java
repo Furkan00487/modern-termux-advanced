@@ -22,7 +22,6 @@ import android.preference.PreferenceManager;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
 import android.view.Display;
-import android.view.WindowManager;
 
 import androidx.core.app.NotificationCompat;
 
@@ -77,7 +76,7 @@ public class LorieApp extends Application {
                 .setSmallIcon(R.drawable.ic_x11_icon)
                 .setContentText(getResources().getText(R.string.lorie_notification_content_text))
                 .setOngoing(true)
-                .setPriority(Notification.PRIORITY_MAX)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setSilent(true)
                 .setShowWhen(false)
                 .setColor(0xFF00E5FF)
@@ -86,8 +85,7 @@ public class LorieApp extends Application {
 
     /** Picks builtInPrefs or secondaryPrefs depending on which display ctx's window is on. */
     public Prefs getPrefs(Context ctx) {
-        boolean isSecondaryDisplay = ((WindowManager) ctx.getSystemService(WINDOW_SERVICE))
-                .getDefaultDisplay().getDisplayId() != Display.DEFAULT_DISPLAY;
+        boolean isSecondaryDisplay = X11PreferenceBridge.resolveDisplayId(ctx) != Display.DEFAULT_DISPLAY;
         return (isSecondaryDisplay && builtInPrefs.storeSecondaryDisplayPreferencesSeparately.get())
                 ? secondaryPrefs : builtInPrefs;
     }
