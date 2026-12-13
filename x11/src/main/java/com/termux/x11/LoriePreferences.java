@@ -164,6 +164,14 @@ public class LoriePreferences extends ComponentActivity {
                                 }
                                 break;
                             }
+                            case "showAdditionalKbd": {
+                                boolean val = "true".contentEquals(newValue);
+                                edit.putString("additionalKbdMode", val ? "on" : "off");
+                                if (val)
+                                    edit.putBoolean("additionalKbdVisible", true);
+                                key = "additionalKbdMode";
+                                break;
+                            }
                             default: {
                                 PrefsProto.Preference pref = p.keys.get(key);
                                 if (pref != null && pref.type == boolean.class) {
@@ -171,8 +179,6 @@ public class LoriePreferences extends ComponentActivity {
                                     edit.putBoolean(key, val);
                                     if ("hardwareAcceleration".equals(key))
                                         syncHardwareAccelerationFlag(val);
-                                    if ("showAdditionalKbd".contentEquals(key) && val)
-                                        edit.putBoolean("additionalKbdVisible", true);
                                 } else if (pref != null && pref.type == int.class) {
                                     try {
                                         edit.putInt(key, Integer.parseInt(newValue));
@@ -191,6 +197,8 @@ public class LoriePreferences extends ComponentActivity {
 
                                     if (index != -1) {
                                         edit.putString(key, values[index]);
+                                        if ("additionalKbdMode".equals(key) && "on".equals(values[index]))
+                                            edit.putBoolean("additionalKbdVisible", true);
                                         break;
                                     }
 

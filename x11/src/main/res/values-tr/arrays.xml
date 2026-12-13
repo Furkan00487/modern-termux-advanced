@@ -66,4 +66,9 @@
         <item>Sol</item>
         <item>Sağ</item>
     </string-array>
+    <string-array name="additionalKbdModeEntries">
+        <item>Açık</item>
+        <item>Sadece yüzen klavye butonu</item>
+        <item>Kapalı</item>
+    </string-array>
 </resources>

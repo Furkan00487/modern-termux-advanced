@@ -41,7 +41,7 @@
         <SwitchPreferenceCompat app:key="zoomFollowsCursor" app:defaultValue="true" />
     </PreferenceScreen>
     <PreferenceScreen app:key="kbd">
-        <SwitchPreferenceCompat app:key="showAdditionalKbd" app:defaultValue="true" />
+        <ListPreference app:key="additionalKbdMode" app:defaultValue="on" app:entries="@array/additionalKbdModeEntries" app:entryValues="@array/additionalKbdModeValues" />
         <!-- this preference should be a part of `Prefs` but should not appear in PreferenceScreen -->
         <SwitchPreferenceCompat app:key="additionalKbdVisible" app:defaultValue="true" app:isPreferenceVisible="false" />
         <SwitchPreferenceCompat app:key="showIMEWhileExternalConnected" app:defaultValue="true" />

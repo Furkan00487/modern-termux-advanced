@@ -6,6 +6,7 @@ import com.termux.app.settings.data.X11SettingsRepository
 import com.termux.app.settings.data.X11SettingsRules
 import com.termux.app.settings.data.X11SettingsUiState
 import com.termux.x11.LorieApp
+import com.termux.x11.MainActivity
 import com.termux.x11.Prefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,14 +76,29 @@ class X11SettingsRulesTest {
     }
 
     @Test
-    fun enablingShowAdditionalKbdForcesAdditionalKbdVisible() {
+    fun selectingOnModeForcesAdditionalKbdVisibleAndMigratesLegacyBoolean() {
         val repo = X11SettingsRepository(context)
+        assertEquals("on", repo.state.value.additionalKbdMode)
+
         repo.setBoolean("additionalKbdVisible", false)
         assertFalse(repo.state.value.additionalKbdVisible)
 
-        repo.setBoolean("showAdditionalKbd", true)
-        assertTrue(repo.state.value.showAdditionalKbd)
+        repo.setListOrString("additionalKbdMode", "floating")
+        assertEquals("floating", repo.state.value.additionalKbdMode)
+        assertEquals("Floating keyboard button only", repo.state.value.labelForChoice("additionalKbdMode", "floating"))
+
+        repo.setListOrString("additionalKbdMode", "on")
+        assertEquals("on", repo.state.value.additionalKbdMode)
         assertTrue(repo.state.value.additionalKbdVisible)
+
+        val sp = context.getSharedPreferences(LorieApp.X11_PREFS_NAME, Context.MODE_PRIVATE)
+        sp.edit().clear().putBoolean("showAdditionalKbd", false).commit()
+        Prefs().attach(context, sp)
+        assertEquals("off", X11SettingsRepository(context).state.value.additionalKbdMode)
+
+        sp.edit().clear().putBoolean("showAdditionalKbd", true).commit()
+        Prefs().attach(context, sp)
+        assertEquals("on", X11SettingsRepository(context).state.value.additionalKbdMode)
     }
 
     @Test
@@ -103,5 +119,20 @@ class X11SettingsRulesTest {
         assertFalse(X11SettingsRules.isScaleTouchpadEnabled("1", "native"))
         assertTrue(X11SettingsRules.isScaleTouchpadEnabled("1", "scaled"))
         assertFalse(X11SettingsRules.isScaleTouchpadEnabled("2", "scaled"))
+    }
+
+    @Test
+    fun floatingKeyboardPositionRatiosClampAndRestoreProportionally() {
+        val ratioX = MainActivity.computeNormalizedRatio(540f, 0f, 1080f)
+        val ratioY = MainActivity.computeNormalizedRatio(1800f, 0f, 2000f)
+        assertEquals(0.5f, ratioX, 0.0001f)
+        assertEquals(0.9f, ratioY, 0.0001f)
+
+        assertEquals(1.0f, MainActivity.computeNormalizedRatio(2500f, 0f, 1000f), 0.0001f)
+        assertEquals(0.0f, MainActivity.computeNormalizedRatio(-50f, 0f, 1000f), 0.0001f)
+        assertEquals(0.0f, MainActivity.computeNormalizedRatio(100f, 50f, 50f), 0.0001f)
+
+        assertEquals(1000f, MainActivity.resolveCoordinateFromRatio(ratioX, 0f, 2000f), 0.0001f)
+        assertEquals(900f, MainActivity.resolveCoordinateFromRatio(ratioY, 0f, 1000f), 0.0001f)
     }
 }

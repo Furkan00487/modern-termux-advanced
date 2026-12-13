@@ -104,6 +104,7 @@ class SettingsSearchIndexTest {
         )
         assertTrue(entries.any { it.key == "plugin_float_key_logging" && it.currentBoolean == true })
         assertFalse("internal additionalKbdVisible must not appear in search", entries.any { it.key == "additionalKbdVisible" })
+        assertTrue("additionalKbdMode choice entry must appear in search", entries.any { it.key == "additionalKbdMode" })
 
         val adjustEntry = entries.first { it.key == "adjustResolution" }
         val stretchEntry = entries.first { it.key == "displayStretch" }

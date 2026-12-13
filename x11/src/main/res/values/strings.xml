@@ -80,8 +80,8 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="lorie_pref_ignoreGamepadEvents_summary">Prevent gamepad and joystick events from forwarding to X server</string>
     <string name="lorie_pref_zoomFollowsCursor">Pan screen to follow cursor while zoomed</string>
 
-    <string name="lorie_pref_showAdditionalKbd">Show additional key bar</string>
-    <string name="lorie_pref_showAdditionalKbd_summary">Show keyboard bar with extra keys.</string>
+    <string name="lorie_pref_showAdditionalKbd">Additional key bar</string>
+    <string name="lorie_floating_keyboard_content_description">Toggle soft keyboard</string>
     <string name="lorie_pref_additionalKbdVisible">Keep additional key bar expanded</string>
     <string name="lorie_pref_showIMEWhileExternalConnected">Show soft keyboard when external is connected</string>
     <string name="lorie_pref_showIMEWhileExternalConnected_summary">Keep showing software keyboard while a hardware keyboard is connected.</string>

@@ -586,15 +586,14 @@ object SettingsSearchIndex {
         val ekCat = context.getString(X11R.string.lorie_pref_ekbar)
         add(
             SettingsSearchEntry(
-                key = "showAdditionalKbd",
+                key = "additionalKbdMode",
                 title = context.getString(X11R.string.lorie_pref_showAdditionalKbd),
-                summary = context.getString(X11R.string.lorie_pref_showAdditionalKbd_summary),
+                summary = x11.labelForChoice("additionalKbdMode", x11.additionalKbdMode),
                 section = SettingsSection.X11,
                 categoryTitle = kbdCat,
                 targetRoute = SettingsRoute.X11Keyboard,
-                controlType = SearchControlType.SWITCH,
-                currentBoolean = x11.showAdditionalKbd,
-                keywords = "extra keys ek tuş çubuğu",
+                controlType = SearchControlType.CHOICE,
+                keywords = "extra keys additional key bar show additional key bar ek tuş çubuğu ek tuş çubuğunu göster floating keyboard button yüzen klavye butonu",
             ),
         )
         add(

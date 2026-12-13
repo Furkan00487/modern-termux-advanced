@@ -106,7 +106,7 @@ data class X11SettingsUiState(
     val zoomFollowsCursor: Boolean = true,
 
     // Keyboard
-    val showAdditionalKbd: Boolean = true,
+    val additionalKbdMode: String = "on",
     val additionalKbdVisible: Boolean = true,
     val showIMEWhileExternalConnected: Boolean = true,
     val preferScancodes: Boolean = false,
@@ -280,7 +280,7 @@ class X11SettingsRepository(
             invertScrolling = prefs.invertScrolling.get(),
             ignoreGamepadEvents = prefs.ignoreGamepadEvents.get(),
             zoomFollowsCursor = prefs.zoomFollowsCursor.get(),
-            showAdditionalKbd = prefs.showAdditionalKbd.get(),
+            additionalKbdMode = prefs.additionalKbdMode.get(),
             additionalKbdVisible = prefs.additionalKbdVisible.get(),
             showIMEWhileExternalConnected = prefs.showIMEWhileExternalConnected.get(),
             preferScancodes = prefs.preferScancodes.get(),
@@ -316,9 +316,6 @@ class X11SettingsRepository(
         } else {
             prefs.putBoolean(key, value)
         }
-        if (key == "showAdditionalKbd" && value) {
-            prefs.additionalKbdVisible.put(true)
-        }
         X11PreferenceBridge.notifyPreferenceChanged(context, key)
         refresh()
     }
@@ -329,6 +326,9 @@ class X11SettingsRepository(
             is LoriePreferences.PrefsProto.ListPreference -> pref.put(value)
             is LoriePreferences.PrefsProto.StringPreference -> pref.put(value)
             else -> prefs.putString(key, value)
+        }
+        if (key == "additionalKbdMode" && value == "on") {
+            prefs.additionalKbdVisible.put(true)
         }
         X11PreferenceBridge.notifyPreferenceChanged(context, key)
         refresh()

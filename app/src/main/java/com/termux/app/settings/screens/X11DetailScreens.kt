@@ -562,9 +562,11 @@ fun X11KeyboardScreen(
     onBack: () -> Unit,
     onOpenEkBar: () -> Unit,
     onSetBoolean: (String, Boolean) -> Unit,
+    onSetList: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var activeChoice by remember { mutableStateOf<ChoiceDialogState?>(null) }
 
     Scaffold(
         modifier = modifier
@@ -592,14 +594,20 @@ fun X11KeyboardScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsGroupHeader(stringResource(R.string.settings_group_x11_kbd_bars))
                     SettingsSegmentedGroup {
-                        ExpressiveSwitchRow(
-                            title = stringResource(X11R.string.lorie_pref_showAdditionalKbd),
-                            summary = stringResource(X11R.string.lorie_pref_showAdditionalKbd_summary),
-                            checked = state.showAdditionalKbd,
-                            onCheckedChange = { onSetBoolean("showAdditionalKbd", it) },
+                        val kbdModeTitle = stringResource(X11R.string.lorie_pref_showAdditionalKbd)
+                        ExpressiveChoiceRow(
+                            title = kbdModeTitle,
+                            currentLabel = state.labelForChoice("additionalKbdMode", state.additionalKbdMode),
                             icon = Icons.Rounded.Keyboard,
                             index = 0,
                             count = 6,
+                            onClick = {
+                                activeChoice = ChoiceDialogState(
+                                    key = "additionalKbdMode",
+                                    title = kbdModeTitle,
+                                    selectedValue = state.additionalKbdMode,
+                                )
+                            },
                         )
                         ExpressiveNavRow(
                             title = stringResource(X11R.string.lorie_pref_ekbar),
@@ -682,6 +690,16 @@ fun X11KeyboardScreen(
                 }
             }
         }
+    }
+
+    activeChoice?.let { choice ->
+        ChoicePickerDialog(
+            title = choice.title,
+            options = state.choiceOptionsByKey[choice.key].orEmpty(),
+            selectedValue = choice.selectedValue,
+            onSelect = { selected -> onSetList(choice.key, selected) },
+            onDismiss = { activeChoice = null },
+        )
     }
 }
 

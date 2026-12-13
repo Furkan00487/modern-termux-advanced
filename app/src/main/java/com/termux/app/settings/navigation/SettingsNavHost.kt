@@ -389,6 +389,7 @@ fun SettingsNavHost(
                         onBack = ::handleBack,
                         onOpenEkBar = { backStack.pushChildDetail(SettingsRoute.X11ExtraKeysBar) },
                         onSetBoolean = x11Repo::setBoolean,
+                        onSetList = x11Repo::setListOrString,
                     )
                 }
 

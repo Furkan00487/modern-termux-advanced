@@ -14,6 +14,7 @@ import android.content.ClipData;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.content.res.Resources;
@@ -360,6 +361,7 @@ public class MainActivity extends AppCompatActivity {
 
         initStylusAuxButtons();
         initMouseAuxButtons();
+        initFloatingKeyboardButton();
 
         if (SDK_INT >= VERSION_CODES.TIRAMISU
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PERMISSION_GRANTED
@@ -543,6 +545,13 @@ public class MainActivity extends AppCompatActivity {
         mouseAuxButtons.setY(MathUtils.clamp(mouseAuxButtons.getY(), frmRect.top, frmRect.bottom - mouseAuxButtons.getHeight()));
         stylusAuxButtons.setX(MathUtils.clamp(stylusAuxButtons.getX(), frmRect.left, frmRect.right - stylusAuxButtons.getWidth()));
         stylusAuxButtons.setY(MathUtils.clamp(stylusAuxButtons.getY(), frmRect.top, frmRect.bottom - stylusAuxButtons.getHeight()));
+
+        View floatingKeyboardButton = findViewById(R.id.floating_keyboard_button);
+        if (floatingKeyboardButton != null && floatingKeyboardButton.getVisibility() == View.VISIBLE && floatingKeyboardButton.getWidth() > 0) {
+            if (imeHeight == 0)
+                lastRestingFrmBottom = frmRect.bottom;
+            applyFloatingKeyboardPosition(floatingKeyboardButton, frmRect);
+        }
     }
 
     public void toggleStylusAuxButtons() {
@@ -553,7 +562,7 @@ public class MainActivity extends AppCompatActivity {
     private void showMouseAuxButtons(boolean show) {
         View v = findViewById(R.id.mouse_buttons);
         v.setVisibility((getLorieView().connected() && show && "1".equals(prefs.touchMode.get())) ? View.VISIBLE : View.GONE);
-        v.setAlpha(isInPictureInPictureMode ? 0.f : 0.7f);
+        v.setAlpha(isInPictureInPictureMode ? 0.f : 0.88f);
         makeSureHelpersAreVisibleAndInScreenBounds();
     }
 
@@ -857,7 +866,10 @@ public class MainActivity extends AppCompatActivity {
         final ViewPager pager = getTerminalToolbarViewPager();
         ViewGroup parent = (ViewGroup) pager.getParent();
 
-        boolean showNow = !isInPictureInPictureMode && getLorieView().connected() && prefs.showAdditionalKbd.get() && prefs.additionalKbdVisible.get();
+        boolean connected = getLorieView().connected();
+        String mode = prefs.additionalKbdMode.get();
+        boolean showNow = !isInPictureInPictureMode && connected && "on".equals(mode) && prefs.additionalKbdVisible.get();
+        boolean showFloatingKeyboard = !isInPictureInPictureMode && connected && "floating".equals(mode);
 
         pager.setVisibility(showNow ? View.VISIBLE : View.INVISIBLE);
 
@@ -872,6 +884,14 @@ public class MainActivity extends AppCompatActivity {
             parent.addView(pager, 0);
             if (mExtraKeys != null)
                 mExtraKeys.unsetSpecialKeys();
+        }
+
+        View floatingKeyboardButton = findViewById(R.id.floating_keyboard_button);
+        if (floatingKeyboardButton != null) {
+            floatingKeyboardButton.setVisibility(showFloatingKeyboard ? View.VISIBLE : View.GONE);
+            floatingKeyboardButton.setAlpha(isInPictureInPictureMode ? 0.f : 0.9f);
+            if (showFloatingKeyboard)
+                floatingKeyboardButton.bringToFront();
         }
 
         setTerminalToolbarViewLayout();
@@ -968,8 +988,127 @@ public class MainActivity extends AppCompatActivity {
         setTerminalToolbarViewLayout();
     }
 
+    static final String PREF_FLOATING_KBD_POS_X_RATIO = "floatingKeyboardPosXRatio";
+    static final String PREF_FLOATING_KBD_POS_Y_RATIO = "floatingKeyboardPosYRatio";
+    private float lastRestingFrmBottom = 0f;
+
+    public static float computeNormalizedRatio(float pos, float min, float max) {
+        float span = max - min;
+        if (span <= 0f)
+            return 0f;
+        return MathUtils.clamp((pos - min) / span, 0f, 1f);
+    }
+
+    public static float resolveCoordinateFromRatio(float ratio, float min, float max) {
+        if (max <= min)
+            return min;
+        return MathUtils.clamp(min + MathUtils.clamp(ratio, 0f, 1f) * (max - min), min, max);
+    }
+
+    private void applyFloatingKeyboardPosition(View floatingKeyboardButton, RectF frmRect) {
+        SharedPreferences sp = prefs != null ? prefs.preferences : null;
+        float ratioX = sp != null ? sp.getFloat(PREF_FLOATING_KBD_POS_X_RATIO, -1f) : -1f;
+        float ratioY = sp != null ? sp.getFloat(PREF_FLOATING_KBD_POS_Y_RATIO, -1f) : -1f;
+        float clampMaxX = Math.max(frmRect.left, frmRect.right - floatingKeyboardButton.getWidth());
+        float clampMaxY = Math.max(frmRect.top, frmRect.bottom - floatingKeyboardButton.getHeight());
+
+        if (ratioX >= 0f && ratioY >= 0f) {
+            float restingBottom = (imeHeight == 0 || lastRestingFrmBottom <= frmRect.top) ? frmRect.bottom : lastRestingFrmBottom;
+            float restMaxY = Math.max(frmRect.top, restingBottom - floatingKeyboardButton.getHeight());
+            float targetX = resolveCoordinateFromRatio(ratioX, frmRect.left, clampMaxX);
+            float targetY = resolveCoordinateFromRatio(ratioY, frmRect.top, restMaxY);
+            floatingKeyboardButton.setX(MathUtils.clamp(targetX, frmRect.left, clampMaxX));
+            floatingKeyboardButton.setY(MathUtils.clamp(targetY, frmRect.top, clampMaxY));
+        } else {
+            floatingKeyboardButton.setTranslationX(0f);
+            floatingKeyboardButton.setTranslationY(0f);
+            floatingKeyboardButton.setX(MathUtils.clamp(floatingKeyboardButton.getX(), frmRect.left, clampMaxX));
+            floatingKeyboardButton.setY(MathUtils.clamp(floatingKeyboardButton.getY(), frmRect.top, clampMaxY));
+        }
+    }
+
+    private void saveFloatingKeyboardPositionRatio(View floatingKeyboardButton) {
+        SharedPreferences sp = prefs != null ? prefs.preferences : null;
+        if (sp == null || floatingKeyboardButton.getWidth() <= 0 || floatingKeyboardButton.getHeight() <= 0)
+            return;
+
+        final RectF frmRect = getVisibleFrmRect();
+        float restingBottom = (imeHeight == 0 || lastRestingFrmBottom <= frmRect.top) ? frmRect.bottom : lastRestingFrmBottom;
+        float maxX = Math.max(frmRect.left, frmRect.right - floatingKeyboardButton.getWidth());
+        float maxY = Math.max(frmRect.top, restingBottom - floatingKeyboardButton.getHeight());
+        float ratioX = computeNormalizedRatio(floatingKeyboardButton.getX(), frmRect.left, maxX);
+        float ratioY = computeNormalizedRatio(floatingKeyboardButton.getY(), frmRect.top, maxY);
+        sp.edit()
+                .putFloat(PREF_FLOATING_KBD_POS_X_RATIO, ratioX)
+                .putFloat(PREF_FLOATING_KBD_POS_Y_RATIO, ratioY)
+                .apply();
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void initFloatingKeyboardButton() {
+        ImageButton floatingKeyboardButton = findViewById(R.id.floating_keyboard_button);
+        if (floatingKeyboardButton == null)
+            return;
+
+        floatingKeyboardButton.setOnHoverListener((v, e) -> true);
+        floatingKeyboardButton.setOnGenericMotionListener((v, e) -> true);
+        if (SDK_INT >= VERSION_CODES.O)
+            floatingKeyboardButton.setOnCapturedPointerListener((v, e) -> true);
+
+        floatingKeyboardButton.setOnClickListener((v) -> toggleKeyboardVisibility());
+        floatingKeyboardButton.setOnTouchListener(new View.OnTouchListener() {
+            final int touchSlop = (int) Math.pow(ViewConfiguration.get(MainActivity.this).getScaledTouchSlop(), 2);
+            final float[] startRaw = new float[2];
+            final float[] startPos = new float[2];
+            boolean dragging = false;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startRaw[0] = e.getRawX();
+                        startRaw[1] = e.getRawY();
+                        startPos[0] = v.getX();
+                        startPos[1] = v.getY();
+                        dragging = false;
+                        v.setPressed(true);
+                        break;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = e.getRawX() - startRaw[0];
+                        float dy = e.getRawY() - startRaw[1];
+                        if (!dragging && dx * dx + dy * dy >= touchSlop)
+                            dragging = true;
+                        if (dragging) {
+                            final RectF frmRect = getVisibleFrmRect();
+                            float maxX = Math.max(frmRect.left, frmRect.right - v.getWidth());
+                            float maxY = Math.max(frmRect.top, frmRect.bottom - v.getHeight());
+                            v.setX(MathUtils.clamp(startPos[0] + dx, frmRect.left, maxX));
+                            v.setY(MathUtils.clamp(startPos[1] + dy, frmRect.top, maxY));
+                        }
+                        break;
+                    }
+                    case MotionEvent.ACTION_UP:
+                        v.setPressed(false);
+                        if (dragging)
+                            saveFloatingKeyboardPositionRatio(v);
+                        else
+                            v.performClick();
+                        dragging = false;
+                        break;
+                    case MotionEvent.ACTION_CANCEL:
+                        v.setPressed(false);
+                        if (dragging)
+                            saveFloatingKeyboardPositionRatio(v);
+                        dragging = false;
+                        break;
+                }
+                return true;
+            }
+        });
+    }
+
     public void toggleExtraKeys(boolean visible, boolean saveState) {
-        boolean enabled = prefs.showAdditionalKbd.get();
+        boolean enabled = "on".equals(prefs.additionalKbdMode.get());
 
         if (enabled && getLorieView().connected() && saveState)
             prefs.additionalKbdVisible.put(visible);
@@ -1001,6 +1140,7 @@ public class MainActivity extends AppCompatActivity {
 
         orientation = newConfig.orientation;
         densityDpi = newConfig.densityDpi;
+        lastRestingFrmBottom = 0f;
         applyWindowSettings();
         setTerminalToolbarView();
     }
@@ -1232,8 +1372,11 @@ public class MainActivity extends AppCompatActivity {
         getLorieView().onPictureInPictureModeChanged(isInPictureInPictureMode);
         final ViewPager pager = getTerminalToolbarViewPager();
         pager.setAlpha(isInPictureInPictureMode ? 0.f : prefs.adjustHeightForEK.get() ? 1.f : ((float) prefs.opacityEKBar.get())/100);
-        findViewById(R.id.mouse_buttons).setAlpha(isInPictureInPictureMode ? 0.f : 0.7f);
+        findViewById(R.id.mouse_buttons).setAlpha(isInPictureInPictureMode ? 0.f : 0.88f);
         findViewById(R.id.mouse_helper_visibility).setAlpha(isInPictureInPictureMode ? 0.f : 1.f);
+        View floatingKeyboardButton = findViewById(R.id.floating_keyboard_button);
+        if (floatingKeyboardButton != null)
+            floatingKeyboardButton.setAlpha(isInPictureInPictureMode ? 0.f : 0.9f);
         setTerminalToolbarView();
         if (!isInPictureInPictureMode)
             applyWindowSettings();

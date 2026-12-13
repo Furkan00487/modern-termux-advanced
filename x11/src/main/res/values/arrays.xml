@@ -158,4 +158,14 @@
         <item>left</item>
         <item>right</item>
     </string-array>
+    <string-array name="additionalKbdModeEntries">
+        <item>On</item>
+        <item>Floating keyboard button only</item>
+        <item>Off</item>
+    </string-array>
+    <string-array name="additionalKbdModeValues">
+        <item>on</item>
+        <item>floating</item>
+        <item>off</item>
+    </string-array>
 </resources>
