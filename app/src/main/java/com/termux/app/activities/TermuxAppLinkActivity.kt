@@ -1,7 +1,9 @@
 package com.termux.app.activities
 
+import android.app.ActivityOptions
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import com.termux.shared.activity.ActivityUtils
@@ -27,6 +29,7 @@ class TermuxAppLinkActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        disableTransition()
         super.onCreate(savedInstanceState)
 
         val incoming = intent
@@ -38,9 +41,29 @@ class TermuxAppLinkActivity : ComponentActivity() {
                 title = ALLOWED_HOST,
                 url = targetUrl,
             )
-            ActivityUtils.startActivity(this, viewerIntent)
+            startViewerWithoutTransition(viewerIntent)
         }
 
         finish()
+        disableTransition()
+    }
+
+    private fun startViewerWithoutTransition(viewerIntent: Intent) {
+        try {
+            val options = ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle()
+            startActivity(viewerIntent, options)
+        } catch (_: Exception) {
+            ActivityUtils.startActivity(this, viewerIntent)
+        }
+    }
+
+    private fun disableTransition() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
     }
 }

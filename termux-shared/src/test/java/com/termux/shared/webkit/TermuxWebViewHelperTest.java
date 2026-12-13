@@ -48,4 +48,42 @@ public class TermuxWebViewHelperTest {
         assertEquals("", TermuxWebViewHelper.extractHostLabel(""));
         assertEquals("", TermuxWebViewHelper.extractHostLabel("   "));
     }
+
+    @Test
+    public void testSanitizeDownloadFileName() {
+        assertEquals("termux-app.apk", TermuxWebViewHelper.sanitizeDownloadFileName("termux-app.apk"));
+        assertEquals("evil.apk", TermuxWebViewHelper.sanitizeDownloadFileName("../../etc/evil.apk"));
+        assertEquals("payload.bin", TermuxWebViewHelper.sanitizeDownloadFileName("foo\\bar\\payload.bin"));
+        assertEquals("download", TermuxWebViewHelper.sanitizeDownloadFileName(null));
+        assertEquals("download", TermuxWebViewHelper.sanitizeDownloadFileName("   "));
+        assertEquals("download", TermuxWebViewHelper.sanitizeDownloadFileName("."));
+        assertEquals("download", TermuxWebViewHelper.sanitizeDownloadFileName(".."));
+    }
+
+    @Test
+    public void testCallbackDefaultOnDownloadStartDelegatesToOnOpenExternalUrl() {
+        final String[] opened = new String[1];
+        TermuxWebViewHelper.Callback callback = new TermuxWebViewHelper.Callback() {
+            @Override
+            public void onPageStarted(String url, boolean canGoBack) {}
+
+            @Override
+            public void onPageFinished(String url, boolean canGoBack) {}
+
+            @Override
+            public void onProgressChanged(int progress) {}
+
+            @Override
+            public void onReceivedTitle(String title) {}
+
+            @Override
+            public void onOpenExternalUrl(String url) {
+                opened[0] = url;
+            }
+        };
+
+        String apkUrl = "https://github.com/Furkan00487/modern-termux-advanced/releases/download/v0.131.2/app.apk";
+        callback.onDownloadStart(apkUrl, "UA", "attachment; filename=\"app.apk\"", "application/vnd.android.package-archive", 1024L);
+        assertEquals(apkUrl, opened[0]);
+    }
 }

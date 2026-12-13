@@ -9,6 +9,7 @@ import android.util.Patterns;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.IntentCompat;
 
 import com.termux.R;
 import com.termux.shared.android.PackageUtils;
@@ -61,22 +62,58 @@ public class FileReceiverActivity extends AppCompatActivity {
             || Pattern.matches("magnet:\\?xt=urn:btih:.*?", sharedText);
     }
 
+    static String getStringExtraSafe(Intent intent, String key) {
+        if (intent == null) return null;
+        try {
+            return intent.getStringExtra(key);
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "Ignoring unreadable string extra \"" + key + "\": " + e.getMessage());
+            return null;
+        }
+    }
+
+    static Uri getParcelableUriExtraSafe(Intent intent, String key) {
+        if (intent == null) return null;
+        try {
+            return IntentCompat.getParcelableExtra(intent, key, Uri.class);
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "Ignoring unreadable parcelable extra \"" + key + "\": " + e.getMessage());
+            return null;
+        }
+    }
+
+    static Uri getDataUriSafe(Intent intent) {
+        if (intent == null) return null;
+        try {
+            return intent.getData();
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "Ignoring unreadable intent data URI: " + e.getMessage());
+            return null;
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
 
         final Intent intent = getIntent();
+        if (intent == null) {
+            showErrorDialogAndQuit("No intent received.");
+            return;
+        }
         final String action = intent.getAction();
         final String type = intent.getType();
         final String scheme = intent.getScheme();
 
-        Logger.logVerbose(LOG_TAG, "Intent Received:\n" + IntentUtils.getIntentString(intent));
+        if (Logger.getLogLevel() >= Logger.LOG_LEVEL_VERBOSE) {
+            Logger.logVerbose(LOG_TAG, "Intent Received:\n" + IntentUtils.getIntentString(intent));
+        }
 
         final String sharedTitle = IntentUtils.getStringExtraIfSet(intent, Intent.EXTRA_TITLE, null);
 
         if (Intent.ACTION_SEND.equals(action) && type != null) {
-            final String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
-            final Uri sharedUri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            final String sharedText = getStringExtraSafe(intent, Intent.EXTRA_TEXT);
+            final Uri sharedUri = getParcelableUriExtraSafe(intent, Intent.EXTRA_STREAM);
 
             if (sharedUri != null) {
                 handleContentUri(sharedUri, sharedTitle);
@@ -93,7 +130,7 @@ public class FileReceiverActivity extends AppCompatActivity {
                 showErrorDialogAndQuit("Send action without content - nothing to save.");
             }
         } else {
-            Uri dataUri = intent.getData();
+            Uri dataUri = getDataUriSafe(intent);
 
             if (dataUri == null) {
                 showErrorDialogAndQuit("Data uri not passed.");

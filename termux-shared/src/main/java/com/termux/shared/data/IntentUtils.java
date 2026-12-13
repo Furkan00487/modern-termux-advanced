@@ -6,6 +6,8 @@ import android.os.Parcelable;
 
 import androidx.annotation.NonNull;
 
+import com.termux.shared.logger.Logger;
+
 import java.util.Arrays;
 
 public class IntentUtils {
@@ -39,7 +41,16 @@ public class IntentUtils {
      * @return Returns the {@link String} extra if set, otherwise {@code null}.
      */
     public static String getStringExtraIfSet(@NonNull Intent intent, String key, String def) {
-        String value = intent.getStringExtra(key);
+        if (intent == null) {
+            return (def != null && !def.isEmpty()) ? def : null;
+        }
+        String value;
+        try {
+            value = intent.getStringExtra(key);
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "Failed to read string extra \"" + key + "\": " + e.getMessage());
+            return (def != null && !def.isEmpty()) ? def : null;
+        }
         if (value == null || value.isEmpty()) {
             if (def != null && !def.isEmpty())
                 return def;
@@ -100,7 +111,16 @@ public class IntentUtils {
      * @return Returns the {@link String[]} extra if set, otherwise {@code null}.
      */
     public static String[] getStringArrayExtraIfSet(Intent intent, String key, String[] def) {
-        String[] value = intent.getStringArrayExtra(key);
+        if (intent == null) {
+            return (def != null && def.length != 0) ? def : null;
+        }
+        String[] value;
+        try {
+            value = intent.getStringArrayExtra(key);
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "Failed to read string array extra \"" + key + "\": " + e.getMessage());
+            return (def != null && def.length != 0) ? def : null;
+        }
         if (value == null || value.length == 0) {
             if (def != null && def.length != 0)
                 return def;
@@ -113,54 +133,78 @@ public class IntentUtils {
     public static String getIntentString(Intent intent) {
         if (intent == null) return null;
 
-        return intent.toString() + "\n" + getBundleString(intent.getExtras());
+        String intentString;
+        try {
+            intentString = intent.toString();
+        } catch (RuntimeException e) {
+            intentString = "Intent[<unreadable: " + e.getClass().getSimpleName() + ">]";
+        }
+
+        String extrasString;
+        try {
+            extrasString = getBundleString(intent.getExtras());
+        } catch (RuntimeException e) {
+            extrasString = "Bundle[<unparcelable: " + e.getClass().getSimpleName() + ">]";
+        }
+
+        return intentString + "\n" + extrasString;
     }
 
     public static String getBundleString(Bundle bundle) {
-        if (bundle == null || bundle.size() == 0) return "Bundle[]";
+        if (bundle == null) return "Bundle[]";
 
-        StringBuilder bundleString = new StringBuilder("Bundle[\n");
-        boolean first = true;
-        for (String key : bundle.keySet()) {
-            if (!first)
-                bundleString.append("\n");
+        try {
+            if (bundle.size() == 0) return "Bundle[]";
 
-            bundleString.append(key).append(": `");
+            StringBuilder bundleString = new StringBuilder("Bundle[\n");
+            boolean first = true;
+            for (String key : bundle.keySet()) {
+                if (!first)
+                    bundleString.append("\n");
 
-            Object value = bundle.get(key);
-            if (value instanceof int[]) {
-                bundleString.append(Arrays.toString((int[]) value));
-            } else if (value instanceof byte[]) {
-                bundleString.append(Arrays.toString((byte[]) value));
-            } else if (value instanceof boolean[]) {
-                bundleString.append(Arrays.toString((boolean[]) value));
-            } else if (value instanceof short[]) {
-                bundleString.append(Arrays.toString((short[]) value));
-            } else if (value instanceof long[]) {
-                bundleString.append(Arrays.toString((long[]) value));
-            } else if (value instanceof float[]) {
-                bundleString.append(Arrays.toString((float[]) value));
-            } else if (value instanceof double[]) {
-                bundleString.append(Arrays.toString((double[]) value));
-            } else if (value instanceof String[]) {
-                bundleString.append(Arrays.toString((String[]) value));
-            } else if (value instanceof CharSequence[]) {
-                bundleString.append(Arrays.toString((CharSequence[]) value));
-            } else if (value instanceof Parcelable[]) {
-                bundleString.append(Arrays.toString((Parcelable[]) value));
-            } else if (value instanceof Bundle) {
-                bundleString.append(getBundleString((Bundle) value));
-            } else {
-                bundleString.append(value);
+                bundleString.append(key).append(": `");
+
+                try {
+                    Object value = bundle.get(key);
+                    if (value instanceof int[]) {
+                        bundleString.append(Arrays.toString((int[]) value));
+                    } else if (value instanceof byte[]) {
+                        bundleString.append(Arrays.toString((byte[]) value));
+                    } else if (value instanceof boolean[]) {
+                        bundleString.append(Arrays.toString((boolean[]) value));
+                    } else if (value instanceof short[]) {
+                        bundleString.append(Arrays.toString((short[]) value));
+                    } else if (value instanceof long[]) {
+                        bundleString.append(Arrays.toString((long[]) value));
+                    } else if (value instanceof float[]) {
+                        bundleString.append(Arrays.toString((float[]) value));
+                    } else if (value instanceof double[]) {
+                        bundleString.append(Arrays.toString((double[]) value));
+                    } else if (value instanceof String[]) {
+                        bundleString.append(Arrays.toString((String[]) value));
+                    } else if (value instanceof CharSequence[]) {
+                        bundleString.append(Arrays.toString((CharSequence[]) value));
+                    } else if (value instanceof Parcelable[]) {
+                        bundleString.append(Arrays.toString((Parcelable[]) value));
+                    } else if (value instanceof Bundle) {
+                        bundleString.append(getBundleString((Bundle) value));
+                    } else {
+                        bundleString.append(value);
+                    }
+                } catch (RuntimeException e) {
+                    bundleString.append("<unparcelable: ").append(e.getClass().getSimpleName()).append(">");
+                }
+
+                bundleString.append("`");
+
+                first = false;
             }
 
-            bundleString.append("`");
-
-            first = false;
+            bundleString.append("\n]");
+            return bundleString.toString();
+        } catch (RuntimeException e) {
+            return "Bundle[<unparcelable: " + e.getClass().getSimpleName() + ">]";
         }
-
-        bundleString.append("\n]");
-        return bundleString.toString();
     }
 
 }

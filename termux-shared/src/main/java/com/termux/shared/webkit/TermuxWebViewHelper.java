@@ -14,6 +14,7 @@ import android.webkit.WebViewClient;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.File;
 import java.net.URI;
 import java.util.Objects;
 
@@ -33,6 +34,12 @@ public final class TermuxWebViewHelper {
         void onReceivedTitle(@NonNull String title);
 
         void onOpenExternalUrl(@NonNull String url);
+
+        default void onDownloadStart(@NonNull String url, @Nullable String userAgent,
+                                     @Nullable String contentDisposition, @Nullable String mimetype,
+                                     long contentLength) {
+            onOpenExternalUrl(url);
+        }
     }
 
     private TermuxWebViewHelper() {}
@@ -76,6 +83,25 @@ public final class TermuxWebViewHelper {
             // Fall back to trimmed URL when URI syntax is non-standard or opaque.
         }
         return trimmed;
+    }
+
+    /**
+     * Sanitize a candidate download filename by removing directory traversal segments and invalid
+     * characters, returning {@code "download"} when no safe filename remains.
+     */
+    @NonNull
+    public static String sanitizeDownloadFileName(@Nullable String rawName) {
+        if (isBlank(rawName)) return "download";
+        String normalized = rawName.trim().replace('\\', '/');
+        String baseName = new File(normalized).getName().trim();
+        if (baseName.isEmpty() || ".".equals(baseName) || "..".equals(baseName)) {
+            return "download";
+        }
+        String sanitized = baseName.replaceAll("[\\p{Cntrl}/\\\\]", "_").trim();
+        if (sanitized.isEmpty() || ".".equals(sanitized) || "..".equals(sanitized)) {
+            return "download";
+        }
+        return sanitized;
     }
 
     /**
@@ -149,6 +175,18 @@ public final class TermuxWebViewHelper {
                 if (callback != null && !isBlank(title)) {
                     callback.onReceivedTitle(title);
                 }
+            }
+        });
+
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
+            if (callback == null || isBlank(url)) {
+                return;
+            }
+            String trimmedUrl = url.trim();
+            if (isHttpOrHttpsUrl(trimmedUrl)) {
+                callback.onDownloadStart(trimmedUrl, userAgent, contentDisposition, mimetype, contentLength);
+            } else {
+                callback.onOpenExternalUrl(trimmedUrl);
             }
         });
     }

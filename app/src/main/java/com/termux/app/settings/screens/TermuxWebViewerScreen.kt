@@ -50,6 +50,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.termux.R
+import com.termux.app.activities.TermuxWebViewerActivity
 import com.termux.shared.webkit.TermuxWebViewHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +61,7 @@ fun TermuxWebViewerScreen(
     onBack: () -> Unit,
     onOpenInBrowser: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onDownload: ((url: String, userAgent: String?, contentDisposition: String?, mimetype: String?, contentLength: Long) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var currentUrl by remember { mutableStateOf(initialUrl) }
@@ -67,6 +69,7 @@ fun TermuxWebViewerScreen(
     var loadProgress by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
     val latestOnOpenInBrowser by rememberUpdatedState(onOpenInBrowser)
+    val latestOnDownload by rememberUpdatedState(onDownload)
 
     val webView = remember(context) {
         WebView(context).apply {
@@ -99,6 +102,27 @@ fun TermuxWebViewerScreen(
 
                     override fun onOpenExternalUrl(url: String) {
                         latestOnOpenInBrowser(url)
+                    }
+
+                    override fun onDownloadStart(
+                        url: String,
+                        userAgent: String?,
+                        contentDisposition: String?,
+                        mimetype: String?,
+                        contentLength: Long,
+                    ) {
+                        val customHandler = latestOnDownload
+                        if (customHandler != null) {
+                            customHandler(url, userAgent, contentDisposition, mimetype, contentLength)
+                        } else {
+                            TermuxWebViewerActivity.openDownloadWithBrowserOrManager(
+                                context = context,
+                                url = url,
+                                userAgent = userAgent,
+                                contentDisposition = contentDisposition,
+                                mimetype = mimetype,
+                            )
+                        }
                     }
                 },
             )

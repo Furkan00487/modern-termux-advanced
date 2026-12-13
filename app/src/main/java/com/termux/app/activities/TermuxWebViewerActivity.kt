@@ -1,14 +1,20 @@
 package com.termux.app.activities
 
-import android.app.Activity
-import android.content.Context
-import android.content.Intent
-import android.graphics.Color
-import android.net.Uri
-import android.os.Build
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
+import android.Manifest;
+import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.webkit.URLUtil;
+import android.widget.Toast;
+import androidx.activity.ComponentActivity;
+import androidx.activity.SystemBarStyle;
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +24,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import com.termux.R
 import com.termux.app.settings.screens.TermuxWebViewerScreen
 import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.shared.interact.ShareUtils
@@ -44,13 +53,12 @@ class TermuxWebViewerActivity : ComponentActivity() {
             }
 
         @JvmStatic
-        fun openInExternalBrowser(context: Context, url: String) {
+        fun tryOpenExternalBrowserOnly(context: Context, url: String): Boolean {
             val trimmed = url.trim()
             if (!TermuxWebViewHelper.isHttpOrHttpsUrl(trimmed)) {
-                ShareUtils.openUrl(context, trimmed)
-                return
+                return false
             }
-            val targetUri = Uri.parse(trimmed)
+            val targetUri = trimmed.toUri()
             val selectorIntent = Intent(Intent.ACTION_VIEW).apply {
                 addCategory(Intent.CATEGORY_BROWSABLE)
                 data = Uri.fromParts("http", "", null)
@@ -62,20 +70,93 @@ class TermuxWebViewerActivity : ComponentActivity() {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }
-            runCatching { context.startActivity(browserIntent) }
-                .recoverCatching {
-                    val mainBrowserIntent = Intent.makeMainSelectorActivity(
-                        Intent.ACTION_MAIN,
-                        Intent.CATEGORY_APP_BROWSER,
-                    ).apply {
-                        data = targetUri
-                        if (context !is Activity) {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                    }
-                    context.startActivity(mainBrowserIntent)
+            if (runCatching { context.startActivity(browserIntent) }.isSuccess) {
+                return true
+            }
+
+            val mainBrowserIntent = Intent.makeMainSelectorActivity(
+                Intent.ACTION_MAIN,
+                Intent.CATEGORY_APP_BROWSER,
+            ).apply {
+                data = targetUri
+                if (context !is Activity) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                .onFailure { ShareUtils.openUrl(context, trimmed) }
+            }
+            return runCatching { context.startActivity(mainBrowserIntent) }.isSuccess
+        }
+
+        @JvmStatic
+        fun openInExternalBrowser(context: Context, url: String) {
+            val trimmed = url.trim()
+            if (!TermuxWebViewHelper.isHttpOrHttpsUrl(trimmed) || !tryOpenExternalBrowserOnly(context, trimmed)) {
+                ShareUtils.openUrl(context, trimmed)
+            }
+        }
+
+        @JvmStatic
+        fun openDownloadWithBrowserOrManager(
+            context: Context,
+            url: String,
+            userAgent: String? = null,
+            contentDisposition: String? = null,
+            mimetype: String? = null,
+        ): Boolean {
+            val trimmed = url.trim()
+            if (!TermuxWebViewHelper.isHttpOrHttpsUrl(trimmed)) {
+                ShareUtils.openUrl(context, trimmed)
+                return false
+            }
+            if (tryOpenExternalBrowserOnly(context, trimmed)) {
+                return true
+            }
+            if (enqueueDownloadManager(context, trimmed, userAgent, contentDisposition, mimetype)) {
+                return true
+            }
+            ShareUtils.openUrl(context, trimmed)
+            return false
+        }
+
+        @JvmStatic
+        internal fun enqueueDownloadManager(
+            context: Context,
+            url: String,
+            userAgent: String?,
+            contentDisposition: String?,
+            mimetype: String?,
+        ): Boolean {
+            val downloadManager = ContextCompat.getSystemService(context, DownloadManager::class.java) ?: return false
+            val guessedName = URLUtil.guessFileName(url, contentDisposition, mimetype)
+            val fileName = TermuxWebViewHelper.sanitizeDownloadFileName(guessedName)
+            val request = DownloadManager.Request(url.toUri()).apply {
+                setTitle(fileName)
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                if (!mimetype.isNullOrBlank()) {
+                    setMimeType(mimetype)
+                }
+                if (!userAgent.isNullOrBlank()) {
+                    addRequestHeader("User-Agent", userAgent)
+                }
+                val canWritePublicDownloads = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    ) == PackageManager.PERMISSION_GRANTED
+                if (canWritePublicDownloads) {
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                } else {
+                    setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
+                }
+            }
+            return runCatching {
+                downloadManager.enqueue(request)
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.settings_web_download_started, fileName),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                true
+            }.getOrDefault(false)
         }
     }
 

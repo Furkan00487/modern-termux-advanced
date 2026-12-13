@@ -1,17 +1,50 @@
 package com.termux.app.api.file;
 
-import com.termux.app.api.file.FileReceiverActivity;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.BadParcelableException;
+import android.os.Parcel;
+import android.os.Parcelable;
+
+import com.termux.shared.logger.Logger;
 
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @RunWith(RobolectricTestRunner.class)
 public class FileReceiverActivityTest {
+
+    public static final class BrokenExtraParcelable implements Parcelable {
+        @Override
+        public int describeContents() {
+            return 0;
+        }
+
+        @Override
+        public void writeToParcel(Parcel dest, int flags) {
+            dest.writeInt(1);
+        }
+
+        public static final Creator<BrokenExtraParcelable> CREATOR = new Creator<BrokenExtraParcelable>() {
+            @Override
+            public BrokenExtraParcelable createFromParcel(Parcel in) {
+                throw new BadParcelableException("ClassNotFoundException reading xg.r0");
+            }
+
+            @Override
+            public BrokenExtraParcelable[] newArray(int size) {
+                return new BrokenExtraParcelable[size];
+            }
+        };
+    }
 
     @Test
     public void testIsSharedTextAnUrl() {
@@ -33,4 +66,32 @@ public class FileReceiverActivityTest {
         }
     }
 
+    @Test
+    public void testOnResumeSurvivesForeignUnparcelableExtrasEvenUnderVerboseLogging() {
+        Context context = RuntimeEnvironment.getApplication();
+        int previousLevel = Logger.getLogLevel();
+        Logger.setLogLevel(context, Logger.LOG_LEVEL_VERBOSE);
+        try {
+            Intent raw = new Intent(Intent.ACTION_VIEW, Uri.parse("file:///nonexistent/test.txt"));
+            raw.putExtra("foreign_extra", new BrokenExtraParcelable());
+            Parcel parcel = Parcel.obtain();
+            Intent tainted;
+            try {
+                raw.writeToParcel(parcel, 0);
+                parcel.setDataPosition(0);
+                tainted = Intent.CREATOR.createFromParcel(parcel);
+                tainted.setExtrasClassLoader(new ClassLoader(null) {});
+            } finally {
+                parcel.recycle();
+            }
+
+            Assert.assertNull(FileReceiverActivity.getStringExtraSafe(tainted, Intent.EXTRA_TEXT));
+            Assert.assertNull(FileReceiverActivity.getParcelableUriExtraSafe(tainted, Intent.EXTRA_STREAM));
+            Assert.assertEquals(Uri.parse("file:///nonexistent/test.txt"), FileReceiverActivity.getDataUriSafe(tainted));
+
+            Robolectric.buildActivity(FileReceiverActivity.class, tainted).setup();
+        } finally {
+            Logger.setLogLevel(context, previousLevel);
+        }
+    }
 }

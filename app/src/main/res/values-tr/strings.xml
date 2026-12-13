@@ -361,5 +361,6 @@
     <string name="settings_about_field_files_warning">Files dizini uyarısı</string>
     <string name="settings_about_close">Kapat</string>
     <string name="settings_web_open_in_browser">Tarayıcıda aç</string>
+    <string name="settings_web_download_started">İndirme başlatıldı: %1$s</string>
 
 </resources>
