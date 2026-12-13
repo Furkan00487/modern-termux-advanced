@@ -299,7 +299,7 @@ def patchBootstrapMotd(File appProjectDir, org.gradle.api.logging.Logger buildLo
                              "[ -z \"\${CLASSPATH+x}\" ] || export XSTARTUP_CLASSPATH=\"\$CLASSPATH\"\n" +
                              "APK_PATH=\"/data/data/com.termux/files/usr/libexec/termux-x11/base.apk\"\n" +
                              "if [ ! -e \"\$APK_PATH\" ]; then\n" +
-                             "  APK_PATH=\"\$(/system/bin/pm path com.termux 2>/dev/null | head -n 1 | cut -d: -f2)\"\n" +
+                             "  APK_PATH=\"\$(env -u LD_LIBRARY_PATH -u LD_PRELOAD /system/bin/pm path com.termux 2>/dev/null | head -n 1 | cut -d: -f2)\"\n" +
                              "fi\n" +
                              "export CLASSPATH=\"\$APK_PATH\"\n" +
                              "unset LD_LIBRARY_PATH LD_PRELOAD\n" +
@@ -323,7 +323,7 @@ def patchBootstrapMotd(File appProjectDir, org.gradle.api.logging.Logger buildLo
                                  "  export CLASSPATH=\"\$APK_PATH\"\n" +
                                  "  exec /system/bin/app_process -Xnoimage-dex2oat / com.termux.x11.LoriePreferences\\\$Receiver \"\$@\"\n" +
                                  "fi\n\n" +
-                                 "COMMAND=(\"am\" \"broadcast\" \"-a\" \"com.termux.x11.CHANGE_PREFERENCE\" \"-p\" \"com.termux\")\n" +
+                                 "COMMAND=(\"env\" \"-u\" \"LD_LIBRARY_PATH\" \"-u\" \"LD_PRELOAD\" \"am\" \"broadcast\" \"-a\" \"com.termux.x11.CHANGE_PREFERENCE\" \"-p\" \"com.termux\")\n" +
                                  "help() {\n  echo \"\$0 [list] {key:value} [{key2:value2}]...\"\n  exit 1\n}\n" +
                                  "if [ \$# -eq 0 ]; then help; fi\n" +
                                  "if [ \"\$1\" = \"list\" ]; then\n" +

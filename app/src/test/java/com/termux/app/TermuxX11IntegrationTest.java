@@ -28,7 +28,8 @@ public class TermuxX11IntegrationTest {
         assertFalse(script.contains("loader.apk"));
         assertTrue(script.contains("com.termux.x11.CmdEntryPoint"));
         assertTrue(script.contains("/data/data/com.termux/files/usr/libexec/termux-x11/base.apk"));
-        assertTrue(script.contains("pm path com.termux"));
+        assertTrue(script.contains("env -u LD_LIBRARY_PATH -u LD_PRELOAD /system/bin/pm path com.termux"));
+        assertTrue(script.contains("unset LD_LIBRARY_PATH LD_PRELOAD"));
     }
 
     @Test
@@ -37,6 +38,8 @@ public class TermuxX11IntegrationTest {
         assertFalse(script.contains("loader.apk"));
         assertTrue(script.contains("com.termux.x11.LoriePreferences\\$Receiver"));
         assertTrue(script.contains("-p\" \"com.termux\""));
+        assertTrue(script.contains("unset LD_LIBRARY_PATH LD_PRELOAD"));
+        assertTrue(script.contains("\"env\" \"-u\" \"LD_LIBRARY_PATH\" \"-u\" \"LD_PRELOAD\" \"am\""));
     }
 
     @Test
