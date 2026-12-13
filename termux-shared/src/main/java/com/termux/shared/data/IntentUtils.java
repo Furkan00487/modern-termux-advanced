@@ -4,7 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Parcelable;
 
-import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.shared.logger.Logger;
 
@@ -25,7 +25,7 @@ public class IntentUtils {
      *                               is not set.
      * @return Returns the {@link String} extra if set, otherwise {@code null}.
      */
-    public static String getStringExtraIfSet(@NonNull Intent intent, String key, String def, boolean throwExceptionIfNotSet) throws Exception {
+    public static String getStringExtraIfSet(@Nullable Intent intent, String key, String def, boolean throwExceptionIfNotSet) throws Exception {
         String value = getStringExtraIfSet(intent, key, def);
         if (value == null && throwExceptionIfNotSet)
             throw new Exception("The \"" + key + "\" key string value is null or empty");
@@ -40,7 +40,7 @@ public class IntentUtils {
      * @param def The default value if extra is not set.
      * @return Returns the {@link String} extra if set, otherwise {@code null}.
      */
-    public static String getStringExtraIfSet(@NonNull Intent intent, String key, String def) {
+    public static String getStringExtraIfSet(@Nullable Intent intent, String key, String def) {
         if (intent == null) {
             return (def != null && !def.isEmpty()) ? def : null;
         }
@@ -69,7 +69,10 @@ public class IntentUtils {
      * @param def The default value if extra is not set.
      * @return Returns the {@link Integer} extra if set, otherwise {@code null}.
      */
-    public static Integer getIntegerExtraIfSet(@NonNull Intent intent, String key, Integer def) {
+    public static Integer getIntegerExtraIfSet(@Nullable Intent intent, String key, Integer def) {
+        if (intent == null) {
+            return def;
+        }
         try {
             String value = intent.getStringExtra(key);
             if (value == null || value.isEmpty()) {
@@ -95,7 +98,7 @@ public class IntentUtils {
      *                               is not set.
      * @return Returns the {@link String[]} extra if set, otherwise {@code null}.
      */
-    public static String[] getStringArrayExtraIfSet(@NonNull Intent intent, String key, String[] def, boolean throwExceptionIfNotSet) throws Exception {
+    public static String[] getStringArrayExtraIfSet(@Nullable Intent intent, String key, String[] def, boolean throwExceptionIfNotSet) throws Exception {
         String[] value = getStringArrayExtraIfSet(intent, key, def);
         if (value == null && throwExceptionIfNotSet)
             throw new Exception("The \"" + key + "\" key string array is null or empty");
@@ -110,7 +113,7 @@ public class IntentUtils {
      * @param def The default value if extra is not set.
      * @return Returns the {@link String[]} extra if set, otherwise {@code null}.
      */
-    public static String[] getStringArrayExtraIfSet(Intent intent, String key, String[] def) {
+    public static String[] getStringArrayExtraIfSet(@Nullable Intent intent, String key, String[] def) {
         if (intent == null) {
             return (def != null && def.length != 0) ? def : null;
         }

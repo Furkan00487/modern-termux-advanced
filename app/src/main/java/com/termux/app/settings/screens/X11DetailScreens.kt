@@ -156,7 +156,7 @@ fun X11OutputScreen(
                                 value = state.displayScale,
                                 valueRange = X11SettingsRules.DISPLAY_SCALE_MIN..X11SettingsRules.DISPLAY_SCALE_MAX,
                                 step = 10,
-                                onValueCommitted = { onSetDisplayScale(it) },
+                                onValueCommitted = { onSetDisplayScale(it).let { } },
                                 snapTransform = X11SettingsRules::snapDisplayScale,
                                 index = idx++,
                                 count = displayItemsCount,

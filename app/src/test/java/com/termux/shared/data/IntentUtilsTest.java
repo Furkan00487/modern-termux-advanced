@@ -100,5 +100,9 @@ public class IntentUtilsTest {
 
         Assert.assertNull(IntentUtils.getIntentString(null));
         Assert.assertEquals("Bundle[]", IntentUtils.getBundleString(null));
+        Assert.assertEquals("fallback", IntentUtils.getStringExtraIfSet(null, "missing", "fallback"));
+        Assert.assertNull(IntentUtils.getStringExtraIfSet(null, "missing", null));
+        Assert.assertEquals(Integer.valueOf(7), IntentUtils.getIntegerExtraIfSet(null, "missing", 7));
+        Assert.assertArrayEquals(new String[]{"a"}, IntentUtils.getStringArrayExtraIfSet(null, "missing", new String[]{"a"}));
     }
 }

@@ -1,7 +1,7 @@
 package com.termux.terminal;
 
-import android.annotation.SuppressLint;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -13,6 +13,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -71,7 +72,7 @@ public final class TerminalSession extends TerminalOutput {
     /** Set by the application for user identification of session, not by terminal. */
     public String mSessionName;
 
-    final Handler mMainThreadHandler = new MainThreadHandler();
+    final Handler mMainThreadHandler = new MainThreadHandler(this);
 
     private final String mShellPath;
     private final String mCwd;
@@ -343,26 +344,34 @@ public final class TerminalSession extends TerminalOutput {
         return result;
     }
 
-    @SuppressLint("HandlerLeak")
-    class MainThreadHandler extends Handler {
+    private static final class MainThreadHandler extends Handler {
 
+        private final WeakReference<TerminalSession> mSessionRef;
         final byte[] mReceiveBuffer = new byte[64 * 1024];
+
+        MainThreadHandler(TerminalSession session) {
+            super(Looper.myLooper() != null ? Looper.myLooper() : Looper.getMainLooper());
+            mSessionRef = new WeakReference<>(session);
+        }
 
         @Override
         public void handleMessage(Message msg) {
+            TerminalSession session = mSessionRef.get();
+            if (session == null) return;
+
             // Reset before reading so input written concurrently after the queue is drained
             // can schedule the next wakeup and only one `MSG_NEW_INPUT` remains queued at a time.
-            if (msg.what == MSG_NEW_INPUT) mNewInputMessagePending.set(false);
+            if (msg.what == MSG_NEW_INPUT) session.mNewInputMessagePending.set(false);
 
-            int bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false);
+            int bytesRead = session.mProcessToTerminalIOQueue.read(mReceiveBuffer, false);
             if (bytesRead > 0) {
-                mEmulator.append(mReceiveBuffer, bytesRead);
-                notifyScreenUpdate();
+                session.mEmulator.append(mReceiveBuffer, bytesRead);
+                session.notifyScreenUpdate();
             }
 
             if (msg.what == MSG_PROCESS_EXITED) {
                 int exitCode = (Integer) msg.obj;
-                cleanupResources(exitCode);
+                session.cleanupResources(exitCode);
 
                 String exitDescription = "\r\n[İşlem tamamlandı";
                 if (exitCode > 0) {
@@ -375,10 +384,10 @@ public final class TerminalSession extends TerminalOutput {
                 exitDescription += " - Enter tuşuna basın]";
 
                 byte[] bytesToWrite = exitDescription.getBytes(StandardCharsets.UTF_8);
-                mEmulator.append(bytesToWrite, bytesToWrite.length);
-                notifyScreenUpdate();
+                session.mEmulator.append(bytesToWrite, bytesToWrite.length);
+                session.notifyScreenUpdate();
 
-                mClient.onSessionFinished(TerminalSession.this);
+                session.mClient.onSessionFinished(session);
             }
         }
 

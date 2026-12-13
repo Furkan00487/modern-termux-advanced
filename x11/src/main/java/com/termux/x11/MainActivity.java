@@ -1253,7 +1253,6 @@ public class MainActivity extends AppCompatActivity {
             view.setKeyboardVisible(false);
     }
 
-    @SuppressWarnings("SameParameterValue")
     void clientConnectedStateChanged() {
         runOnUiThread(()-> {
             boolean connected = getLorieView().connected();

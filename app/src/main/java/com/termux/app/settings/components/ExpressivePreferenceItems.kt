@@ -28,12 +28,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -402,9 +399,18 @@ fun ExpressiveSliderRow(
     enabled: Boolean = true,
     snapTransform: (Int) -> Int = { it },
 ) {
-    var sliderFloat by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    val stepsCount = if (step > 1) {
+        ((valueRange.last - valueRange.first) / step - 1).coerceAtLeast(0)
+    } else {
+        0
+    }
+    val sliderState = rememberSliderState(
+        value = value.toFloat(),
+        steps = stepsCount,
+        trackRange = valueRange.first.toFloat()..valueRange.last.toFloat(),
+    )
     LaunchedEffect(value) {
-        sliderFloat = value.toFloat()
+        sliderState.value = value.toFloat()
     }
 
     val topRadius = if (index == 0) 24.dp else 6.dp
@@ -415,12 +421,7 @@ fun ExpressiveSliderRow(
         bottomStart = bottomRadius,
         bottomEnd = bottomRadius,
     )
-    val stepsCount = if (step > 1) {
-        ((valueRange.last - valueRange.first) / step - 1).coerceAtLeast(0)
-    } else {
-        0
-    }
-    val previewInt = snapTransform(sliderFloat.roundToInt()).coerceIn(valueRange.first, valueRange.last)
+    val previewInt = snapTransform(sliderState.value.roundToInt()).coerceIn(valueRange.first, valueRange.last)
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -474,20 +475,18 @@ fun ExpressiveSliderRow(
             }
             Spacer(Modifier.height(6.dp))
             Slider(
-                value = sliderFloat,
+                state = sliderState,
                 onValueChange = { next ->
-                    sliderFloat = snapTransform(next.roundToInt()).coerceIn(valueRange.first, valueRange.last).toFloat()
+                    sliderState.value = snapTransform(next.roundToInt()).coerceIn(valueRange.first, valueRange.last).toFloat()
                 },
                 onValueChangeFinished = {
-                    val committed = snapTransform(sliderFloat.roundToInt()).coerceIn(valueRange.first, valueRange.last)
-                    sliderFloat = committed.toFloat()
+                    val committed = snapTransform(sliderState.value.roundToInt()).coerceIn(valueRange.first, valueRange.last)
+                    sliderState.value = committed.toFloat()
                     if (committed != value) {
                         onValueCommitted(committed)
                     }
                 },
                 enabled = enabled,
-                valueRange = valueRange.first.toFloat()..valueRange.last.toFloat(),
-                steps = stepsCount,
                 colors = SliderDefaults.colors(
                     thumbColor = MaterialTheme.colorScheme.primary,
                     activeTrackColor = MaterialTheme.colorScheme.primary,

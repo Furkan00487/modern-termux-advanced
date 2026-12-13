@@ -139,9 +139,10 @@ fun TermuxWebViewerScreen(
 
     DisposableEffect(webView) {
         onDispose {
-            runCatching {
+            try {
                 webView.stopLoading()
                 webView.destroy()
+            } catch (_: Throwable) {
             }
         }
     }

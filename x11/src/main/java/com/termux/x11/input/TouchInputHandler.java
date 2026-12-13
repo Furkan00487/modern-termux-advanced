@@ -65,7 +65,6 @@ public class TouchInputHandler {
     public int mStylusInputHelperMode = 1; // 1 = Left Click, 2 Middle Click, 4 Right Click
 
     /** Used to set/store the selected input mode. */
-    @SuppressWarnings("unused")
     @IntDef({InputMode.TRACKPAD, InputMode.SIMULATED_TOUCH, InputMode.TOUCH})
     @Retention(RetentionPolicy.SOURCE)
     public @interface InputMode {
@@ -1194,9 +1193,10 @@ public class TouchInputHandler {
             return (e.getFlags() & flags) == flags;
         }
 
-        @SuppressLint({"WrongConstant", "InlinedApi"})
         private boolean isScrollingEvent(MotionEvent e) {
-            return hasFlags(e, 0x14000000) || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && e.getClassification() == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE);
+            return hasFlags(e, 0x14000000) ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                    e.getClassification() == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE);
         }
 
         boolean onTouch(@SuppressWarnings("unused") View v, MotionEvent e) {

@@ -579,12 +579,14 @@ static void lorieBlockHandler(__unused void *data, __unused void *timeout) {
 }
 
 static void lorieMarkDamagedRows(RegionPtr region) {
+    const int maxRows = (int) (sizeof(pvfb->state->damagedRows) * 8);
     BoxPtr box = RegionRects(region);
     int y1 = -1, y2 = -1;
 
     for (int n = RegionNumRects(region); n--; box++) {
         int clampedY1 = box->y1 > 0 ? (int) box->y1 : 0;
-        int clampedY2 = box->y2 < 32768 ? (int) box->y2 : 32768;
+        int rawY2 = (int) box->y2;
+        int clampedY2 = rawY2 > 0 ? (rawY2 < maxRows ? rawY2 : maxRows) : 0;
         if (clampedY1 >= clampedY2 || (clampedY1 == y1 && clampedY2 == y2))
             continue;
 

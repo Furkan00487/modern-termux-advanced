@@ -424,206 +424,344 @@ extern "C" {
 #endif
 
 static int android_to_linux_keycode[338] = {
-        [ 3   /* ANDROID_KEYCODE_HOME */] = KEY_HOMEPAGE,
-        [ 4   /* ANDROID_KEYCODE_BACK */] = KEY_ESC,
-        [ 5   /* ANDROID_KEYCODE_CALL */] = KEY_PHONE,
-        [ 7   /* ANDROID_KEYCODE_0 */] = KEY_0,
-        [ 8   /* ANDROID_KEYCODE_1 */] = KEY_1,
-        [ 9   /* ANDROID_KEYCODE_2 */] = KEY_2,
-        [ 10  /* ANDROID_KEYCODE_3 */] = KEY_3,
-        [ 11  /* ANDROID_KEYCODE_4 */] = KEY_4,
-        [ 12  /* ANDROID_KEYCODE_5 */] = KEY_5,
-        [ 13  /* ANDROID_KEYCODE_6 */] = KEY_6,
-        [ 14  /* ANDROID_KEYCODE_7 */] = KEY_7,
-        [ 15  /* ANDROID_KEYCODE_8 */] = KEY_8,
-        [ 16  /* ANDROID_KEYCODE_9 */] = KEY_9,
-        [ 17  /* ANDROID_KEYCODE_STAR */] = KEY_KPASTERISK,
-        [ 19  /* ANDROID_KEYCODE_DPAD_UP */] = KEY_UP,
-        [ 20  /* ANDROID_KEYCODE_DPAD_DOWN */] = KEY_DOWN,
-        [ 21  /* ANDROID_KEYCODE_DPAD_LEFT */] = KEY_LEFT,
-        [ 22  /* ANDROID_KEYCODE_DPAD_RIGHT */] = KEY_RIGHT,
-        [ 23  /* ANDROID_KEYCODE_DPAD_CENTER */] = KEY_ENTER,
-        [ 24  /* ANDROID_KEYCODE_VOLUME_UP */] = KEY_VOLUMEUP, // XF86XK_AudioRaiseVolume
-        [ 25  /* ANDROID_KEYCODE_VOLUME_DOWN */] = KEY_VOLUMEDOWN, // XF86XK_AudioLowerVolume
-        [ 26  /* ANDROID_KEYCODE_POWER */] = KEY_POWER,
-        [ 27  /* ANDROID_KEYCODE_CAMERA */] = KEY_CAMERA,
-        [ 28  /* ANDROID_KEYCODE_CLEAR */] = KEY_CLEAR,
-        [ 29  /* ANDROID_KEYCODE_A */] = KEY_A,
-        [ 30  /* ANDROID_KEYCODE_B */] = KEY_B,
-        [ 31  /* ANDROID_KEYCODE_C */] = KEY_C,
-        [ 32  /* ANDROID_KEYCODE_D */] = KEY_D,
-        [ 33  /* ANDROID_KEYCODE_E */] = KEY_E,
-        [ 34  /* ANDROID_KEYCODE_F */] = KEY_F,
-        [ 35  /* ANDROID_KEYCODE_G */] = KEY_G,
-        [ 36  /* ANDROID_KEYCODE_H */] = KEY_H,
-        [ 37  /* ANDROID_KEYCODE_I */] = KEY_I,
-        [ 38  /* ANDROID_KEYCODE_J */] = KEY_J,
-        [ 39  /* ANDROID_KEYCODE_K */] = KEY_K,
-        [ 40  /* ANDROID_KEYCODE_L */] = KEY_L,
-        [ 41  /* ANDROID_KEYCODE_M */] = KEY_M,
-        [ 42  /* ANDROID_KEYCODE_N */] = KEY_N,
-        [ 43  /* ANDROID_KEYCODE_O */] = KEY_O,
-        [ 44  /* ANDROID_KEYCODE_P */] = KEY_P,
-        [ 45  /* ANDROID_KEYCODE_Q */] = KEY_Q,
-        [ 46  /* ANDROID_KEYCODE_R */] = KEY_R,
-        [ 47  /* ANDROID_KEYCODE_S */] = KEY_S,
-        [ 48  /* ANDROID_KEYCODE_T */] = KEY_T,
-        [ 49  /* ANDROID_KEYCODE_U */] = KEY_U,
-        [ 50  /* ANDROID_KEYCODE_V */] = KEY_V,
-        [ 51  /* ANDROID_KEYCODE_W */] = KEY_W,
-        [ 52  /* ANDROID_KEYCODE_X */] = KEY_X,
-        [ 53  /* ANDROID_KEYCODE_Y */] = KEY_Y,
-        [ 54  /* ANDROID_KEYCODE_Z */] = KEY_Z,
-        [ 55  /* ANDROID_KEYCODE_COMMA */] = KEY_COMMA,
-        [ 56  /* ANDROID_KEYCODE_PERIOD */] = KEY_DOT,
-        [ 57  /* ANDROID_KEYCODE_ALT_LEFT */] = KEY_LEFTALT,
-        [ 58  /* ANDROID_KEYCODE_ALT_RIGHT */] = KEY_RIGHTALT,
-        [ 59  /* ANDROID_KEYCODE_SHIFT_LEFT */] = KEY_LEFTSHIFT,
-        [ 60  /* ANDROID_KEYCODE_SHIFT_RIGHT */] = KEY_RIGHTSHIFT,
-        [ 61  /* ANDROID_KEYCODE_TAB */] = KEY_TAB,
-        [ 62  /* ANDROID_KEYCODE_SPACE */] = KEY_SPACE,
-        [ 64  /* ANDROID_KEYCODE_EXPLORER */] = KEY_WWW,
-        [ 65  /* ANDROID_KEYCODE_ENVELOPE */] = KEY_MAIL,
-        [ 66  /* ANDROID_KEYCODE_ENTER */] = KEY_ENTER,
-        [ 67  /* ANDROID_KEYCODE_DEL */] = KEY_BACKSPACE,
-        [ 68  /* ANDROID_KEYCODE_GRAVE */] = KEY_GRAVE,
-        [ 69  /* ANDROID_KEYCODE_MINUS */] = KEY_MINUS,
-        [ 70  /* ANDROID_KEYCODE_EQUALS */] = KEY_EQUAL,
-        [ 71  /* ANDROID_KEYCODE_LEFT_BRACKET */] = KEY_LEFTBRACE,
-        [ 72  /* ANDROID_KEYCODE_RIGHT_BRACKET */] = KEY_RIGHTBRACE,
-        [ 73  /* ANDROID_KEYCODE_BACKSLASH */] = KEY_BACKSLASH,
-        [ 74  /* ANDROID_KEYCODE_SEMICOLON */] = KEY_SEMICOLON,
-        [ 75  /* ANDROID_KEYCODE_APOSTROPHE */] = KEY_APOSTROPHE,
-        [ 76  /* ANDROID_KEYCODE_SLASH */] = KEY_SLASH,
-        [ 79  /* ANDROID_KEYCODE_HEADSETHOOK */] = KEY_MEDIA,
-        [ 80  /* ANDROID_KEYCODE_FOCUS */] = KEY_CAMERA_FOCUS,
-        [ 81  /* ANDROID_KEYCODE_PLUS */] = KEY_KPPLUS,
-        [ 82  /* ANDROID_KEYCODE_MENU */] = KEY_COMPOSE,
-        [ 83  /* ANDROID_KEYCODE_NOTIFICATION */] = KEY_DASHBOARD,
-        [ 84  /* ANDROID_KEYCODE_SEARCH */] = KEY_SEARCH,
-        [ 85  /* ANDROID_KEYCODE_MEDIA_PLAY_PAUSE */] = KEY_PLAYPAUSE,
-        [ 86  /* ANDROID_KEYCODE_MEDIA_STOP */] = KEY_STOPCD,
-        [ 87  /* ANDROID_KEYCODE_MEDIA_NEXT */] = KEY_NEXTSONG,
-        [ 88  /* ANDROID_KEYCODE_MEDIA_PREVIOUS */] = KEY_PREVIOUSSONG,
-        [ 89  /* ANDROID_KEYCODE_MEDIA_REWIND */] = KEY_REWIND,
-        [ 90  /* ANDROID_KEYCODE_MEDIA_FAST_FORWARD */] = KEY_FASTFORWARD,
-        [ 91  /* ANDROID_KEYCODE_MUTE */] = KEY_MUTE,
-        [ 92  /* ANDROID_KEYCODE_PAGE_UP */] = KEY_PAGEUP,
-        [ 93  /* ANDROID_KEYCODE_PAGE_DOWN */] = KEY_PAGEDOWN,
-        [ 111  /* ANDROID_KEYCODE_ESCAPE */] = KEY_ESC,
-        [ 112  /* ANDROID_KEYCODE_FORWARD_DEL */] = KEY_DELETE,
-        [ 113  /* ANDROID_KEYCODE_CTRL_LEFT */] = KEY_LEFTCTRL,
-        [ 114  /* ANDROID_KEYCODE_CTRL_RIGHT */] = KEY_RIGHTCTRL,
-        [ 115  /* ANDROID_KEYCODE_CAPS_LOCK */] = KEY_CAPSLOCK,
-        [ 116  /* ANDROID_KEYCODE_SCROLL_LOCK */] = KEY_SCROLLLOCK,
-        [ 117  /* ANDROID_KEYCODE_META_LEFT */] = KEY_LEFTMETA,
-        [ 118  /* ANDROID_KEYCODE_META_RIGHT */] = KEY_RIGHTMETA,
-        [ 119  /* ANDROID_KEYCODE_FUNCTION */] = KEY_FN,
-        [ 120  /* ANDROID_KEYCODE_SYSRQ */] = KEY_PRINT,
-        [ 121  /* ANDROID_KEYCODE_BREAK */] = KEY_PAUSE,
-        [ 122  /* ANDROID_KEYCODE_MOVE_HOME */] = KEY_HOME,
-        [ 123  /* ANDROID_KEYCODE_MOVE_END */] = KEY_END,
-        [ 124  /* ANDROID_KEYCODE_INSERT */] = KEY_INSERT,
-        [ 125  /* ANDROID_KEYCODE_FORWARD */] = KEY_FORWARD,
-        [ 126  /* ANDROID_KEYCODE_MEDIA_PLAY */] = KEY_PLAYCD,
-        [ 127  /* ANDROID_KEYCODE_MEDIA_PAUSE */] = KEY_PAUSECD,
-        [ 128  /* ANDROID_KEYCODE_MEDIA_CLOSE */] = KEY_CLOSECD,
-        [ 129  /* ANDROID_KEYCODE_MEDIA_EJECT */] = KEY_EJECTCD,
-        [ 130  /* ANDROID_KEYCODE_MEDIA_RECORD */] = KEY_RECORD,
-        [ 131  /* ANDROID_KEYCODE_F1 */] = KEY_F1,
-        [ 132  /* ANDROID_KEYCODE_F2 */] = KEY_F2,
-        [ 133  /* ANDROID_KEYCODE_F3 */] = KEY_F3,
-        [ 134  /* ANDROID_KEYCODE_F4 */] = KEY_F4,
-        [ 135  /* ANDROID_KEYCODE_F5 */] = KEY_F5,
-        [ 136  /* ANDROID_KEYCODE_F6 */] = KEY_F6,
-        [ 137  /* ANDROID_KEYCODE_F7 */] = KEY_F7,
-        [ 138  /* ANDROID_KEYCODE_F8 */] = KEY_F8,
-        [ 139  /* ANDROID_KEYCODE_F9 */] = KEY_F9,
-        [ 140  /* ANDROID_KEYCODE_F10 */] = KEY_F10,
-        [ 141  /* ANDROID_KEYCODE_F11 */] = KEY_F11,
-        [ 142  /* ANDROID_KEYCODE_F12 */] = KEY_F12,
-        [ 143  /* ANDROID_KEYCODE_NUM_LOCK */] = KEY_NUMLOCK,
-        [ 144  /* ANDROID_KEYCODE_NUMPAD_0 */] = KEY_KP0,
-        [ 145  /* ANDROID_KEYCODE_NUMPAD_1 */] = KEY_KP1,
-        [ 146  /* ANDROID_KEYCODE_NUMPAD_2 */] = KEY_KP2,
-        [ 147  /* ANDROID_KEYCODE_NUMPAD_3 */] = KEY_KP3,
-        [ 148  /* ANDROID_KEYCODE_NUMPAD_4 */] = KEY_KP4,
-        [ 149  /* ANDROID_KEYCODE_NUMPAD_5 */] = KEY_KP5,
-        [ 150  /* ANDROID_KEYCODE_NUMPAD_6 */] = KEY_KP6,
-        [ 151  /* ANDROID_KEYCODE_NUMPAD_7 */] = KEY_KP7,
-        [ 152  /* ANDROID_KEYCODE_NUMPAD_8 */] = KEY_KP8,
-        [ 153  /* ANDROID_KEYCODE_NUMPAD_9 */] = KEY_KP9,
-        [ 154  /* ANDROID_KEYCODE_NUMPAD_DIVIDE */] = KEY_KPSLASH,
-        [ 155  /* ANDROID_KEYCODE_NUMPAD_MULTIPLY */] = KEY_KPASTERISK,
-        [ 156  /* ANDROID_KEYCODE_NUMPAD_SUBTRACT */] = KEY_KPMINUS,
-        [ 157  /* ANDROID_KEYCODE_NUMPAD_ADD */] = KEY_KPPLUS,
-        [ 158  /* ANDROID_KEYCODE_NUMPAD_DOT */] = KEY_KPDOT,
-        [ 159  /* ANDROID_KEYCODE_NUMPAD_COMMA */] = KEY_KPCOMMA,
-        [ 160  /* ANDROID_KEYCODE_NUMPAD_ENTER */] = KEY_KPENTER,
-        [ 161  /* ANDROID_KEYCODE_NUMPAD_EQUALS */] = KEY_KPEQUAL,
-        [ 162  /* ANDROID_KEYCODE_NUMPAD_LEFT_PAREN */] = KEY_KPLEFTPAREN,
-        [ 163  /* ANDROID_KEYCODE_NUMPAD_RIGHT_PAREN */] = KEY_KPRIGHTPAREN,
-        [ 164  /* ANDROID_KEYCODE_VOLUME_MUTE */] = KEY_MUTE,
-        [ 165  /* ANDROID_KEYCODE_INFO */] = KEY_INFO,
-        [ 166  /* ANDROID_KEYCODE_CHANNEL_UP */] = KEY_CHANNELUP,
-        [ 167  /* ANDROID_KEYCODE_CHANNEL_DOWN */] = KEY_CHANNELDOWN,
-        [ 168  /* ANDROID_KEYCODE_ZOOM_IN */] = KEY_ZOOMIN,
-        [ 169  /* ANDROID_KEYCODE_ZOOM_OUT */] = KEY_ZOOMOUT,
-        [ 170  /* ANDROID_KEYCODE_TV */] = KEY_TV,
-        [ 172  /* ANDROID_KEYCODE_GUIDE */] = KEY_PROGRAM,
-        [ 173  /* ANDROID_KEYCODE_DVR */] = KEY_PVR,
-        [ 174  /* ANDROID_KEYCODE_BOOKMARK */] = KEY_BOOKMARKS,
-        [ 175  /* ANDROID_KEYCODE_CAPTIONS */] = KEY_SUBTITLE,
-        [ 183  /* ANDROID_KEYCODE_PROG_RED */] = KEY_RED,
-        [ 184  /* ANDROID_KEYCODE_PROG_GREEN */] = KEY_GREEN,
-        [ 185  /* ANDROID_KEYCODE_PROG_YELLOW */] = KEY_YELLOW,
-        [ 186  /* ANDROID_KEYCODE_PROG_BLUE */] = KEY_BLUE,
-        [ 187  /* ANDROID_KEYCODE_APP_SWITCH */] = KEY_APPSELECT,
-        [ 204  /* ANDROID_KEYCODE_LANGUAGE_SWITCH */] = KEY_LANGUAGE,
-        [ 207  /* ANDROID_KEYCODE_CONTACTS */] = KEY_ADDRESSBOOK,
-        [ 208  /* ANDROID_KEYCODE_CALENDAR */] = KEY_CALENDAR,
-        [ 209  /* ANDROID_KEYCODE_MUSIC */] = KEY_SOUND,
-        [ 210  /* ANDROID_KEYCODE_CALCULATOR */] = KEY_CALC,
-        [ 211  /* ANDROID_KEYCODE_ZENKAKU_HANKAKU */] = KEY_ZENKAKUHANKAKU,
-        [ 212  /* ANDROID_KEYCODE_EISU */] = KEY_HANJA,
-        [ 213  /* ANDROID_KEYCODE_MUHENKAN */] = KEY_MUHENKAN,
-        [ 214  /* ANDROID_KEYCODE_HENKAN */] = KEY_HENKAN,
-        [ 215  /* ANDROID_KEYCODE_KATAKANA_HIRAGANA */] = KEY_KATAKANAHIRAGANA,
-        [ 216  /* ANDROID_KEYCODE_YEN */] = KEY_YEN,
-        [ 217  /* ANDROID_KEYCODE_RO */] = KEY_RO,
-        [ 218  /* ANDROID_KEYCODE_KANA */] = KEY_HANGEUL,
-        [ 219  /* ANDROID_KEYCODE_ASSIST */] = KEY_ASSISTANT,
-        [ 220  /* ANDROID_KEYCODE_BRIGHTNESS_DOWN */] = KEY_BRIGHTNESSDOWN,
-        [ 221  /* ANDROID_KEYCODE_BRIGHTNESS_UP */] = KEY_BRIGHTNESSUP,
-        [ 223  /* ANDROID_KEYCODE_SLEEP */] = KEY_SLEEP,
-        [ 224  /* ANDROID_KEYCODE_WAKEUP */] = KEY_WAKEUP,
-        [ 229  /* ANDROID_KEYCODE_LAST_CHANNEL */] = KEY_LAST,
-        [ 231  /* ANDROID_KEYCODE_VOICE_ASSIST */] = KEY_VOICECOMMAND,
-        [ 277  /* ANDROID_KEYCODE_CUT */] = KEY_CUT,
-        [ 278  /* ANDROID_KEYCODE_COPY */] = KEY_COPY,
-        [ 279  /* ANDROID_KEYCODE_PASTE */] = KEY_PASTE,
-        [ 285  /* ANDROID_KEYCODE_REFRESH */] = KEY_REFRESH,
-        [ 305  /* ANDROID_KEYCODE_KEYBOARD_BACKLIGHT_DOWN */] = KEY_KBDILLUMDOWN,
-        [ 306  /* ANDROID_KEYCODE_KEYBOARD_BACKLIGHT_UP */] = KEY_KBDILLUMUP,
-        [ 307  /* ANDROID_KEYCODE_KEYBOARD_BACKLIGHT_TOGGLE */] = KEY_KBDILLUMTOGGLE,
-        [ 312  /* ANDROID_KEYCODE_RECENT_APPS */] = KEY_SCALE,
-        [ 313  /* ANDROID_KEYCODE_MACRO_1 */] = KEY_MACRO1,
-        [ 314  /* ANDROID_KEYCODE_MACRO_2 */] = KEY_MACRO2,
-        [ 315  /* ANDROID_KEYCODE_MACRO_3 */] = KEY_MACRO3,
-        [ 316  /* ANDROID_KEYCODE_MACRO_4 */] = KEY_MACRO4,
-        [ 317  /* ANDROID_KEYCODE_EMOJI_PICKER */] = KEY_EMOJI_PICKER,
-        [ 326  /* ANDROID_KEYCODE_F13 */] = KEY_F13,
-        [ 327  /* ANDROID_KEYCODE_F14 */] = KEY_F14,
-        [ 328  /* ANDROID_KEYCODE_F15 */] = KEY_F15,
-        [ 329  /* ANDROID_KEYCODE_F16 */] = KEY_F16,
-        [ 330  /* ANDROID_KEYCODE_F17 */] = KEY_F17,
-        [ 331  /* ANDROID_KEYCODE_F18 */] = KEY_F18,
-        [ 332  /* ANDROID_KEYCODE_F19 */] = KEY_F19,
-        [ 333  /* ANDROID_KEYCODE_F20 */] = KEY_F20,
-        [ 334  /* ANDROID_KEYCODE_F21 */] = KEY_F21,
-        [ 335  /* ANDROID_KEYCODE_F22 */] = KEY_F22,
-        [ 336  /* ANDROID_KEYCODE_F23 */] = KEY_F23,
-        [ 337  /* ANDROID_KEYCODE_F24 */] = KEY_F24,
+        0, /* 0 */
+        0, /* 1 */
+        0, /* 2 */
+        KEY_HOMEPAGE, /* 3 | ANDROID_KEYCODE_HOME */
+        KEY_ESC, /* 4 | ANDROID_KEYCODE_BACK */
+        KEY_PHONE, /* 5 | ANDROID_KEYCODE_CALL */
+        0, /* 6 */
+        KEY_0, /* 7 | ANDROID_KEYCODE_0 */
+        KEY_1, /* 8 | ANDROID_KEYCODE_1 */
+        KEY_2, /* 9 | ANDROID_KEYCODE_2 */
+        KEY_3, /* 10 | ANDROID_KEYCODE_3 */
+        KEY_4, /* 11 | ANDROID_KEYCODE_4 */
+        KEY_5, /* 12 | ANDROID_KEYCODE_5 */
+        KEY_6, /* 13 | ANDROID_KEYCODE_6 */
+        KEY_7, /* 14 | ANDROID_KEYCODE_7 */
+        KEY_8, /* 15 | ANDROID_KEYCODE_8 */
+        KEY_9, /* 16 | ANDROID_KEYCODE_9 */
+        KEY_KPASTERISK, /* 17 | ANDROID_KEYCODE_STAR */
+        0, /* 18 */
+        KEY_UP, /* 19 | ANDROID_KEYCODE_DPAD_UP */
+        KEY_DOWN, /* 20 | ANDROID_KEYCODE_DPAD_DOWN */
+        KEY_LEFT, /* 21 | ANDROID_KEYCODE_DPAD_LEFT */
+        KEY_RIGHT, /* 22 | ANDROID_KEYCODE_DPAD_RIGHT */
+        KEY_ENTER, /* 23 | ANDROID_KEYCODE_DPAD_CENTER */
+        KEY_VOLUMEUP, /* 24 | ANDROID_KEYCODE_VOLUME_UP | XF86XK_AudioRaiseVolume */
+        KEY_VOLUMEDOWN, /* 25 | ANDROID_KEYCODE_VOLUME_DOWN | XF86XK_AudioLowerVolume */
+        KEY_POWER, /* 26 | ANDROID_KEYCODE_POWER */
+        KEY_CAMERA, /* 27 | ANDROID_KEYCODE_CAMERA */
+        KEY_CLEAR, /* 28 | ANDROID_KEYCODE_CLEAR */
+        KEY_A, /* 29 | ANDROID_KEYCODE_A */
+        KEY_B, /* 30 | ANDROID_KEYCODE_B */
+        KEY_C, /* 31 | ANDROID_KEYCODE_C */
+        KEY_D, /* 32 | ANDROID_KEYCODE_D */
+        KEY_E, /* 33 | ANDROID_KEYCODE_E */
+        KEY_F, /* 34 | ANDROID_KEYCODE_F */
+        KEY_G, /* 35 | ANDROID_KEYCODE_G */
+        KEY_H, /* 36 | ANDROID_KEYCODE_H */
+        KEY_I, /* 37 | ANDROID_KEYCODE_I */
+        KEY_J, /* 38 | ANDROID_KEYCODE_J */
+        KEY_K, /* 39 | ANDROID_KEYCODE_K */
+        KEY_L, /* 40 | ANDROID_KEYCODE_L */
+        KEY_M, /* 41 | ANDROID_KEYCODE_M */
+        KEY_N, /* 42 | ANDROID_KEYCODE_N */
+        KEY_O, /* 43 | ANDROID_KEYCODE_O */
+        KEY_P, /* 44 | ANDROID_KEYCODE_P */
+        KEY_Q, /* 45 | ANDROID_KEYCODE_Q */
+        KEY_R, /* 46 | ANDROID_KEYCODE_R */
+        KEY_S, /* 47 | ANDROID_KEYCODE_S */
+        KEY_T, /* 48 | ANDROID_KEYCODE_T */
+        KEY_U, /* 49 | ANDROID_KEYCODE_U */
+        KEY_V, /* 50 | ANDROID_KEYCODE_V */
+        KEY_W, /* 51 | ANDROID_KEYCODE_W */
+        KEY_X, /* 52 | ANDROID_KEYCODE_X */
+        KEY_Y, /* 53 | ANDROID_KEYCODE_Y */
+        KEY_Z, /* 54 | ANDROID_KEYCODE_Z */
+        KEY_COMMA, /* 55 | ANDROID_KEYCODE_COMMA */
+        KEY_DOT, /* 56 | ANDROID_KEYCODE_PERIOD */
+        KEY_LEFTALT, /* 57 | ANDROID_KEYCODE_ALT_LEFT */
+        KEY_RIGHTALT, /* 58 | ANDROID_KEYCODE_ALT_RIGHT */
+        KEY_LEFTSHIFT, /* 59 | ANDROID_KEYCODE_SHIFT_LEFT */
+        KEY_RIGHTSHIFT, /* 60 | ANDROID_KEYCODE_SHIFT_RIGHT */
+        KEY_TAB, /* 61 | ANDROID_KEYCODE_TAB */
+        KEY_SPACE, /* 62 | ANDROID_KEYCODE_SPACE */
+        0, /* 63 */
+        KEY_WWW, /* 64 | ANDROID_KEYCODE_EXPLORER */
+        KEY_MAIL, /* 65 | ANDROID_KEYCODE_ENVELOPE */
+        KEY_ENTER, /* 66 | ANDROID_KEYCODE_ENTER */
+        KEY_BACKSPACE, /* 67 | ANDROID_KEYCODE_DEL */
+        KEY_GRAVE, /* 68 | ANDROID_KEYCODE_GRAVE */
+        KEY_MINUS, /* 69 | ANDROID_KEYCODE_MINUS */
+        KEY_EQUAL, /* 70 | ANDROID_KEYCODE_EQUALS */
+        KEY_LEFTBRACE, /* 71 | ANDROID_KEYCODE_LEFT_BRACKET */
+        KEY_RIGHTBRACE, /* 72 | ANDROID_KEYCODE_RIGHT_BRACKET */
+        KEY_BACKSLASH, /* 73 | ANDROID_KEYCODE_BACKSLASH */
+        KEY_SEMICOLON, /* 74 | ANDROID_KEYCODE_SEMICOLON */
+        KEY_APOSTROPHE, /* 75 | ANDROID_KEYCODE_APOSTROPHE */
+        KEY_SLASH, /* 76 | ANDROID_KEYCODE_SLASH */
+        0, /* 77 */
+        0, /* 78 */
+        KEY_MEDIA, /* 79 | ANDROID_KEYCODE_HEADSETHOOK */
+        KEY_CAMERA_FOCUS, /* 80 | ANDROID_KEYCODE_FOCUS */
+        KEY_KPPLUS, /* 81 | ANDROID_KEYCODE_PLUS */
+        KEY_COMPOSE, /* 82 | ANDROID_KEYCODE_MENU */
+        KEY_DASHBOARD, /* 83 | ANDROID_KEYCODE_NOTIFICATION */
+        KEY_SEARCH, /* 84 | ANDROID_KEYCODE_SEARCH */
+        KEY_PLAYPAUSE, /* 85 | ANDROID_KEYCODE_MEDIA_PLAY_PAUSE */
+        KEY_STOPCD, /* 86 | ANDROID_KEYCODE_MEDIA_STOP */
+        KEY_NEXTSONG, /* 87 | ANDROID_KEYCODE_MEDIA_NEXT */
+        KEY_PREVIOUSSONG, /* 88 | ANDROID_KEYCODE_MEDIA_PREVIOUS */
+        KEY_REWIND, /* 89 | ANDROID_KEYCODE_MEDIA_REWIND */
+        KEY_FASTFORWARD, /* 90 | ANDROID_KEYCODE_MEDIA_FAST_FORWARD */
+        KEY_MUTE, /* 91 | ANDROID_KEYCODE_MUTE */
+        KEY_PAGEUP, /* 92 | ANDROID_KEYCODE_PAGE_UP */
+        KEY_PAGEDOWN, /* 93 | ANDROID_KEYCODE_PAGE_DOWN */
+        0, /* 94 */
+        0, /* 95 */
+        0, /* 96 */
+        0, /* 97 */
+        0, /* 98 */
+        0, /* 99 */
+        0, /* 100 */
+        0, /* 101 */
+        0, /* 102 */
+        0, /* 103 */
+        0, /* 104 */
+        0, /* 105 */
+        0, /* 106 */
+        0, /* 107 */
+        0, /* 108 */
+        0, /* 109 */
+        0, /* 110 */
+        KEY_ESC, /* 111 | ANDROID_KEYCODE_ESCAPE */
+        KEY_DELETE, /* 112 | ANDROID_KEYCODE_FORWARD_DEL */
+        KEY_LEFTCTRL, /* 113 | ANDROID_KEYCODE_CTRL_LEFT */
+        KEY_RIGHTCTRL, /* 114 | ANDROID_KEYCODE_CTRL_RIGHT */
+        KEY_CAPSLOCK, /* 115 | ANDROID_KEYCODE_CAPS_LOCK */
+        KEY_SCROLLLOCK, /* 116 | ANDROID_KEYCODE_SCROLL_LOCK */
+        KEY_LEFTMETA, /* 117 | ANDROID_KEYCODE_META_LEFT */
+        KEY_RIGHTMETA, /* 118 | ANDROID_KEYCODE_META_RIGHT */
+        KEY_FN, /* 119 | ANDROID_KEYCODE_FUNCTION */
+        KEY_PRINT, /* 120 | ANDROID_KEYCODE_SYSRQ */
+        KEY_PAUSE, /* 121 | ANDROID_KEYCODE_BREAK */
+        KEY_HOME, /* 122 | ANDROID_KEYCODE_MOVE_HOME */
+        KEY_END, /* 123 | ANDROID_KEYCODE_MOVE_END */
+        KEY_INSERT, /* 124 | ANDROID_KEYCODE_INSERT */
+        KEY_FORWARD, /* 125 | ANDROID_KEYCODE_FORWARD */
+        KEY_PLAYCD, /* 126 | ANDROID_KEYCODE_MEDIA_PLAY */
+        KEY_PAUSECD, /* 127 | ANDROID_KEYCODE_MEDIA_PAUSE */
+        KEY_CLOSECD, /* 128 | ANDROID_KEYCODE_MEDIA_CLOSE */
+        KEY_EJECTCD, /* 129 | ANDROID_KEYCODE_MEDIA_EJECT */
+        KEY_RECORD, /* 130 | ANDROID_KEYCODE_MEDIA_RECORD */
+        KEY_F1, /* 131 | ANDROID_KEYCODE_F1 */
+        KEY_F2, /* 132 | ANDROID_KEYCODE_F2 */
+        KEY_F3, /* 133 | ANDROID_KEYCODE_F3 */
+        KEY_F4, /* 134 | ANDROID_KEYCODE_F4 */
+        KEY_F5, /* 135 | ANDROID_KEYCODE_F5 */
+        KEY_F6, /* 136 | ANDROID_KEYCODE_F6 */
+        KEY_F7, /* 137 | ANDROID_KEYCODE_F7 */
+        KEY_F8, /* 138 | ANDROID_KEYCODE_F8 */
+        KEY_F9, /* 139 | ANDROID_KEYCODE_F9 */
+        KEY_F10, /* 140 | ANDROID_KEYCODE_F10 */
+        KEY_F11, /* 141 | ANDROID_KEYCODE_F11 */
+        KEY_F12, /* 142 | ANDROID_KEYCODE_F12 */
+        KEY_NUMLOCK, /* 143 | ANDROID_KEYCODE_NUM_LOCK */
+        KEY_KP0, /* 144 | ANDROID_KEYCODE_NUMPAD_0 */
+        KEY_KP1, /* 145 | ANDROID_KEYCODE_NUMPAD_1 */
+        KEY_KP2, /* 146 | ANDROID_KEYCODE_NUMPAD_2 */
+        KEY_KP3, /* 147 | ANDROID_KEYCODE_NUMPAD_3 */
+        KEY_KP4, /* 148 | ANDROID_KEYCODE_NUMPAD_4 */
+        KEY_KP5, /* 149 | ANDROID_KEYCODE_NUMPAD_5 */
+        KEY_KP6, /* 150 | ANDROID_KEYCODE_NUMPAD_6 */
+        KEY_KP7, /* 151 | ANDROID_KEYCODE_NUMPAD_7 */
+        KEY_KP8, /* 152 | ANDROID_KEYCODE_NUMPAD_8 */
+        KEY_KP9, /* 153 | ANDROID_KEYCODE_NUMPAD_9 */
+        KEY_KPSLASH, /* 154 | ANDROID_KEYCODE_NUMPAD_DIVIDE */
+        KEY_KPASTERISK, /* 155 | ANDROID_KEYCODE_NUMPAD_MULTIPLY */
+        KEY_KPMINUS, /* 156 | ANDROID_KEYCODE_NUMPAD_SUBTRACT */
+        KEY_KPPLUS, /* 157 | ANDROID_KEYCODE_NUMPAD_ADD */
+        KEY_KPDOT, /* 158 | ANDROID_KEYCODE_NUMPAD_DOT */
+        KEY_KPCOMMA, /* 159 | ANDROID_KEYCODE_NUMPAD_COMMA */
+        KEY_KPENTER, /* 160 | ANDROID_KEYCODE_NUMPAD_ENTER */
+        KEY_KPEQUAL, /* 161 | ANDROID_KEYCODE_NUMPAD_EQUALS */
+        KEY_KPLEFTPAREN, /* 162 | ANDROID_KEYCODE_NUMPAD_LEFT_PAREN */
+        KEY_KPRIGHTPAREN, /* 163 | ANDROID_KEYCODE_NUMPAD_RIGHT_PAREN */
+        KEY_MUTE, /* 164 | ANDROID_KEYCODE_VOLUME_MUTE */
+        KEY_INFO, /* 165 | ANDROID_KEYCODE_INFO */
+        KEY_CHANNELUP, /* 166 | ANDROID_KEYCODE_CHANNEL_UP */
+        KEY_CHANNELDOWN, /* 167 | ANDROID_KEYCODE_CHANNEL_DOWN */
+        KEY_ZOOMIN, /* 168 | ANDROID_KEYCODE_ZOOM_IN */
+        KEY_ZOOMOUT, /* 169 | ANDROID_KEYCODE_ZOOM_OUT */
+        KEY_TV, /* 170 | ANDROID_KEYCODE_TV */
+        0, /* 171 */
+        KEY_PROGRAM, /* 172 | ANDROID_KEYCODE_GUIDE */
+        KEY_PVR, /* 173 | ANDROID_KEYCODE_DVR */
+        KEY_BOOKMARKS, /* 174 | ANDROID_KEYCODE_BOOKMARK */
+        KEY_SUBTITLE, /* 175 | ANDROID_KEYCODE_CAPTIONS */
+        0, /* 176 */
+        0, /* 177 */
+        0, /* 178 */
+        0, /* 179 */
+        0, /* 180 */
+        0, /* 181 */
+        0, /* 182 */
+        KEY_RED, /* 183 | ANDROID_KEYCODE_PROG_RED */
+        KEY_GREEN, /* 184 | ANDROID_KEYCODE_PROG_GREEN */
+        KEY_YELLOW, /* 185 | ANDROID_KEYCODE_PROG_YELLOW */
+        KEY_BLUE, /* 186 | ANDROID_KEYCODE_PROG_BLUE */
+        KEY_APPSELECT, /* 187 | ANDROID_KEYCODE_APP_SWITCH */
+        0, /* 188 */
+        0, /* 189 */
+        0, /* 190 */
+        0, /* 191 */
+        0, /* 192 */
+        0, /* 193 */
+        0, /* 194 */
+        0, /* 195 */
+        0, /* 196 */
+        0, /* 197 */
+        0, /* 198 */
+        0, /* 199 */
+        0, /* 200 */
+        0, /* 201 */
+        0, /* 202 */
+        0, /* 203 */
+        KEY_LANGUAGE, /* 204 | ANDROID_KEYCODE_LANGUAGE_SWITCH */
+        0, /* 205 */
+        0, /* 206 */
+        KEY_ADDRESSBOOK, /* 207 | ANDROID_KEYCODE_CONTACTS */
+        KEY_CALENDAR, /* 208 | ANDROID_KEYCODE_CALENDAR */
+        KEY_SOUND, /* 209 | ANDROID_KEYCODE_MUSIC */
+        KEY_CALC, /* 210 | ANDROID_KEYCODE_CALCULATOR */
+        KEY_ZENKAKUHANKAKU, /* 211 | ANDROID_KEYCODE_ZENKAKU_HANKAKU */
+        KEY_HANJA, /* 212 | ANDROID_KEYCODE_EISU */
+        KEY_MUHENKAN, /* 213 | ANDROID_KEYCODE_MUHENKAN */
+        KEY_HENKAN, /* 214 | ANDROID_KEYCODE_HENKAN */
+        KEY_KATAKANAHIRAGANA, /* 215 | ANDROID_KEYCODE_KATAKANA_HIRAGANA */
+        KEY_YEN, /* 216 | ANDROID_KEYCODE_YEN */
+        KEY_RO, /* 217 | ANDROID_KEYCODE_RO */
+        KEY_HANGEUL, /* 218 | ANDROID_KEYCODE_KANA */
+        KEY_ASSISTANT, /* 219 | ANDROID_KEYCODE_ASSIST */
+        KEY_BRIGHTNESSDOWN, /* 220 | ANDROID_KEYCODE_BRIGHTNESS_DOWN */
+        KEY_BRIGHTNESSUP, /* 221 | ANDROID_KEYCODE_BRIGHTNESS_UP */
+        0, /* 222 */
+        KEY_SLEEP, /* 223 | ANDROID_KEYCODE_SLEEP */
+        KEY_WAKEUP, /* 224 | ANDROID_KEYCODE_WAKEUP */
+        0, /* 225 */
+        0, /* 226 */
+        0, /* 227 */
+        0, /* 228 */
+        KEY_LAST, /* 229 | ANDROID_KEYCODE_LAST_CHANNEL */
+        0, /* 230 */
+        KEY_VOICECOMMAND, /* 231 | ANDROID_KEYCODE_VOICE_ASSIST */
+        0, /* 232 */
+        0, /* 233 */
+        0, /* 234 */
+        0, /* 235 */
+        0, /* 236 */
+        0, /* 237 */
+        0, /* 238 */
+        0, /* 239 */
+        0, /* 240 */
+        0, /* 241 */
+        0, /* 242 */
+        0, /* 243 */
+        0, /* 244 */
+        0, /* 245 */
+        0, /* 246 */
+        0, /* 247 */
+        0, /* 248 */
+        0, /* 249 */
+        0, /* 250 */
+        0, /* 251 */
+        0, /* 252 */
+        0, /* 253 */
+        0, /* 254 */
+        0, /* 255 */
+        0, /* 256 */
+        0, /* 257 */
+        0, /* 258 */
+        0, /* 259 */
+        0, /* 260 */
+        0, /* 261 */
+        0, /* 262 */
+        0, /* 263 */
+        0, /* 264 */
+        0, /* 265 */
+        0, /* 266 */
+        0, /* 267 */
+        0, /* 268 */
+        0, /* 269 */
+        0, /* 270 */
+        0, /* 271 */
+        0, /* 272 */
+        0, /* 273 */
+        0, /* 274 */
+        0, /* 275 */
+        0, /* 276 */
+        KEY_CUT, /* 277 | ANDROID_KEYCODE_CUT */
+        KEY_COPY, /* 278 | ANDROID_KEYCODE_COPY */
+        KEY_PASTE, /* 279 | ANDROID_KEYCODE_PASTE */
+        0, /* 280 */
+        0, /* 281 */
+        0, /* 282 */
+        0, /* 283 */
+        0, /* 284 */
+        KEY_REFRESH, /* 285 | ANDROID_KEYCODE_REFRESH */
+        0, /* 286 */
+        0, /* 287 */
+        0, /* 288 */
+        0, /* 289 */
+        0, /* 290 */
+        0, /* 291 */
+        0, /* 292 */
+        0, /* 293 */
+        0, /* 294 */
+        0, /* 295 */
+        0, /* 296 */
+        0, /* 297 */
+        0, /* 298 */
+        0, /* 299 */
+        0, /* 300 */
+        0, /* 301 */
+        0, /* 302 */
+        0, /* 303 */
+        0, /* 304 */
+        KEY_KBDILLUMDOWN, /* 305 | ANDROID_KEYCODE_KEYBOARD_BACKLIGHT_DOWN */
+        KEY_KBDILLUMUP, /* 306 | ANDROID_KEYCODE_KEYBOARD_BACKLIGHT_UP */
+        KEY_KBDILLUMTOGGLE, /* 307 | ANDROID_KEYCODE_KEYBOARD_BACKLIGHT_TOGGLE */
+        0, /* 308 */
+        0, /* 309 */
+        0, /* 310 */
+        0, /* 311 */
+        KEY_SCALE, /* 312 | ANDROID_KEYCODE_RECENT_APPS */
+        KEY_MACRO1, /* 313 | ANDROID_KEYCODE_MACRO_1 */
+        KEY_MACRO2, /* 314 | ANDROID_KEYCODE_MACRO_2 */
+        KEY_MACRO3, /* 315 | ANDROID_KEYCODE_MACRO_3 */
+        KEY_MACRO4, /* 316 | ANDROID_KEYCODE_MACRO_4 */
+        KEY_EMOJI_PICKER, /* 317 | ANDROID_KEYCODE_EMOJI_PICKER */
+        0, /* 318 */
+        0, /* 319 */
+        0, /* 320 */
+        0, /* 321 */
+        0, /* 322 */
+        0, /* 323 */
+        0, /* 324 */
+        0, /* 325 */
+        KEY_F13, /* 326 | ANDROID_KEYCODE_F13 */
+        KEY_F14, /* 327 | ANDROID_KEYCODE_F14 */
+        KEY_F15, /* 328 | ANDROID_KEYCODE_F15 */
+        KEY_F16, /* 329 | ANDROID_KEYCODE_F16 */
+        KEY_F17, /* 330 | ANDROID_KEYCODE_F17 */
+        KEY_F18, /* 331 | ANDROID_KEYCODE_F18 */
+        KEY_F19, /* 332 | ANDROID_KEYCODE_F19 */
+        KEY_F20, /* 333 | ANDROID_KEYCODE_F20 */
+        KEY_F21, /* 334 | ANDROID_KEYCODE_F21 */
+        KEY_F22, /* 335 | ANDROID_KEYCODE_F22 */
+        KEY_F23, /* 336 | ANDROID_KEYCODE_F23 */
+        KEY_F24, /* 337 | ANDROID_KEYCODE_F24 */
 };
 
 #ifdef __cplusplus

@@ -1,20 +1,21 @@
 package com.termux.app.activities
 
-import android.Manifest;
-import android.app.Activity;
-import android.app.DownloadManager;
-import android.content.Context;
-import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.graphics.Color;
-import android.net.Uri;
-import android.os.Build;
-import android.os.Bundle;
-import android.os.Environment;
-import android.webkit.URLUtil;
-import android.widget.Toast;
-import androidx.activity.ComponentActivity;
-import androidx.activity.SystemBarStyle;
+import android.Manifest
+import android.app.Activity
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.webkit.CookieManager
+import android.webkit.URLUtil
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -136,6 +137,10 @@ class TermuxWebViewerActivity : ComponentActivity() {
                 }
                 if (!userAgent.isNullOrBlank()) {
                     addRequestHeader("User-Agent", userAgent)
+                }
+                val cookies = runCatching { CookieManager.getInstance()?.getCookie(url) }.getOrNull()
+                if (!cookies.isNullOrBlank()) {
+                    addRequestHeader("Cookie", cookies)
                 }
                 val canWritePublicDownloads = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
                     ContextCompat.checkSelfPermission(

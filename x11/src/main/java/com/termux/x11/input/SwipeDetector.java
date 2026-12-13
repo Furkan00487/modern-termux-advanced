@@ -13,7 +13,6 @@ import android.view.ViewConfiguration;
  * Initially, the status will be unknown, until the fingers have moved sufficiently far to
  * determine the intent, and locked in for the rest of the gesture from then on.
  */
-@SuppressWarnings("ConstantConditions")
 public class SwipeDetector {
     public static final int UNKNOWN = 0, SWIPE = 1, PINCH = 2;
 
@@ -119,7 +118,7 @@ public class SwipeDetector {
         boolean finger0Moved = squaredDistance0 > mTouchSlopSquare;
         boolean finger1Moved = squaredDistance1 > mTouchSlopSquare;
 
-        if ((!finger0Moved && !finger1Moved) || (finger0Moved != finger1Moved))
+        if (!finger0Moved || !finger1Moved)
             return;
 
         // Both fingers have moved, so determine SWIPE/PINCH status. If the fingers have moved in

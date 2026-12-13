@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Share
@@ -286,7 +286,7 @@ fun TermuxAboutScreen(
                             title = docsTitle,
                             summary = stringResource(R.string.settings_about_docs_summary),
                             url = TermuxConstants.TERMUX_DOCS_URL,
-                            icon = Icons.Rounded.MenuBook,
+                            icon = Icons.AutoMirrored.Rounded.MenuBook,
                             testTag = "about_docs_link",
                         ),
                     )
@@ -295,7 +295,7 @@ fun TermuxAboutScreen(
                             title = stringResource(R.string.settings_about_legacy_wiki_title),
                             summary = stringResource(R.string.settings_about_legacy_wiki_summary),
                             url = TermuxConstants.TERMUX_LEGACY_WIKI_URL,
-                            icon = Icons.Rounded.MenuBook,
+                            icon = Icons.AutoMirrored.Rounded.MenuBook,
                             testTag = "about_legacy_wiki_link",
                         ),
                     )
@@ -304,7 +304,7 @@ fun TermuxAboutScreen(
                             title = packagesWikiTitle,
                             summary = stringResource(R.string.settings_about_packages_wiki_summary),
                             url = TermuxConstants.TERMUX_PACKAGES_GITHUB_WIKI_REPO_URL,
-                            icon = Icons.Rounded.MenuBook,
+                            icon = Icons.AutoMirrored.Rounded.MenuBook,
                             testTag = "about_packages_wiki_link",
                         ),
                     )

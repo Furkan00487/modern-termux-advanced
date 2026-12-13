@@ -7,6 +7,7 @@ package com.termux.x11.input;
 import android.content.Context;
 import android.graphics.PointF;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.util.SparseArray;
 import android.view.MotionEvent;
@@ -70,11 +71,11 @@ public class TapGestureDetector {
     /** @noinspection NullableProblems*/
     // This static inner class holds a WeakReference to the outer object, to avoid triggering the
     // lint HandlerLeak warning.
-    @SuppressWarnings("deprecation")
     private static class EventHandler extends Handler {
         private final WeakReference<TapGestureDetector> mDetector;
 
         public EventHandler(TapGestureDetector detector) {
+            super(Looper.myLooper() != null ? Looper.myLooper() : Looper.getMainLooper());
             mDetector = new WeakReference<>(detector);
         }
 

@@ -1,6 +1,5 @@
 package com.termux.app;
 
-import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
@@ -609,13 +608,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
 
-    @SuppressLint("RtlHardcoded")
     @Override
     public void onBackPressed() {
         if (mTerminalDialogComposeView != null && mTerminalDialogComposeView.getVisibility() == View.VISIBLE) {
             TermuxTerminalDialogHost.hide(mTerminalDialogComposeView);
             if (mTerminalView != null) mTerminalView.unsetStoredSelectedText();
-        } else if (getDrawer().isDrawerOpen(Gravity.LEFT)) {
+        } else if (getDrawer().isDrawerOpen(Gravity.START)) {
             getDrawer().closeDrawers();
         } else {
             finishActivityIfNotFinishing();

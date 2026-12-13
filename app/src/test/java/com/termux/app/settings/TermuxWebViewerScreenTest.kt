@@ -4,6 +4,7 @@ import android.app.DownloadManager
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,7 +13,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasProgressBarRangeInfo
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -135,7 +136,11 @@ class TermuxWebViewerScreenTest {
         // Non-http schemes are rejected by browser-only path
         assertFalse(TermuxWebViewerActivity.tryOpenExternalBrowserOnly(app, "file:///etc/passwd"))
 
-        // DownloadManager fallback enqueues cleanly when invoked
+        // DownloadManager fallback enqueues cleanly when invoked (and reads WebView cookies safely)
+        try {
+            CookieManager.getInstance()?.setCookie(apkUrl, "session=abc123")
+        } catch (_: Throwable) {
+        }
         val enqueued = TermuxWebViewerActivity.enqueueDownloadManager(
             context = app,
             url = apkUrl,

@@ -705,10 +705,10 @@ static KeyCode lorieAddKeysym(KeySym keysym, unused unsigned state) {
     if (!key)
         return 0;
 
-	memset(&changes, 0, sizeof(changes));
-	memset(&cause, 0, sizeof(cause));
+    memset(&changes, 0, sizeof(changes));
+    memset(&cause, 0, sizeof(cause));
 
-	XkbSetCauseUnknown(&cause)
+    XkbSetCauseUnknown(&cause)
 
 	/*
 	 * Tools like xkbcomp get confused if there isn't a name

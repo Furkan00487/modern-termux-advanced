@@ -1,6 +1,5 @@
 package com.termux.app.settings.data
 
-import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -8,6 +7,7 @@ import android.content.IntentFilter
 import android.content.res.Resources
 import android.os.Build
 import android.view.Display
+import androidx.core.content.ContextCompat
 import com.termux.x11.BuildConfig as X11BuildConfig
 import com.termux.x11.LorieApp
 import com.termux.x11.LoriePreferences
@@ -189,19 +189,17 @@ class X11SettingsRepository(
         }
     }
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     fun startObserving() {
         val filter = IntentFilter(LoriePreferences.ACTION_PREFERENCES_CHANGED)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(broadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            context.registerReceiver(broadcastReceiver, filter)
-        }
+        ContextCompat.registerReceiver(context, broadcastReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         refresh()
     }
 
     fun stopObserving() {
-        runCatching { context.unregisterReceiver(broadcastReceiver) }
+        try {
+            context.unregisterReceiver(broadcastReceiver)
+        } catch (_: Throwable) {
+        }
     }
 
     fun refresh(localizedContext: Context = context) {
