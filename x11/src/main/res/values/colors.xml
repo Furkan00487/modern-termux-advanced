@@ -6,4 +6,7 @@
     <color name="lorie_overlay_accent">#00E5FF</color>
     <color name="lorie_overlay_ripple">#3300E5FF</color>
     <color name="lorie_overlay_text">#F1F5F9</color>
+    <color name="lorie_floating_kbd_surface">#EB0B1016</color>
+    <color name="lorie_floating_kbd_surface_pressed">#F5003844</color>
+    <color name="lorie_floating_kbd_border">#EB475569</color>
 </resources>

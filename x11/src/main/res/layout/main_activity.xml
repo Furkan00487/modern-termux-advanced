@@ -284,7 +284,7 @@
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="16dp"
-        android:alpha="0.9"
+        android:alpha="0.96"
         android:background="@drawable/floating_keyboard_button_background"
         android:contentDescription="@string/lorie_floating_keyboard_content_description"
         android:elevation="6dp"

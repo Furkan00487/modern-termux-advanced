@@ -135,4 +135,73 @@ class X11SettingsRulesTest {
         assertEquals(1000f, MainActivity.resolveCoordinateFromRatio(ratioX, 0f, 2000f), 0.0001f)
         assertEquals(900f, MainActivity.resolveCoordinateFromRatio(ratioY, 0f, 1000f), 0.0001f)
     }
+
+    @Test
+    fun floatingKeyboardDragIgnoresStaleSavedRatiosAndClampsCurrentCoordinates() {
+        val whileDragging = MainActivity.resolveFloatingKeyboardPosition(
+            /* dragging = */ true,
+            /* currentX = */ 448f,
+            /* currentY = */ 1252f,
+            /* ratioX = */ 0.8f,
+            /* ratioY = */ 0.35f,
+            /* minX = */ 0f,
+            /* maxX = */ 936f,
+            /* minY = */ 0f,
+            /* restMaxY = */ 2000f,
+            /* clampMaxY = */ 1400f
+        )
+        assertEquals(448f, whileDragging.x, 0.0001f)
+        assertEquals(1252f, whileDragging.y, 0.0001f)
+
+        val clampedWhileDragging = MainActivity.resolveFloatingKeyboardPosition(
+            /* dragging = */ true,
+            /* currentX = */ 1200f,
+            /* currentY = */ -20f,
+            /* ratioX = */ 0.5f,
+            /* ratioY = */ 0.5f,
+            /* minX = */ 0f,
+            /* maxX = */ 936f,
+            /* minY = */ 0f,
+            /* restMaxY = */ 2000f,
+            /* clampMaxY = */ 1400f
+        )
+        assertEquals(936f, clampedWhileDragging.x, 0.0001f)
+        assertEquals(0f, clampedWhileDragging.y, 0.0001f)
+
+        val restoredWhenIdle = MainActivity.resolveFloatingKeyboardPosition(
+            /* dragging = */ false,
+            /* currentX = */ 448f,
+            /* currentY = */ 1252f,
+            /* ratioX = */ 0.5f,
+            /* ratioY = */ 0.5f,
+            /* minX = */ 0f,
+            /* maxX = */ 1000f,
+            /* minY = */ 0f,
+            /* restMaxY = */ 2000f,
+            /* clampMaxY = */ 1400f
+        )
+        assertEquals(500f, restoredWhenIdle.x, 0.0001f)
+        assertEquals(1000f, restoredWhenIdle.y, 0.0001f)
+    }
+
+    @Test
+    fun floatingPositionAndToolbarVisibilitySkipFullX11PreferenceReload() {
+        assertTrue(MainActivity.shouldSkipPreferenceReload("additionalKbdVisible"))
+        assertTrue(MainActivity.shouldSkipPreferenceReload("floatingKeyboardPosXRatio"))
+        assertTrue(MainActivity.shouldSkipPreferenceReload("floatingKeyboardPosYRatio"))
+        assertFalse(MainActivity.shouldSkipPreferenceReload("fullscreen"))
+        assertFalse(MainActivity.shouldSkipPreferenceReload("additionalKbdMode"))
+    }
+
+    @Test
+    fun fullscreenDefaultsToEnabledWhileHideCutoutRemainsDisabled() {
+        val repo = X11SettingsRepository(context)
+        assertTrue(repo.state.value.fullscreen)
+        assertFalse(repo.state.value.hideCutout)
+
+        val sp = context.getSharedPreferences(LorieApp.X11_PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = Prefs().apply { attach(context, sp) }
+        assertTrue(prefs.fullscreen.get())
+        assertFalse(prefs.hideCutout.get())
+    }
 }

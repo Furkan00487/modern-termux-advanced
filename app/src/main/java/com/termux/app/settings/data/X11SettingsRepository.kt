@@ -85,7 +85,7 @@ data class X11SettingsUiState(
     val displayStretch: Boolean = false,
     val reseed: Boolean = false,
     val pip: Boolean = false,
-    val fullscreen: Boolean = false,
+    val fullscreen: Boolean = true,
     val forceOrientation: String = "auto",
     val hideCutout: Boolean = false,
     val screenIdleTimeout: String = "system",
