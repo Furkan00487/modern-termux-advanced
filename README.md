@@ -11,6 +11,8 @@
 
 **Modern Termux** is an enhanced fork of the [Termux](https://github.com/termux/termux-app) Android terminal emulator and Linux environment. It ships with built-in X11 graphical support, event-driven lifecycle management for zero idle CPU drain, dedicated drawer navigation shortcuts, out-of-the-box audio and microphone support, and signed production release builds.
 
+**X11 Draggable Floating Keyboard Button:** Switch **Additional keyboard mode** (`additionalKbdMode`) to **Floating keyboard button only** to hide the extra-keys bar, toggle the soft keyboard with one tap, and drag the button anywhere inside the visible frame (position is saved proportionally across orientation and resolution changes).
+
 > This project is a fork of [termux/termux-app](https://github.com/termux/termux-app). The terminal emulation engine, Linux shell environment, and package repository ecosystem originate from the upstream Termux project and its contributors.
 
 ---
@@ -42,6 +44,7 @@
 | **Status Bar Icon** | Static terminal icon (`>_`) | **Dynamic status icon**: Automatically switches to `X_` in graphical mode and returns to `>_` |
 | **Battery & CPU Efficiency** | Wakes CPU every 200 ms via `serverWatchdog` loop | **Event-driven**: Watchdog loop eliminated; 0% background overhead |
 | **X11 Navigation & Config** | Manual switching, separate app preference menu | **Drawer quick-switch button** + **Long-press** for instant settings |
+| **X11 Virtual Keyboard** | Extra-keys bar is only On/Off | **3-mode control (`On` / `Floating keyboard button only` / `Off`)** with a draggable position-saving button |
 | **Keyboard Layouts (XKB)** | Requires external repository setup or manual packaging | **Bundled XKB archive (`xkb.zip`)** auto-extracted on launch |
 | **Microphone & Audio** | Manual permission debugging, external script hunting | **Native `RECORD_AUDIO` permission** + `termux-setup-microphone` |
 | **UI Theme & Accent** | Default dark grey/black scheme | **Neon Cyan (`#00E5FF`)** accent theme and custom modern icons |
@@ -55,6 +58,7 @@
 - **Integrated X11 display server:** The complete Termux:X11 display server is built into the application package. No companion APKs or signature mismatch headaches.
 - **Out-of-the-box GPU Hardware Acceleration:** Built-in hardware acceleration preference enabled by default, supporting X11 DRI3/Present `AHardwareBuffer` zero-copy buffer import (`ABGR8888`/`ARGB8888`, modifier `1255`) for direct Mali/Adreno Vulkan clients as well as vendor-aware Mesa Zink OpenGL bridging.
 - **Dynamic status bar icon:** The persistent foreground notification icon dynamically reflects current activity: Neon Cyan `X_` while the X11 screen is active, and `>_` when in terminal sessions.
+- **Draggable X11 floating keyboard button:** Selecting **Floating keyboard button only** replaces the extra-keys bar with a compact circular button that toggles the soft keyboard on tap and clamps/persists its dragged position proportionally.
 - **Battery-friendly event-driven lifecycle:** The legacy 200 ms `serverWatchdog` polling thread has been completely removed. State changes hook into `onActivityResumed` and `onActivityPaused` with zero continuous CPU wakeups.
 - **Audio and microphone ready:** Includes the Android `RECORD_AUDIO` permission out of the box and bundles `termux-setup-microphone` to request runtime audio permissions instantly.
 - **Pre-bundled XKB configuration:** Keyboard layouts are packed directly in the app assets and auto-installed into `$PREFIX/share/`, eliminating `xkbcomp` missing errors.

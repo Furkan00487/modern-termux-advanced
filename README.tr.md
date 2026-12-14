@@ -11,6 +11,8 @@
 
 **Modern Termux**, [Termux](https://github.com/termux/termux-app) Android terminal emülatörü ve Linux ortamının gelişmiş bir çatalıdır (fork). Dahili X11 grafik desteği, sıfır boşta CPU tüketimi sağlayan olay güdümlü yaşam döngüsü, çekmecede özel X11 kısayolları, kullanıma hazır ses ve mikrofon altyapısı ve resmi imzalı kararlı sürüm paketleriyle birlikte gelir.
 
+**X11 Sürüklenebilen Yüzen Klavye Butonu:** **Ek tuş çubuğu modu** (`additionalKbdMode`) ayarını **Sadece yüzen klavye butonu** olarak seçerek ek tuş çubuğunu gizleyebilir, tek dokunuşla ekran klavyesini açıp kapatabilir ve butonu görünür alan içinde istediğiniz yere sürükleyebilirsiniz (konumu yön ve çözünürlük değişimlerinde oransal olarak korunur).
+
 > Bu proje, [termux/termux-app](https://github.com/termux/termux-app) projesinin bir çatalıdır. Terminal emülasyon motoru, Linux kabuk ortamı ve paket ekosistemi orijinal upstream Termux projesine ve katkıda bulunanlarına aittir.
 
 ---
@@ -42,6 +44,7 @@
 | **Durum Çubuğu İkonu** | Sabit terminal ikonu (`>_`) | **Dinamik ikon**: Grafik ekrandayken otomatik `X_` olur, terminalde `>_` simgesine döner |
 | **Pil ve İşlemci Verimliliği** | 200 ms aralıklı `serverWatchdog` döngüsüyle işlemciyi sürekli uyandırır | **Olay güdümlü (Event-driven)**: Watchdog kaldırıldı, %0 arka plan yükü |
 | **X11 Yönetimi ve Ayarlar** | Manuel geçiş, ayrı uygulama ayar menüsü | **Çekmecede tek tıkla geçiş** + **Uzun basarak anında ayarlar** |
+| **X11 Sanal Klavye** | Ek tuş çubuğu yalnızca Açık/Kapalı | **3 modlu kontrol (`Açık` / `Sadece yüzen klavye butonu` / `Kapalı`)** ve konumu korunan sürüklenebilen buton |
 | **Klavye Düzenleri (XKB)** | Harici paket kurulumu veya manuel ayar gerektirir | **Dahili XKB arşivi (`xkb.zip`)** ilk açılışta otomatik kurulur |
 | **Mikrofon ve Ses** | İzin sorunları, harici script arayışı | **Doğrudan `RECORD_AUDIO` izni** + `termux-setup-microphone` scripti |
 | **Görsel Tema ve Vurgu** | Standart koyu gri/siyah tema | **Neon Camgöbeği (`#00E5FF`)** modern tema ve simgeler |
@@ -55,6 +58,7 @@
 - **Dahili X11 Ekran Sunucusu:** Termux:X11 motoru doğrudan uygulamanın içerisine gömülmüştür. Yan uygulama kurma, izin karmaşası veya imza uyuşmazlığı yaşanmaz.
 - **Dahili GPU Donanım Hızlandırma Desteği:** X11 Tercihlerinde varsayılan olarak açık gelen GPU desteği ile X11 DRI3/Present `AHardwareBuffer` (`ABGR8888`/`ARGB8888`, modifier `1255`) sıfır-kopya tampon aktarımı sunulur; doğrudan Mali/Adreno Vulkan istemcileri ve donanıma uyumlu Mesa Zink OpenGL köprüsü tam performansla çalışır.
 - **Dinamik Bildirim Çubuğu Simgesi:** Kalıcı servis bildirimi mevcut çalışma alanınızı gösterir: X11 ekranı aktifken Neon Cyan `X_`, terminal oturumlarında ise Neon Cyan `>_` simgesi görüntülenir.
+- **Sürüklenebilen X11 yüzen klavye butonu:** **Sadece yüzen klavye butonu** modu seçildiğinde ek tuş çubuğu gizlenir; tek dokunuşla sistem klavyesini açıp kapatan ve sürüklendiği konumu oransal olarak hatırlayan kompakt bir buton görünür.
 - **Pil Dostu Olay Güdümlü Yaşam Döngüsü:** Termux:X11'deki işlemciyi yoran 200 milisaniyelik `serverWatchdog` yoklama döngüsü tamamen kaldırılmıştır. `onActivityResumed` ve `onActivityPaused` yaşam döngüsüyle sıfır ek yükle çalışır.
 - **Kullanıma Hazır Ses ve Mikrofon:** Uygulama `RECORD_AUDIO` iznine sahiptir; ses kaydı ve çalma işlemleri için `termux-setup-microphone` komutu dahili olarak sunulur.
 - **Önceden Paketlenmiş XKB Klavye Yapılandırması:** X11 klavye haritaları doğrudan varlıklar (assets) içerisine gömülmüştür ve `$PREFIX/share/` altına otomatik açılır.
