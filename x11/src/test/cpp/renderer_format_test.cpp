@@ -38,6 +38,18 @@ int main() {
     // 8. Screen draw swizzle: BGRA8888 (format 5, isRgba=false) -> no .bgra swap.
     assert(lorieShouldSwizzleScreenDraw(kLorieBufferAhb, kAhbFormatBgra8888, false) == 0);
 
-    std::puts("renderer_format_test: all 8 assertions passed");
+    // 9. DRI3 modifier 1257 (rgbaContent=true) with R8G8B8X8=2 -> LorieBuffer_isRgba returns false:
+    //    screen draw skips .bgra swizzle, and GPU copy to BGRX root swizzles into X11 order.
+    assert(lorieShouldSwizzleScreenDraw(kLorieBufferAhb, kAhbFormatRgbx8888, false) == 0);
+    assert(lorieShouldSwizzleGpuCopy(kLorieBufferAhb, kAhbFormatRgbx8888, false, true) == 1);
+    assert(lorieShouldSwizzleGpuCopy(kLorieBufferAhb, kAhbFormatRgbx8888, false, false) == 0);
+
+    // 10. DRI3 modifier 1257 (rgbaContent=true) with R8G8B8A8=1 -> LorieBuffer_isRgba returns false:
+    //     both screen draw and GPU copy behave identically to format 1 without rgbaContent.
+    assert(lorieShouldSwizzleScreenDraw(kLorieBufferAhb, kAhbFormatRgba8888, false) == 0);
+    assert(lorieShouldSwizzleGpuCopy(kLorieBufferAhb, kAhbFormatRgba8888, false, true) == 1);
+    assert(lorieShouldSwizzleGpuCopy(kLorieBufferAhb, kAhbFormatRgba8888, false, false) == 0);
+
+    std::puts("renderer_format_test: all 10 test groups passed");
     return 0;
 }
