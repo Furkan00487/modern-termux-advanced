@@ -79,7 +79,7 @@ public class TermuxApplication extends LorieApp {
             if (FileUtils.directoryFileExists(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, true)) {
                 TermuxInstaller.ensureTermuxX11FilesExist(this);
                 TermuxInstaller.ensureTermuxMotdRefreshScriptExists();
-                TermuxInstaller.ensureTermuxClipboardFilesExist(this);
+                TermuxInstaller.ensureTermuxApiFilesExist(this);
             }
         }
     }

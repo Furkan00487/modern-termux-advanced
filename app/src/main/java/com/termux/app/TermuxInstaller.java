@@ -217,7 +217,7 @@ final class TermuxInstaller {
             "done\n" +
             "shift $((OPTIND-1))\n\n" +
             "if [ $# != 0 ]; then echo \"$SCRIPTNAME: too many arguments\" >&2; exit 1; fi\n\n" +
-            "\"/data/data/com.termux/files/usr/libexec/termux-clipboard-api\" Clipboard\n";
+            "\"/data/data/com.termux/files/usr/libexec/modern-termux-api\" Clipboard\n";
     }
 
     static String getTermuxClipboardSetScriptContent() {
@@ -238,7 +238,7 @@ final class TermuxInstaller {
             "    esac\n" +
             "done\n" +
             "shift $((OPTIND-1))\n\n" +
-            "CMD=\"/data/data/com.termux/files/usr/libexec/termux-clipboard-api Clipboard -e api_version 2 --ez set true\"\n" +
+            "CMD=\"/data/data/com.termux/files/usr/libexec/modern-termux-api Clipboard -e api_version 2 --ez set true\"\n" +
             "if [ $# = 0 ]; then\n" +
             "    $CMD\n" +
             "else\n" +
@@ -246,7 +246,51 @@ final class TermuxInstaller {
             "fi\n";
     }
 
-    static boolean shouldWriteManagedClipboardScript(File scriptFile) {
+    static String getTermuxToastScriptContent() {
+        return "#!/data/data/com.termux/files/usr/bin/bash\n" +
+            "# Managed by Modern Termux built-in toast API\n" +
+            "set -e -u\n\n" +
+            "SCRIPTNAME=termux-toast\n" +
+            "show_usage () {\n" +
+            "    echo \"Usage: $SCRIPTNAME [-b bgcolor] [-c color] [-g gravity] [-s] [text]\"\n" +
+            "    echo \"Show text in a Toast (a transient popup).\"\n" +
+            "    echo \"The toast text is either supplied as arguments or read from stdin\"\n" +
+            "    echo \"if no arguments are given. Arguments will take precedence over stdin.\"\n" +
+            "    echo \"If toast text is not passed as arguments or with stdin, then there will\"\n" +
+            "    echo \"be a 3s delay.\"\n" +
+            "    echo \" -h  show this help\"\n" +
+            "    echo \" -b  set background color (default: gray)\"\n" +
+            "    echo \" -c  set text color (default: white)\"\n" +
+            "    echo \" -g  set position of toast: [top, middle, or bottom] (default: middle)\"\n" +
+            "    echo \" -s  only show the toast for a short while\"\n" +
+            "    echo \"NOTE: color can be a standard name (i.e. red) or 6 / 8 digit hex value (i.e. \\\"#FF0000\\\" or \\\"#FFFF0000\\\") where order is (AA)RRGGBB. Invalid color will revert to default value\"\n" +
+            "    exit 0\n" +
+            "}\n\n" +
+            "PARAMS=()\n" +
+            "while getopts :hsc:b:g: option\n" +
+            "do\n" +
+            "    case \"$option\" in\n" +
+            "        h) show_usage ;;\n" +
+            "        s) PARAMS+=(--ez short true) ;;\n" +
+            "        c) PARAMS+=(--es text_color \"$OPTARG\") ;;\n" +
+            "        b) PARAMS+=(--es background \"$OPTARG\") ;;\n" +
+            "        g) PARAMS+=(--es gravity \"$OPTARG\") ;;\n" +
+            "        ?) echo \"$SCRIPTNAME: illegal option -$OPTARG\" >&2; exit 1 ;;\n" +
+            "    esac\n" +
+            "done\n" +
+            "shift $((OPTIND-1))\n\n" +
+            "if [ $# = 0 ]; then\n" +
+            "    set +e; IFS= read -t 3 -r -d '' TOAST_TEXT; set -e\n" +
+            "else\n" +
+            "    TOAST_TEXT=\"$*\"\n" +
+            "fi\n\n" +
+            "if [ -z \"$TOAST_TEXT\" ]; then\n" +
+            "    exit 0\n" +
+            "fi\n\n" +
+            "printf '%s' \"$TOAST_TEXT\" | \"/data/data/com.termux/files/usr/libexec/modern-termux-api\" Toast ${PARAMS[@]+\"${PARAMS[@]}\"}\n";
+    }
+
+    static boolean shouldWriteManagedApiScript(File scriptFile) {
         if (scriptFile == null) return false;
         if (!scriptFile.exists()) return true;
 
@@ -264,10 +308,10 @@ final class TermuxInstaller {
         }
     }
 
-    private static void writeManagedClipboardScript(File binDir, String scriptName, String content) {
+    private static void writeManagedApiScript(File binDir, String scriptName, String content) {
         try {
             File scriptFile = new File(binDir, scriptName);
-            if (!shouldWriteManagedClipboardScript(scriptFile)) return;
+            if (!shouldWriteManagedApiScript(scriptFile)) return;
             try (FileOutputStream outStream = new FileOutputStream(scriptFile)) {
                 outStream.write(content.getBytes(StandardCharsets.UTF_8));
             }
@@ -277,11 +321,11 @@ final class TermuxInstaller {
         }
     }
 
-    public static void ensureTermuxClipboardFilesExist(Context context) {
-        ensureTermuxClipboardFilesExist(context, TERMUX_PREFIX_DIR);
+    public static void ensureTermuxApiFilesExist(Context context) {
+        ensureTermuxApiFilesExist(context, TERMUX_PREFIX_DIR);
     }
 
-    static void ensureTermuxClipboardFilesExist(Context context, File prefixDir) {
+    static void ensureTermuxApiFilesExist(Context context, File prefixDir) {
         try {
             if (prefixDir == null) return;
             File binDir = new File(prefixDir, "bin");
@@ -289,22 +333,28 @@ final class TermuxInstaller {
 
             if (context != null && context.getApplicationInfo() != null &&
                     context.getApplicationInfo().nativeLibraryDir != null) {
-                File nativeBinary = new File(context.getApplicationInfo().nativeLibraryDir, "libtermux-clipboard-api.so");
+                File nativeBinary = new File(context.getApplicationInfo().nativeLibraryDir, "libmodern-termux-api.so");
                 if (nativeBinary.exists()) {
                     File libexecDir = new File(prefixDir, "libexec");
                     if (!libexecDir.exists()) {
                         //noinspection ResultOfMethodCallIgnored
                         libexecDir.mkdirs();
                     }
-                    File apiSymlink = new File(libexecDir, "termux-clipboard-api");
+                    //noinspection ResultOfMethodCallIgnored
+                    new File(libexecDir, "termux-clipboard-api").delete();
+                    File apiSymlink = new File(libexecDir, "modern-termux-api");
                     //noinspection ResultOfMethodCallIgnored
                     apiSymlink.delete();
-                    Os.symlink(nativeBinary.getAbsolutePath(), apiSymlink.getAbsolutePath());
+                    try {
+                        Os.symlink(nativeBinary.getAbsolutePath(), apiSymlink.getAbsolutePath());
+                    } catch (Throwable ignored) {
+                    }
                 }
             }
 
-            writeManagedClipboardScript(binDir, "termux-clipboard-get", getTermuxClipboardGetScriptContent());
-            writeManagedClipboardScript(binDir, "termux-clipboard-set", getTermuxClipboardSetScriptContent());
+            writeManagedApiScript(binDir, "termux-clipboard-get", getTermuxClipboardGetScriptContent());
+            writeManagedApiScript(binDir, "termux-clipboard-set", getTermuxClipboardSetScriptContent());
+            writeManagedApiScript(binDir, "termux-toast", getTermuxToastScriptContent());
         } catch (Exception ignored) {
         }
     }
@@ -643,7 +693,7 @@ final class TermuxInstaller {
                                 ensureTermuxX11FilesExist(activity);
                                 ensureModernTermuxMotdExists();
                                 ensureTermuxMotdRefreshScriptExists();
-                                ensureTermuxClipboardFilesExist(activity);
+                                ensureTermuxApiFilesExist(activity);
                                 SharedPreferenceUtils.setInt(sharedPreferences, TERMUX_APP.KEY_LAST_BOOTSTRAP_VERSION_CODE, currentVersionCode, true);
                             } catch (Exception e) {
                                 Logger.logStackTraceWithMessage(LOG_TAG, "Error updating bootstrap components", e);
@@ -665,7 +715,7 @@ final class TermuxInstaller {
                 ensureTermuxX11FilesExist(activity);
                 ensureModernTermuxMotdExists();
                 ensureTermuxMotdRefreshScriptExists();
-                ensureTermuxClipboardFilesExist(activity);
+                ensureTermuxApiFilesExist(activity);
                 whenDone.run();
                 return;
             }
@@ -819,7 +869,7 @@ final class TermuxInstaller {
                     ensureTermuxX11FilesExist(activity);
                     ensureModernTermuxMotdExists();
                     ensureTermuxMotdRefreshScriptExists();
-                    ensureTermuxClipboardFilesExist(activity);
+                    ensureTermuxApiFilesExist(activity);
 
                     TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(activity);
                     SharedPreferences sharedPreferences = preferences != null ? preferences.getSharedPreferences() : null;

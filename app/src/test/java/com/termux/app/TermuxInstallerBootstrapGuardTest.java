@@ -33,9 +33,9 @@ public class TermuxInstallerBootstrapGuardTest {
     public TemporaryFolder tempFolder = new TemporaryFolder();
 
     @Test
-    public void ensureTermuxClipboardFilesExist_doesNotCreateLibexecBeforeBinExists() throws Exception {
+    public void ensureTermuxApiFilesExist_doesNotCreateLibexecBeforeBinExists() throws Exception {
         File fakeNativeDir = tempFolder.newFolder("native_lib");
-        File fakeBinary = new File(fakeNativeDir, "libtermux-clipboard-api.so");
+        File fakeBinary = new File(fakeNativeDir, "libmodern-termux-api.so");
         Files.write(fakeBinary.toPath(), new byte[]{0x7f, 'E', 'L', 'F'});
 
         File fakePrefixDir = tempFolder.newFolder("usr");
@@ -43,10 +43,35 @@ public class TermuxInstallerBootstrapGuardTest {
         context.getApplicationInfo().nativeLibraryDir = fakeNativeDir.getAbsolutePath();
 
         // Simulate startup before bootstrap extraction: $PREFIX/bin does not exist yet
-        TermuxInstaller.ensureTermuxClipboardFilesExist(context, fakePrefixDir);
+        TermuxInstaller.ensureTermuxApiFilesExist(context, fakePrefixDir);
 
         File libexecDir = new File(fakePrefixDir, "libexec");
         assertFalse("libexec must not be created before bootstrap installs $PREFIX/bin", libexecDir.exists());
+    }
+
+    @Test
+    public void ensureTermuxApiFilesExist_createsModernApiSymlinkAndScriptsWhenBinExists() throws Exception {
+        File fakeNativeDir = tempFolder.newFolder("native_lib_ready");
+        File fakeBinary = new File(fakeNativeDir, "libmodern-termux-api.so");
+        Files.write(fakeBinary.toPath(), new byte[]{0x7f, 'E', 'L', 'F'});
+
+        File fakePrefixDir = tempFolder.newFolder("usr_ready");
+        File binDir = new File(fakePrefixDir, "bin");
+        assertTrue(binDir.mkdirs());
+        File libexecDir = new File(fakePrefixDir, "libexec");
+        assertTrue(libexecDir.mkdirs());
+        File legacySymlink = new File(libexecDir, "termux-clipboard-api");
+        Files.write(legacySymlink.toPath(), new byte[]{1});
+
+        Context context = RuntimeEnvironment.getApplication();
+        context.getApplicationInfo().nativeLibraryDir = fakeNativeDir.getAbsolutePath();
+
+        TermuxInstaller.ensureTermuxApiFilesExist(context, fakePrefixDir);
+
+        assertFalse("legacy termux-clipboard-api helper should be cleaned up", legacySymlink.exists());
+        assertTrue(new File(binDir, "termux-clipboard-get").exists());
+        assertTrue(new File(binDir, "termux-clipboard-set").exists());
+        assertTrue(new File(binDir, "termux-toast").exists());
     }
 
     @Test
@@ -57,10 +82,10 @@ public class TermuxInstallerBootstrapGuardTest {
         File envFile = new File(etcDir, "termux.env");
         Files.write(envFile.toPath(), "PREFIX=/data/data/com.termux/files/usr\n".getBytes(StandardCharsets.UTF_8));
 
-        // Broken state observed in issue #11: libexec/termux-clipboard-api and etc/motd exist, but bin/ is missing
+        // Broken state observed in issue #11: libexec/modern-termux-api and etc/motd exist, but bin/ is missing
         File libexecDir = new File(fakePrefixDir, "libexec");
         assertTrue(libexecDir.mkdirs());
-        Files.write(new File(libexecDir, "termux-clipboard-api").toPath(), new byte[]{1});
+        Files.write(new File(libexecDir, "modern-termux-api").toPath(), new byte[]{1});
         Files.write(new File(fakePrefixDir, "etc/motd").toPath(), "MOTD\n".getBytes(StandardCharsets.UTF_8));
 
         List<String> ignoredPaths = Arrays.asList(

@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 
 import com.termux.api.apis.ClipboardAPI;
+import com.termux.api.apis.ToastAPI;
 import com.termux.api.util.ResultReturner;
 import com.termux.app.TermuxApplication;
 import com.termux.shared.data.IntentUtils;
@@ -56,6 +57,9 @@ public class TermuxApiReceiver extends BroadcastReceiver {
         switch (apiMethod) {
             case "Clipboard":
                 ClipboardAPI.onReceive(this, context, intent);
+                break;
+            case "Toast":
+                ToastAPI.onReceive(this, context, intent);
                 break;
             default:
                 Logger.logError(LOG_TAG, "Unrecognized 'api_method' extra: '" + apiMethod + "'");
