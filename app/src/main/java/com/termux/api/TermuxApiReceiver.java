@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
+import com.termux.api.apis.BatteryStatusAPI;
 import com.termux.api.apis.ClipboardAPI;
 import com.termux.api.apis.ToastAPI;
 import com.termux.api.util.ResultReturner;
@@ -55,6 +56,9 @@ public class TermuxApiReceiver extends BroadcastReceiver {
         }
 
         switch (apiMethod) {
+            case "BatteryStatus":
+                BatteryStatusAPI.onReceive(this, context, intent);
+                break;
             case "Clipboard":
                 ClipboardAPI.onReceive(this, context, intent);
                 break;

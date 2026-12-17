@@ -290,6 +290,28 @@ final class TermuxInstaller {
             "printf '%s' \"$TOAST_TEXT\" | \"/data/data/com.termux/files/usr/libexec/modern-termux-api\" Toast ${PARAMS[@]+\"${PARAMS[@]}\"}\n";
     }
 
+    static String getTermuxBatteryStatusScriptContent() {
+        return "#!/data/data/com.termux/files/usr/bin/sh\n" +
+            "# Managed by Modern Termux built-in battery-status API\n" +
+            "set -e -u\n\n" +
+            "SCRIPTNAME=termux-battery-status\n" +
+            "show_usage () {\n" +
+            "    echo \"Usage: $SCRIPTNAME\"\n" +
+            "    echo \"Get the status of the device battery.\"\n" +
+            "    exit 0\n" +
+            "}\n\n" +
+            "while getopts :h option\n" +
+            "do\n" +
+            "    case \"$option\" in\n" +
+            "        h) show_usage ;;\n" +
+            "        ?) echo \"$SCRIPTNAME: illegal option -$OPTARG\" >&2; exit 1 ;;\n" +
+            "    esac\n" +
+            "done\n" +
+            "shift $((OPTIND-1))\n\n" +
+            "if [ $# != 0 ]; then echo \"$SCRIPTNAME: too many arguments\" >&2; exit 1; fi\n\n" +
+            "exec \"/data/data/com.termux/files/usr/libexec/modern-termux-api\" BatteryStatus\n";
+    }
+
     static boolean shouldWriteManagedApiScript(File scriptFile) {
         if (scriptFile == null) return false;
         if (!scriptFile.exists()) return true;
@@ -355,6 +377,7 @@ final class TermuxInstaller {
             writeManagedApiScript(binDir, "termux-clipboard-get", getTermuxClipboardGetScriptContent());
             writeManagedApiScript(binDir, "termux-clipboard-set", getTermuxClipboardSetScriptContent());
             writeManagedApiScript(binDir, "termux-toast", getTermuxToastScriptContent());
+            writeManagedApiScript(binDir, "termux-battery-status", getTermuxBatteryStatusScriptContent());
         } catch (Exception ignored) {
         }
     }
