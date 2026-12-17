@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.SettingsApplications
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.ViewAgenda
@@ -49,6 +50,7 @@ import com.termux.BuildConfig
 import com.termux.R
 import com.termux.app.activities.SettingsSection
 import com.termux.app.settings.components.ExpressiveActionRow
+import com.termux.app.settings.components.ExpressiveChoiceRow
 import com.termux.app.settings.components.ExpressiveNavRow
 import com.termux.app.settings.components.SettingsGroupHeader
 import com.termux.app.settings.components.SettingsRootTopBar
@@ -76,6 +78,7 @@ fun SettingsRootListPane(
     onNavigateToDetail: (SettingsRoute) -> Unit,
     onSearchResultClick: (SettingsSearchEntry) -> Unit,
     onSearchResultToggleSwitch: (SettingsSearchEntry, Boolean) -> Unit,
+    onOpenAppLanguagePicker: () -> Unit,
     onOpenDonate: () -> Unit,
     onCopyX11Version: (String) -> Unit,
     onNavigateUp: (() -> Unit)? = null,
@@ -135,6 +138,7 @@ fun SettingsRootListPane(
                                 currentDetailRoute = currentDetailRoute,
                                 termuxState = termuxState,
                                 onNavigateToDetail = onNavigateToDetail,
+                                onOpenAppLanguagePicker = onOpenAppLanguagePicker,
                                 onOpenDonate = onOpenDonate,
                             )
 
@@ -157,6 +161,7 @@ private fun TermuxCategoriesContent(
     currentDetailRoute: SettingsRoute?,
     termuxState: TermuxSettingsUiState,
     onNavigateToDetail: (SettingsRoute) -> Unit,
+    onOpenAppLanguagePicker: () -> Unit,
     onOpenDonate: () -> Unit,
 ) {
     Column(
@@ -223,13 +228,27 @@ private fun TermuxCategoriesContent(
         Column(modifier = Modifier.fillMaxWidth()) {
             SettingsGroupHeader(stringResource(R.string.settings_group_system))
             SettingsSegmentedGroup {
-                val systemCount = if (termuxState.showDonate) 2 else 1
+                val systemCount = if (termuxState.showDonate) 3 else 2
+                val currentLanguageLabel = termuxState.appLanguageOptions
+                    .firstOrNull { it.value == termuxState.appLanguageTag }
+                    ?.label
+                    ?: stringResource(R.string.app_language_system_default)
+                ExpressiveChoiceRow(
+                    title = stringResource(R.string.app_language_title),
+                    summary = stringResource(R.string.app_language_summary),
+                    currentLabel = currentLanguageLabel,
+                    icon = Icons.Rounded.Translate,
+                    index = 0,
+                    count = systemCount,
+                    onClick = onOpenAppLanguagePicker,
+                    modifier = Modifier.testTag("action_termux_language"),
+                )
                 ExpressiveNavRow(
                     title = stringResource(R.string.about_preference_title),
                     summary = stringResource(R.string.settings_about_summary),
                     icon = Icons.Rounded.Info,
                     selected = currentDetailRoute == SettingsRoute.TermuxAbout,
-                    index = 0,
+                    index = 1,
                     count = systemCount,
                     trailingBadge = "v${BuildConfig.VERSION_NAME}",
                     onClick = { onNavigateToDetail(SettingsRoute.TermuxAbout) },
@@ -240,7 +259,7 @@ private fun TermuxCategoriesContent(
                         title = stringResource(R.string.donate_preference_title),
                         summary = stringResource(R.string.settings_donate_summary),
                         icon = Icons.Rounded.Favorite,
-                        index = 1,
+                        index = 2,
                         count = systemCount,
                         onClick = onOpenDonate,
                         modifier = Modifier.testTag("action_termux_donate"),

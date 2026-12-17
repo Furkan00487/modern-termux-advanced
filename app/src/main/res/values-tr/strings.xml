@@ -265,6 +265,13 @@
     <!-- Donate Preference -->
     <string name="donate_preference_title">Upstream Termux\'a Bağış Yap</string>
 
+    <!-- Uygulama Dili Tercihi -->
+    <string name="app_language_title">Uygulama Dili</string>
+    <string name="app_language_summary">Arayüz ve MOTD dilini seçin</string>
+    <string name="app_language_system_default">Sistem varsayılanı</string>
+    <string name="app_language_turkish">Türkçe</string>
+    <string name="app_language_english">English</string>
+
     <!-- Multi-line Paste Dialog -->
     <string name="title_multiline_paste">Çok Satırlı Yapıştırma</string>
     <string name="msg_multiline_paste">Terminale %1$d satır metin yapıştırılıyor:</string>

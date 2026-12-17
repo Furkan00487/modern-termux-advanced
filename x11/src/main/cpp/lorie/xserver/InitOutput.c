@@ -1532,7 +1532,7 @@ static void loriePrepareAccessReg(PixmapPtr pPix, int index, RegionPtr reg) {
     BoxRec bounds = { 0, 0, pPix->drawable.width, pPix->drawable.height };
     RegionRec todo;
 
-    if (!ExaDoPrepareAccess(pPix, index) || lorieInRender || !lorieHasRgbaContent(pPix))
+    if (!ExaDoPrepareAccess(pPix, index) || !priv || priv->gpuOnly || lorieInRender || !lorieHasRgbaContent(pPix))
         return;
 
     RegionInit(&todo, &bounds, 1);

@@ -24,7 +24,7 @@ public class TermuxX11IntegrationTest {
 
     @Test
     public void testTermuxX11ScriptDoesNotRequireLoaderApkAndUsesCmdEntryPoint() {
-        String script = TermuxInstaller.getTermuxX11ScriptContent();
+        String script = TermuxInstaller.getTermuxX11ScriptContent(true);
         assertFalse(script.contains("loader.apk"));
         assertTrue(script.contains("com.termux.x11.CmdEntryPoint"));
         assertTrue(script.contains("/data/data/com.termux/files/usr/libexec/termux-x11/base.apk"));
@@ -34,7 +34,7 @@ public class TermuxX11IntegrationTest {
 
     @Test
     public void testTermuxX11PreferenceScriptUsesDirectReceiverMain() {
-        String script = TermuxInstaller.getTermuxX11PreferenceScriptContent();
+        String script = TermuxInstaller.getTermuxX11PreferenceScriptContent(true);
         assertFalse(script.contains("loader.apk"));
         assertTrue(script.contains("com.termux.x11.LoriePreferences\\$Receiver"));
         assertTrue(script.contains("-p\" \"com.termux\""));
@@ -49,7 +49,7 @@ public class TermuxX11IntegrationTest {
 
     @Test
     public void testModernTermuxMotdContentContainsBrandAndCommands() {
-        String motd = TermuxInstaller.getModernTermuxMotdContent();
+        String motd = TermuxInstaller.getModernTermuxMotdContent(true);
         assertTrue(motd.contains("MODERN TERMUX'A HOŞ GELDİN!"));
         assertTrue(motd.contains("pkg search <sorgu>"));
         assertTrue(motd.contains("pkg install <paket>"));
@@ -66,7 +66,7 @@ public class TermuxX11IntegrationTest {
         String legacyMotd = "Welcome to Termux!\nDocs: https://termux.dev/docs\nSubscribing to additional repositories:\n - X11: pkg install x11-repo\n";
         java.nio.file.Files.write(tempMotd.toPath(), legacyMotd.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
-        TermuxInstaller.ensureModernTermuxMotdFile(tempMotd);
+        TermuxInstaller.ensureModernTermuxMotdFile(tempMotd, true);
 
         String updated = new String(java.nio.file.Files.readAllBytes(tempMotd.toPath()), java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(updated.contains("MODERN TERMUX'A HOŞ GELDİN!"));
@@ -82,7 +82,7 @@ public class TermuxX11IntegrationTest {
         tempDir.deleteOnExit();
 
         File missingMotd = new File(tempDir, "motd");
-        TermuxInstaller.ensureModernTermuxMotdFile(missingMotd);
+        TermuxInstaller.ensureModernTermuxMotdFile(missingMotd, true);
 
         assertTrue(missingMotd.exists());
         String content = new String(java.nio.file.Files.readAllBytes(missingMotd.toPath()), java.nio.charset.StandardCharsets.UTF_8);
@@ -106,7 +106,7 @@ public class TermuxX11IntegrationTest {
 
     @Test
     public void testTermuxMotdRefreshScriptContent() {
-        String script = TermuxInstaller.getTermuxMotdRefreshScriptContent();
+        String script = TermuxInstaller.getTermuxMotdRefreshScriptContent(true);
         assertTrue(script.contains("com.termux.motd"));
         assertTrue(script.contains("[HATA]"));
         assertTrue(script.contains("dyn-motd.sh"));

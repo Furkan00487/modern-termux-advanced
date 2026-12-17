@@ -191,6 +191,21 @@ object SettingsSearchIndex {
         }
         add(
             SettingsSearchEntry(
+                key = "app_language",
+                title = context.getString(R.string.app_language_title),
+                summary = termux.appLanguageOptions
+                    .firstOrNull { it.value == termux.appLanguageTag }
+                    ?.label
+                    ?: context.getString(R.string.app_language_summary),
+                section = SettingsSection.TERMUX,
+                categoryTitle = termuxSystemCat,
+                targetRoute = SettingsRoute.RootList,
+                controlType = SearchControlType.CHOICE,
+                keywords = "language dil locale english turkish türkçe motd sistem system",
+            ),
+        )
+        add(
+            SettingsSearchEntry(
                 key = "about",
                 title = context.getString(R.string.about_preference_title),
                 summary = context.getString(R.string.settings_about_summary),

@@ -100,14 +100,15 @@ public final class X11PreferenceBridge {
 
     @NonNull
     public static Context resolveLocalizedContext(@NonNull Context context, int displayId) {
+        Context languageContext = ContextCompat.getContextForLanguage(context);
         if (displayId > Display.DEFAULT_DISPLAY) {
-            DisplayManager dm = (DisplayManager) context.getSystemService(Context.DISPLAY_SERVICE);
+            DisplayManager dm = (DisplayManager) languageContext.getSystemService(Context.DISPLAY_SERVICE);
             Display target = dm != null ? dm.getDisplay(displayId) : null;
             if (target != null) {
-                return context.createDisplayContext(target);
+                return languageContext.createDisplayContext(target);
             }
         }
-        return context;
+        return languageContext;
     }
 
     public static void notifyPreferenceChanged(@NonNull Context context, @NonNull String key) {

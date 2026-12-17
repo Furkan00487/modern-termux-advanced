@@ -1,11 +1,13 @@
 package com.termux.app.activities
 
 import android.app.ActivityOptions
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.core.content.ContextCompat
 import com.termux.shared.activity.ActivityUtils
 import java.util.Locale
 
@@ -26,6 +28,10 @@ class TermuxAppLinkActivity : ComponentActivity() {
             val host = uri.host?.lowercase(Locale.ROOT) ?: return false
             return host == ALLOWED_HOST
         }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(ContextCompat.getContextForLanguage(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -22,6 +22,7 @@ import android.view.View;
 import androidx.activity.ComponentActivity;
 import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.preference.PreferenceDataStore;
 
 import java.io.PrintWriter;
@@ -51,6 +52,11 @@ public class LoriePreferences extends ComponentActivity {
                 fos.write((enabled ? "1\n" : "0\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
         } catch (Exception ignored) {}
+    }
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(ContextCompat.getContextForLanguage(newBase));
     }
 
     @Override

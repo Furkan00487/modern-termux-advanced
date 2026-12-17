@@ -21,6 +21,7 @@ import android.util.Log;
 import android.view.Surface;
 
 import androidx.annotation.Keep;
+import androidx.core.content.ContextCompat;
 
 import dalvik.annotation.optimization.CriticalNative;
 
@@ -32,6 +33,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Locale;
 
 @Keep @SuppressLint({"StaticFieldLeak", "UnsafeDynamicallyLoadedCode"})
 public class CmdEntryPoint extends ICmdEntryInterface.Stub {
@@ -288,7 +290,18 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
                 System.load(libPath);
             } catch (Exception e) {
                 Log.e("CmdEntryPoint", "Failed to dlopen " + libPath, e);
-                System.err.println("Yerel kütüphane yüklenemedi. Doğru APK'yı kurdunuz mu? Evrensel (universal) sürümü deneyin.");
+                String msg = null;
+                if (ctx != null) {
+                    try {
+                        msg = ContextCompat.getContextForLanguage(ctx).getString(R.string.lorie_native_library_load_failed);
+                    } catch (Throwable ignored) {}
+                }
+                if (msg == null) {
+                    msg = "tr".equalsIgnoreCase(Locale.getDefault().getLanguage())
+                        ? "Yerel kütüphane yüklenemedi. Doğru APK'yı kurdunuz mu? Evrensel (universal) sürümü deneyin."
+                        : "Failed to load native library. Did you install the right APK? Try the universal build.";
+                }
+                System.err.println(msg);
                 System.exit(134);
             }
         }

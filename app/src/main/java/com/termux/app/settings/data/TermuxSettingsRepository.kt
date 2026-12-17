@@ -3,6 +3,8 @@ package com.termux.app.settings.data
 import android.content.Context
 import com.termux.BuildConfig
 import com.termux.R
+import com.termux.app.TermuxInstaller
+import com.termux.app.TermuxService
 import com.termux.shared.android.PackageUtils
 import com.termux.shared.interact.ShareUtils
 import com.termux.shared.logger.Logger
@@ -15,6 +17,7 @@ import com.termux.shared.termux.settings.preferences.TermuxFloatAppSharedPrefere
 import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPreferences
 import com.termux.shared.termux.settings.preferences.TermuxWidgetAppSharedPreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +58,8 @@ data class TermuxSettingsUiState(
     val terminalMarginAdjustment: Boolean = true,
     val installedPlugins: List<InstalledPluginUi> = emptyList(),
     val showDonate: Boolean = false,
+    val appLanguageTag: String = AppLanguageManager.TAG_SYSTEM,
+    val appLanguageOptions: List<ChoiceOption> = emptyList(),
 )
 
 class TermuxSettingsRepository(private val appContext: Context) {
@@ -82,11 +87,15 @@ class TermuxSettingsRepository(private val appContext: Context) {
             softKeyboardEnabled = p?.isSoftKeyboardEnabled() ?: true,
             softKeyboardOnlyIfNoHardware = p?.isSoftKeyboardEnabledOnlyIfNoHardware() ?: false,
             terminalMarginAdjustment = p?.isTerminalMarginAdjustmentEnabled() ?: true,
+            appLanguageTag = AppLanguageManager.getSelectedLanguageTag(appContext),
+            appLanguageOptions = AppLanguageManager.buildLanguageOptions(appContext),
         )
     }
 
     suspend fun refreshDynamicAvailability(localizedContext: Context) {
         val options = buildLogLevelOptions(localizedContext)
+        val selectedLanguageTag = AppLanguageManager.getSelectedLanguageTag(localizedContext)
+        val languageOptions = AppLanguageManager.buildLanguageOptions(localizedContext)
         val (plugins, donateVisible) = withContext(Dispatchers.IO) {
             val foundPlugins = buildList {
                 TermuxAPIAppSharedPreferences.build(appContext, false)?.let { prefs ->
@@ -148,7 +157,19 @@ class TermuxSettingsRepository(private val appContext: Context) {
                 logLevelOptions = options,
                 installedPlugins = plugins,
                 showDonate = donateVisible,
+                appLanguageTag = selectedLanguageTag,
+                appLanguageOptions = languageOptions,
             )
+        }
+    }
+
+    suspend fun setAppLanguage(tag: String) {
+        val normalized = AppLanguageManager.normalizeTag(tag)
+        _state.update { it.copy(appLanguageTag = normalized) }
+        AppLanguageManager.applyLanguageTag(normalized)
+        TermuxService.refreshNotificationLocale(normalized)
+        withContext(NonCancellable + Dispatchers.IO) {
+            TermuxInstaller.syncLanguageManagedPrefixFiles(appContext, normalized)
         }
     }
 

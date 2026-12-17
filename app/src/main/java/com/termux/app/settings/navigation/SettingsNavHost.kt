@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -50,9 +51,11 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.termux.R
 import com.termux.app.activities.SettingsActivity
 import com.termux.app.activities.SettingsSection
 import com.termux.app.activities.TermuxWebViewerActivity
+import com.termux.app.settings.components.ChoicePickerDialog
 import com.termux.app.settings.data.PluginKind
 import com.termux.app.settings.data.SearchControlType
 import com.termux.app.settings.data.SettingsSearchIndex
@@ -131,6 +134,7 @@ fun SettingsNavHost(
         mutableStateOf(launchTarget.section)
     }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showAppLanguageDialog by rememberSaveable { mutableStateOf(false) }
 
     val initialDetailRoute: SettingsRoute? = remember(launchTarget) {
         when {
@@ -238,6 +242,7 @@ fun SettingsNavHost(
                         onSearchResultClick = { entry ->
                             selectedSection = entry.section
                             when (entry.key) {
+                                "app_language" -> showAppLanguageDialog = true
                                 "about" -> backStack.replaceDetail(SettingsRoute.TermuxAbout)
                                 "donate" -> termuxRepo.openDonate(context)
                                 "version" -> copyAndNotify(x11State.x11VersionName)
@@ -257,6 +262,7 @@ fun SettingsNavHost(
                                 else -> x11Repo.setBoolean(entry.key, nextValue)
                             }
                         },
+                        onOpenAppLanguagePicker = { showAppLanguageDialog = true },
                         onOpenDonate = { termuxRepo.openDonate(context) },
                         onCopyX11Version = ::copyAndNotify,
                         onNavigateUp = onNavigateUp,
@@ -445,6 +451,20 @@ fun SettingsNavHost(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 actionColor = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        if (showAppLanguageDialog) {
+            ChoicePickerDialog(
+                title = stringResource(R.string.app_language_title),
+                options = termuxState.appLanguageOptions,
+                selectedValue = termuxState.appLanguageTag,
+                onSelect = { selectedTag ->
+                    scope.launch {
+                        termuxRepo.setAppLanguage(selectedTag)
+                    }
+                },
+                onDismiss = { showAppLanguageDialog = false },
             )
         }
     }

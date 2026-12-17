@@ -24,6 +24,7 @@ import android.util.Log;
 import android.view.Display;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 import com.termux.x11.input.TouchInputHandler;
 
@@ -135,7 +136,8 @@ public class LorieApp extends Application {
                 boolean sameConnection = binder.equals(activeService) || binder.equals(pendingConnection);
                 if (!sameConnection && ((activeService != null && activeService.isBinderAlive()) || (pendingConnection != null && pendingConnection.isBinderAlive()))) {
                     try {
-                        ICmdEntryInterface.Stub.asInterface(binder).reportFatalError("Termux:X11 zaten etkin bir X sunucusu bağlantısına sahip.");
+                        String msg = ContextCompat.getContextForLanguage(this).getString(R.string.lorie_fatal_already_connected);
+                        ICmdEntryInterface.Stub.asInterface(binder).reportFatalError(msg);
                     } catch (RemoteException ignored) {}
                     break;
                 }

@@ -16,6 +16,7 @@ import android.widget.TextView;
 
 import com.termux.BuildConfig;
 import com.termux.R;
+import com.termux.app.settings.data.AppLanguageManager;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.settings.preferences.SharedPreferenceUtils;
 import com.termux.shared.shell.command.ExecutionCommand;
@@ -71,56 +72,141 @@ import static com.termux.shared.termux.TermuxConstants.TERMUX_STAGING_PREFIX_DIR
  * <p/>
  * (5.2) For every other zip entry, extract it into $STAGING_PREFIX and set execute permissions if necessary.
  */
-final class TermuxInstaller {
+public final class TermuxInstaller {
 
     private static final String LOG_TAG = "TermuxInstaller";
+    private static final Object PREFIX_SYNC_LOCK = new Object();
 
     /** Performs bootstrap setup if necessary. */
     /**
      * Ensure that the termux-setup-microphone script exists in $PREFIX/bin.
      * This automatically handles upgrades where bootstrap.zip is not re-extracted.
      */
-    static void ensureSetupMicrophoneScriptExists() {
+    static String getSetupMicrophoneScriptContent(boolean isTurkish) {
+        if (isTurkish) {
+            return "#!/data/data/com.termux/files/usr/bin/bash\n\n" +
+                "if [ \"$#\" != \"0\" ]; then\n" +
+                "\techo 'kullanım: termux-setup-microphone'\n" +
+                "\techo 'Mikrofon izninin verildiğinden emin olmak için argümansız çalıştırın'\n" +
+                "\texit\n" +
+                "fi\n\n" +
+                "case \"${TERMUX__USER_ID:-}\" in ''|*[!0-9]*|0[0-9]*) TERMUX__USER_ID=0;; esac\n\n" +
+                "am broadcast --user \"$TERMUX__USER_ID\" \\\n" +
+                "\t-a \"com.termux.app.request_microphone_permission\" \\\n" +
+                "\t \"com.termux\" > /dev/null\n";
+        }
+        return "#!/data/data/com.termux/files/usr/bin/bash\n\n" +
+            "if [ \"$#\" != \"0\" ]; then\n" +
+            "\techo 'usage: termux-setup-microphone'\n" +
+            "\techo 'Run without arguments to ensure microphone permission is granted'\n" +
+            "\texit\n" +
+            "fi\n\n" +
+            "case \"${TERMUX__USER_ID:-}\" in ''|*[!0-9]*|0[0-9]*) TERMUX__USER_ID=0;; esac\n\n" +
+            "am broadcast --user \"$TERMUX__USER_ID\" \\\n" +
+            "\t-a \"com.termux.app.request_microphone_permission\" \\\n" +
+            "\t \"com.termux\" > /dev/null\n";
+    }
+
+    static void ensureSetupMicrophoneScriptExists(boolean isTurkish) {
         try {
             File binDir = TermuxConstants.TERMUX_BIN_PREFIX_DIR;
             if (!binDir.exists() || !binDir.isDirectory()) return;
 
-            File micScript = new File(binDir, "termux-setup-microphone");
-            if (!micScript.exists()) {
-                String script = "#!/data/data/com.termux/files/usr/bin/bash\n\n" +
-                    "if [ \"$#\" != \"0\" ]; then\n" +
-                    "\techo 'kullanım: termux-setup-microphone'\n" +
-                    "\techo 'Mikrofon izninin verildiğinden emin olmak için argümansız çalıştırın'\n" +
-                    "\texit\n" +
-                    "fi\n\n" +
-                    "case \"${TERMUX__USER_ID:-}\" in ''|*[!0-9]*|0[0-9]*) TERMUX__USER_ID=0;; esac\n\n" +
-                    "am broadcast --user \"$TERMUX__USER_ID\" \\\n" +
-                    "\t-a \"com.termux.app.request_microphone_permission\" \\\n" +
-                    "\t \"com.termux\" > /dev/null\n";
-                try (FileOutputStream outStream = new FileOutputStream(micScript)) {
-                    outStream.write(script.getBytes(StandardCharsets.UTF_8));
-                }
-                //noinspection OctalInteger
-                Os.chmod(micScript.getAbsolutePath(), 0700);
-            }
+            writeScriptIfChanged(new File(binDir, "termux-setup-microphone"), getSetupMicrophoneScriptContent(isTurkish), 0700);
         } catch (Exception ignored) {
         }
     }
 
-    static String getModernTermuxMotdContent() {
-        return "\033[1;34m╔════════════════════════════════════════════════════════╗\n" +
-            "║              MODERN TERMUX'A HOŞ GELDİN!               ║\n" +
-            "╚════════════════════════════════════════════════════════╝\033[0m\n\n" +
-            " Paket aramak için:          \033[1;32mpkg search <sorgu>\033[0m\n" +
-            " Paket kurmak için:          \033[1;32mpkg install <paket>\033[0m\n" +
-            " Paketleri güncellemek için: \033[1;32mpkg upgrade\033[0m\n" +
-            " Sistem bilgisi:             \033[1;32mtermux-info\033[0m\n\n" +
-            " Topluluk & Destek: https://github.com/Furkan00487/modern-termux\n\n";
+    static String getSetupStorageScriptContent(boolean isTurkish) {
+        if (isTurkish) {
+            return "#!/data/data/com.termux/files/usr/bin/bash\n\n" +
+                "if [ \"$#\" != \"0\" ]; then\n" +
+                "\techo 'kullanım: termux-setup-storage'\n" +
+                "\techo 'Depolama izninin verildiğinden ve $HOME/storage altında sembolik'\n" +
+                "\techo 'bağlantıların hazır olduğundan emin olmak için argümansız çalıştırın'\n" +
+                "\texit\n" +
+                "fi\n\n" +
+                "if [ -d \"/data/data/com.termux/files/home/storage\" ]; then\n" +
+                "\tcat <<- EOF\n\n" +
+                "\t'~/storage' dizini zaten mevcut görünüyor.\n" +
+                "\tBu betik, yapısını sıfırdan yeniden oluşturacak ve\n" +
+                "\tbağlantısı kopmuş tüm geçersiz dosyaları temizleyecektir.\n" +
+                "\tGerçek depolama içeriğiniz KESİNLİKLE SİLİNMEYECEKTİR.\n\n" +
+                "\tEOF\n" +
+                "\tread -re -p \"Devam etmek istiyor musunuz? (e/h) \" CHOICE\n\n" +
+                "\tif ! [[ \"${CHOICE}\" =~ ^[eEyY] ]]; then\n" +
+                "\t\techo \"Yapılandırma iptal edildi ve '~/storage' dizinine dokunulmadı.\"\n" +
+                "\t\texit 1\n" +
+                "\tfi\n" +
+                "fi\n\n" +
+                "case \"${TERMUX__USER_ID:-}\" in ''|*[!0-9]*|0[0-9]*) TERMUX__USER_ID=0;; esac\n\n" +
+                "am broadcast --user \"$TERMUX__USER_ID\" \\\n" +
+                "\t-a \"com.termux.app.reload_style\" \\\n" +
+                "\t--es \"com.termux.app.reload_style\" \"storage\" \\\n" +
+                "\t \"com.termux\" > /dev/null\n";
+        }
+        return "#!/data/data/com.termux/files/usr/bin/bash\n\n" +
+            "if [ \"$#\" != \"0\" ]; then\n" +
+            "\techo 'usage: termux-setup-storage'\n" +
+            "\techo 'Run without arguments to ensure storage permission is granted and'\n" +
+            "\techo 'symlinks under $HOME/storage are set up'\n" +
+            "\texit\n" +
+            "fi\n\n" +
+            "if [ -d \"/data/data/com.termux/files/home/storage\" ]; then\n" +
+            "\tcat <<- EOF\n\n" +
+            "\tIt appears that directory '~/storage' already exists.\n" +
+            "\tThis script is going to rebuild its structure from scratch,\n" +
+            "\twiping all dangling files. The actual storage content WILL NOT\n" +
+            "\tbe deleted.\n\n" +
+            "\tEOF\n" +
+            "\tread -re -p \"Do you want to continue? (y/n) \" CHOICE\n\n" +
+            "\tif ! [[ \"${CHOICE}\" =~ ^[yY] ]]; then\n" +
+            "\t\techo \"Configuration aborted and '~/storage' was not touched.\"\n" +
+            "\t\texit 1\n" +
+            "\tfi\n" +
+            "fi\n\n" +
+            "case \"${TERMUX__USER_ID:-}\" in ''|*[!0-9]*|0[0-9]*) TERMUX__USER_ID=0;; esac\n\n" +
+            "am broadcast --user \"$TERMUX__USER_ID\" \\\n" +
+            "\t-a \"com.termux.app.reload_style\" \\\n" +
+            "\t--es \"com.termux.app.reload_style\" \"storage\" \\\n" +
+            "\t \"com.termux\" > /dev/null\n";
     }
 
-    static void ensureModernTermuxMotdFile(File motdFile) {
+    static void ensureSetupStorageScriptExists(boolean isTurkish) {
+        try {
+            File binDir = TermuxConstants.TERMUX_BIN_PREFIX_DIR;
+            if (!binDir.exists() || !binDir.isDirectory()) return;
+
+            writeScriptIfChanged(new File(binDir, "termux-setup-storage"), getSetupStorageScriptContent(isTurkish), 0700);
+        } catch (Exception ignored) {
+        }
+    }
+
+    static String getModernTermuxMotdContent(boolean isTurkish) {
+        if (isTurkish) {
+            return "\033[1;34m╔════════════════════════════════════════════════════════╗\n" +
+                "║              MODERN TERMUX'A HOŞ GELDİN!               ║\n" +
+                "╚════════════════════════════════════════════════════════╝\033[0m\n\n" +
+                " Paket aramak için:          \033[1;32mpkg search <sorgu>\033[0m\n" +
+                " Paket kurmak için:          \033[1;32mpkg install <paket>\033[0m\n" +
+                " Paketleri güncellemek için: \033[1;32mpkg upgrade\033[0m\n" +
+                " Sistem bilgisi:             \033[1;32mtermux-info\033[0m\n\n" +
+                " Topluluk & Destek: https://github.com/Furkan00487/modern-termux\n\n";
+        }
+        return "\033[1;34m╔════════════════════════════════════════════════════════╗\n" +
+            "║               WELCOME TO MODERN TERMUX!                ║\n" +
+            "╚════════════════════════════════════════════════════════╝\033[0m\n\n" +
+            " Search packages:   \033[1;32mpkg search <query>\033[0m\n" +
+            " Install packages:  \033[1;32mpkg install <package>\033[0m\n" +
+            " Upgrade packages:  \033[1;32mpkg upgrade\033[0m\n" +
+            " System info:       \033[1;32mtermux-info\033[0m\n\n" +
+            " Community & Support: https://github.com/Furkan00487/modern-termux\n\n";
+    }
+
+    static void ensureModernTermuxMotdFile(File motdFile, boolean isTurkish) {
         if (motdFile == null) return;
         try {
+            String targetContent = getModernTermuxMotdContent(isTurkish);
             boolean shouldWrite = false;
             if (!motdFile.exists()) {
                 File parent = motdFile.getParentFile();
@@ -135,7 +221,10 @@ final class TermuxInstaller {
                     int read = fis.read(bytes);
                     if (read > 0) {
                         String current = new String(bytes, 0, read, StandardCharsets.UTF_8);
-                        if (current.contains("Welcome to Termux!") || current.contains("termux.dev") || !current.contains("MODERN TERMUX")) {
+                        boolean isUpstreamMotd = current.contains("Welcome to Termux!") || current.contains("termux.dev");
+                        boolean isManagedMotd = current.equals(getModernTermuxMotdContent(true)) ||
+                            current.equals(getModernTermuxMotdContent(false));
+                        if (isUpstreamMotd || (isManagedMotd && !current.equals(targetContent))) {
                             shouldWrite = true;
                         }
                     } else {
@@ -146,7 +235,7 @@ final class TermuxInstaller {
 
             if (shouldWrite) {
                 try (FileOutputStream fos = new FileOutputStream(motdFile)) {
-                    fos.write(getModernTermuxMotdContent().getBytes(StandardCharsets.UTF_8));
+                    fos.write(targetContent.getBytes(StandardCharsets.UTF_8));
                 }
                 //noinspection OctalInteger
                 Os.chmod(motdFile.getAbsolutePath(), 0644);
@@ -155,46 +244,82 @@ final class TermuxInstaller {
         }
     }
 
-    static void ensureModernTermuxMotdExists() {
+    static void ensureModernTermuxMotdExists(boolean isTurkish) {
         try {
             File etcDir = new File(TERMUX_PREFIX_DIR, "etc");
             if (!etcDir.exists() || !etcDir.isDirectory()) return;
 
             File motdFile = new File(etcDir, "motd");
-            ensureModernTermuxMotdFile(motdFile);
+            ensureModernTermuxMotdFile(motdFile, isTurkish);
         } catch (Exception ignored) {
         }
     }
 
-    static String getTermuxMotdRefreshScriptContent() {
+    static String getTermuxMotdRefreshScriptContent(boolean isTurkish) {
+        if (isTurkish) {
+            return "#!/data/data/com.termux/files/usr/bin/bash\n\n" +
+                "# Modern Termux:MOTD eklentisinin varlık kontrolü (pm path ve sharedUserId veri dizini)\n" +
+                "if ! /system/bin/pm path com.termux.motd >/dev/null 2>&1 && [ ! -d \"/data/data/com.termux.motd\" ]; then\n" +
+                "    echo -e \"\\033[1;31m[HATA] Modern Termux:MOTD eklentisi (com.termux.motd) kurulu değil!\\033[0m\"\n" +
+                "    echo -e \"\\033[0;33mDinamik MOTD ekranını kullanmak için lütfen Modern Termux:MOTD eklentisini yükleyin.\\033[0m\"\n" +
+                "    exit 1\n" +
+                "fi\n\n" +
+                "DYN_MOTD_SCRIPT=\"/data/data/com.termux/files/usr/etc/motd.d/dyn-motd.sh\"\n" +
+                "if [ -f \"$DYN_MOTD_SCRIPT\" ]; then\n" +
+                "    bash \"$DYN_MOTD_SCRIPT\"\n" +
+                "else\n" +
+                "    echo -e \"\\033[1;36m[Modern Termux:MOTD]\\033[0m Eklenti kurulu ancak henüz kaydedilmiş bir dinamik şablon bulunamadı.\"\n" +
+                "    echo -e \"\\033[0;32mLütfen Modern Termux:MOTD uygulamasını açarak dilediğiniz temayı uygulayın.\\033[0m\"\n" +
+                "fi\n";
+        }
         return "#!/data/data/com.termux/files/usr/bin/bash\n\n" +
-            "# Modern Termux:MOTD eklentisinin varlık kontrolü (pm path ve sharedUserId veri dizini)\n" +
+            "# Check Modern Termux:MOTD plugin availability (pm path and sharedUserId data directory)\n" +
             "if ! /system/bin/pm path com.termux.motd >/dev/null 2>&1 && [ ! -d \"/data/data/com.termux.motd\" ]; then\n" +
-            "    echo -e \"\\033[1;31m[HATA] Modern Termux:MOTD eklentisi (com.termux.motd) kurulu değil!\\033[0m\"\n" +
-            "    echo -e \"\\033[0;33mDinamik MOTD ekranını kullanmak için lütfen Modern Termux:MOTD eklentisini yükleyin.\\033[0m\"\n" +
+            "    echo -e \"\\033[1;31m[ERROR] Modern Termux:MOTD plugin (com.termux.motd) is not installed!\\033[0m\"\n" +
+            "    echo -e \"\\033[0;33mPlease install Modern Termux:MOTD to use the dynamic MOTD screen.\\033[0m\"\n" +
             "    exit 1\n" +
             "fi\n\n" +
             "DYN_MOTD_SCRIPT=\"/data/data/com.termux/files/usr/etc/motd.d/dyn-motd.sh\"\n" +
             "if [ -f \"$DYN_MOTD_SCRIPT\" ]; then\n" +
             "    bash \"$DYN_MOTD_SCRIPT\"\n" +
             "else\n" +
-            "    echo -e \"\\033[1;36m[Modern Termux:MOTD]\\033[0m Eklenti kurulu ancak henüz kaydedilmiş bir dinamik şablon bulunamadı.\"\n" +
-            "    echo -e \"\\033[0;32mLütfen Modern Termux:MOTD uygulamasını açarak dilediğiniz temayı uygulayın.\\033[0m\"\n" +
+            "    echo -e \"\\033[1;36m[Modern Termux:MOTD]\\033[0m Plugin is installed, but no dynamic template has been saved yet.\"\n" +
+            "    echo -e \"\\033[0;32mPlease open Modern Termux:MOTD and apply a theme.\\033[0m\"\n" +
             "fi\n";
     }
 
-    static void ensureTermuxMotdRefreshScriptExists() {
+    static void ensureTermuxMotdRefreshScriptExists(boolean isTurkish) {
         try {
             File binDir = TermuxConstants.TERMUX_BIN_PREFIX_DIR;
             if (!binDir.exists() || !binDir.isDirectory()) return;
 
-            File refreshScript = new File(binDir, "termux-motd-refresh");
-            try (FileOutputStream outStream = new FileOutputStream(refreshScript)) {
-                outStream.write(getTermuxMotdRefreshScriptContent().getBytes(StandardCharsets.UTF_8));
-            }
-            //noinspection OctalInteger
-            Os.chmod(refreshScript.getAbsolutePath(), 0700);
+            writeScriptIfChanged(new File(binDir, "termux-motd-refresh"), getTermuxMotdRefreshScriptContent(isTurkish), 0700);
         } catch (Exception ignored) {
+        }
+    }
+
+    private static void writeScriptIfChanged(File scriptFile, String content, int mode) throws IOException {
+        if (scriptFile.exists()) {
+            byte[] buf = new byte[(int) Math.min(scriptFile.length(), 16384)];
+            try (FileInputStream fis = new FileInputStream(scriptFile)) {
+                int total = 0;
+                int read;
+                while (total < buf.length && (read = fis.read(buf, total, buf.length - total)) != -1) {
+                    total += read;
+                }
+                String existing = new String(buf, 0, total, StandardCharsets.UTF_8);
+                if (existing.equals(content) && scriptFile.length() == content.getBytes(StandardCharsets.UTF_8).length) {
+                    return;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        try (FileOutputStream outStream = new FileOutputStream(scriptFile)) {
+            outStream.write(content.getBytes(StandardCharsets.UTF_8));
+        }
+        try {
+            Os.chmod(scriptFile.getAbsolutePath(), mode);
+        } catch (Throwable ignored) {
         }
     }
 
@@ -348,37 +473,39 @@ final class TermuxInstaller {
     }
 
     static void ensureTermuxApiFilesExist(Context context, File prefixDir) {
-        try {
-            if (prefixDir == null) return;
-            File binDir = new File(prefixDir, "bin");
-            if (!binDir.exists() || !binDir.isDirectory()) return;
+        synchronized (PREFIX_SYNC_LOCK) {
+            try {
+                if (prefixDir == null) return;
+                File binDir = new File(prefixDir, "bin");
+                if (!binDir.exists() || !binDir.isDirectory()) return;
 
-            if (context != null && context.getApplicationInfo() != null &&
-                    context.getApplicationInfo().nativeLibraryDir != null) {
-                File nativeBinary = new File(context.getApplicationInfo().nativeLibraryDir, "libmodern-termux-api.so");
-                if (nativeBinary.exists()) {
-                    File libexecDir = new File(prefixDir, "libexec");
-                    if (!libexecDir.exists()) {
+                if (context != null && context.getApplicationInfo() != null &&
+                        context.getApplicationInfo().nativeLibraryDir != null) {
+                    File nativeBinary = new File(context.getApplicationInfo().nativeLibraryDir, "libmodern-termux-api.so");
+                    if (nativeBinary.exists()) {
+                        File libexecDir = new File(prefixDir, "libexec");
+                        if (!libexecDir.exists()) {
+                            //noinspection ResultOfMethodCallIgnored
+                            libexecDir.mkdirs();
+                        }
                         //noinspection ResultOfMethodCallIgnored
-                        libexecDir.mkdirs();
-                    }
-                    //noinspection ResultOfMethodCallIgnored
-                    new File(libexecDir, "termux-clipboard-api").delete();
-                    File apiSymlink = new File(libexecDir, "modern-termux-api");
-                    //noinspection ResultOfMethodCallIgnored
-                    apiSymlink.delete();
-                    try {
-                        Os.symlink(nativeBinary.getAbsolutePath(), apiSymlink.getAbsolutePath());
-                    } catch (Throwable ignored) {
+                        new File(libexecDir, "termux-clipboard-api").delete();
+                        File apiSymlink = new File(libexecDir, "modern-termux-api");
+                        //noinspection ResultOfMethodCallIgnored
+                        apiSymlink.delete();
+                        try {
+                            Os.symlink(nativeBinary.getAbsolutePath(), apiSymlink.getAbsolutePath());
+                        } catch (Throwable ignored) {
+                        }
                     }
                 }
-            }
 
-            writeManagedApiScript(binDir, "termux-clipboard-get", getTermuxClipboardGetScriptContent());
-            writeManagedApiScript(binDir, "termux-clipboard-set", getTermuxClipboardSetScriptContent());
-            writeManagedApiScript(binDir, "termux-toast", getTermuxToastScriptContent());
-            writeManagedApiScript(binDir, "termux-battery-status", getTermuxBatteryStatusScriptContent());
-        } catch (Exception ignored) {
+                writeManagedApiScript(binDir, "termux-clipboard-get", getTermuxClipboardGetScriptContent());
+                writeManagedApiScript(binDir, "termux-clipboard-set", getTermuxClipboardSetScriptContent());
+                writeManagedApiScript(binDir, "termux-toast", getTermuxToastScriptContent());
+                writeManagedApiScript(binDir, "termux-battery-status", getTermuxBatteryStatusScriptContent());
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -388,14 +515,20 @@ final class TermuxInstaller {
         return !binDir.exists() || !binDir.isDirectory();
     }
 
-    static String getTermuxX11ScriptContent() {
+    static String getTermuxX11ScriptContent(boolean isTurkish) {
+        String headlessMsg = isTurkish
+            ? "Başsız (headless) sistem algılandı. Termux:X11 çalışmak için standart Android gerektirir."
+            : "Headless system detected. Termux:X11 requires standard Android to work.";
+        String minAndroidMsg = isTurkish
+            ? "Termux:X11 en az Android 7 veya daha yeni bir sürüm gerektirir."
+            : "Termux:X11 requires at least Android 7 or newer.";
         return "#!/data/data/com.termux/files/usr/bin/bash\n" +
             "if [ ! -e /system/bin/getprop ] || [ ! -e /system/bin/app_process ]; then\n" +
-            "  echo \"Başsız (headless) sistem algılandı. Termux:X11 çalışmak için standart Android gerektirir.\"\n" +
+            "  echo \"" + headlessMsg + "\"\n" +
             "  exit 1\n" +
             "fi\n" +
             "if [ \"$(getprop ro.build.version.sdk)\" -lt \"24\" ]; then\n" +
-            "  echo \"Termux:X11 en az Android 7 veya daha yeni bir sürüm gerektirir.\"\n" +
+            "  echo \"" + minAndroidMsg + "\"\n" +
             "  exit 1\n" +
             "fi\n" +
             "[ -z \"${LD_LIBRARY_PATH+x}\" ] || export XSTARTUP_LD_LIBRARY_PATH=\"$LD_LIBRARY_PATH\"\n" +
@@ -411,14 +544,24 @@ final class TermuxInstaller {
             "exec /system/bin/app_process -Xnoimage-dex2oat / --nice-name=\"termux-x11 com.termux $*\" com.termux.x11.CmdEntryPoint \"$@\"\n";
     }
 
-    static String getTermuxX11PreferenceScriptContent() {
+    static String getTermuxX11PreferenceScriptContent(boolean isTurkish) {
+        String headlessMsg = isTurkish
+            ? "Başsız (headless) sistem algılandı. Termux:X11 çalışmak için standart Android gerektirir."
+            : "Headless system detected. Termux:X11 requires standard Android to work.";
+        String minAndroidMsg = isTurkish
+            ? "Termux:X11 en az Android 7 veya daha yeni bir sürüm gerektirir."
+            : "Termux:X11 requires at least Android 7 or newer.";
+        String wrongMsg = isTurkish ? "Bir şeyler ters gitti." : "Something went wrong.";
+        String listResultMsg = isTurkish ? "list: Beklenmeyen sonuç $result" : "list: Unexpected result $result";
+        String unrecognizedMsg = isTurkish ? "Tanınmayan seçenek $1" : "Unrecognized option $1";
+        String setResultMsg = isTurkish ? "set: Beklenmeyen sonuç $result" : "set: Unexpected result $result";
         return "#!/data/data/com.termux/files/usr/bin/bash\n" +
             "if [ ! -e /system/bin/getprop ] || [ ! -e /system/bin/app_process ]; then\n" +
-            "  echo \"Başsız (headless) sistem algılandı. Termux:X11 çalışmak için standart Android gerektirir.\"\n" +
+            "  echo \"" + headlessMsg + "\"\n" +
             "  exit 1\n" +
             "fi\n" +
             "if [ \"$(getprop ro.build.version.sdk)\" -lt \"24\" ]; then\n" +
-            "  echo \"Termux:X11 en az Android 7 veya daha yeni bir sürüm gerektirir.\"\n" +
+            "  echo \"" + minAndroidMsg + "\"\n" +
             "  exit 1\n" +
             "fi\n" +
             "if [ \"$(getprop ro.build.version.sdk)\" -ge \"34\" ]; then\n" +
@@ -439,14 +582,14 @@ final class TermuxInstaller {
             "  output=\"$(\"${COMMAND[@]}\" -e list null 2>&1)\"\n" +
             "  result=$(sed -n '/result=[0-9]*/{s/.*result=\\([0-9]*\\).*/\\1/p;q;}' <<< \"$output\")\n" +
             "  if [[ \"$result\" == \"0\" ]]; then\n" +
-            "    echo \"Bir şeyler ters gitti.\"\n" +
+            "    echo \"" + wrongMsg + "\"\n" +
             "    exit 1\n" +
             "  fi\n" +
             "  if [[ \"$result\" == \"2\" ]] || [[ \"$result\" == \"4\" ]]; then\n" +
             "    echo \"$(echo \"$output\" | sed -z 's/.*data=\"\\([^\"]*\\)*/\\1/' | sed '${s/\"$//}')\"\n" +
             "    exit 0\n" +
             "  fi\n" +
-            "  echo \"list: Beklenmeyen sonuç $result\"\n" +
+            "  echo \"" + listResultMsg + "\"\n" +
             "  echo \"$output\"\n" +
             "  exit 1\n" +
             "}\n\n" +
@@ -470,21 +613,21 @@ final class TermuxInstaller {
             "  case $1 in\n" +
             "    list) list;;\n" +
             "    *:*) COMMAND+=(\"-e\" \"${1%%:*}\" \"${1#*:}\");;\n" +
-            "    *) echo \"Tanınmayan seçenek $1\"; help\n" +
+            "    *) echo \"" + unrecognizedMsg + "\"; help\n" +
             "  esac\n" +
             "  shift\n" +
             "done\n\n" +
             "output=\"$(\"${COMMAND[@]}\")\"\n" +
             "result=$(sed -n '/result=[0-9]*/{s/.*result=\\([0-9]*\\).*/\\1/p;q;}' <<< \"$output\")\n" +
             "if [[ \"$result\" == \"0\" ]]; then\n" +
-            "  echo \"Bir şeyler ters gitti.\"\n" +
+            "  echo \"" + wrongMsg + "\"\n" +
             "  exit 1\n" +
             "fi\n\n" +
             "if [[ \"$result\" == \"2\" ]] || [[ \"$result\" == \"4\" ]]; then\n" +
             "  echo \"$(echo \"$output\" | sed -z 's/.*data=\"\\([^\"]*\\)*/\\1/' | sed '${s/\"$//}')\"\n" +
             "  exit 0\n" +
             "fi\n\n" +
-            "echo \"set: Beklenmeyen sonuç $result\"\n" +
+            "echo \"" + setResultMsg + "\"\n" +
             "echo \"$output\"\n" +
             "exit 1\n";
     }
@@ -551,31 +694,32 @@ final class TermuxInstaller {
         } catch (Exception ignored) {}
     }
 
-    static void ensureTermuxX11FilesExist(Context context) {
+    public static void syncLanguageManagedPrefixFiles(Context context) {
+        syncLanguageManagedPrefixFiles(context, null);
+    }
+
+    public static void syncLanguageManagedPrefixFiles(Context context, String explicitLanguageTag) {
+        synchronized (PREFIX_SYNC_LOCK) {
+            if (!FileUtils.directoryFileExists(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, true)) {
+                return;
+            }
+            boolean isTurkish = AppLanguageManager.isTurkishLocale(context, explicitLanguageTag);
+            ensureModernTermuxMotdExists(isTurkish);
+            ensureSetupMicrophoneScriptExists(isTurkish);
+            ensureSetupStorageScriptExists(isTurkish);
+            ensureTermuxMotdRefreshScriptExists(isTurkish);
+            ensureTermuxX11FilesExist(context, isTurkish);
+        }
+    }
+
+    static void ensureTermuxX11FilesExist(Context context, boolean isTurkish) {
         try {
             File binDir = TermuxConstants.TERMUX_BIN_PREFIX_DIR;
             if (!binDir.exists() || !binDir.isDirectory()) return;
 
-            File x11Script = new File(binDir, "termux-x11");
-            try (FileOutputStream outStream = new FileOutputStream(x11Script)) {
-                outStream.write(getTermuxX11ScriptContent().getBytes(StandardCharsets.UTF_8));
-            }
-            //noinspection OctalInteger
-            Os.chmod(x11Script.getAbsolutePath(), 0700);
-
-            File x11PrefScript = new File(binDir, "termux-x11-preference");
-            try (FileOutputStream outStream = new FileOutputStream(x11PrefScript)) {
-                outStream.write(getTermuxX11PreferenceScriptContent().getBytes(StandardCharsets.UTF_8));
-            }
-            //noinspection OctalInteger
-            Os.chmod(x11PrefScript.getAbsolutePath(), 0700);
-
-            File x11EnvScript = new File(binDir, "termux-x11-env");
-            try (FileOutputStream outStream = new FileOutputStream(x11EnvScript)) {
-                outStream.write(getTermuxX11EnvScriptContent().getBytes(StandardCharsets.UTF_8));
-            }
-            //noinspection OctalInteger
-            Os.chmod(x11EnvScript.getAbsolutePath(), 0700);
+            writeScriptIfChanged(new File(binDir, "termux-x11"), getTermuxX11ScriptContent(isTurkish), 0700);
+            writeScriptIfChanged(new File(binDir, "termux-x11-preference"), getTermuxX11PreferenceScriptContent(isTurkish), 0700);
+            writeScriptIfChanged(new File(binDir, "termux-x11-env"), getTermuxX11EnvScriptContent(), 0700);
 
             File profileDir = new File(TERMUX_PREFIX_DIR, "etc/profile.d");
             if (!profileDir.exists()) {
@@ -712,10 +856,7 @@ final class TermuxInstaller {
                         public void run() {
                             try {
                                 Logger.logInfo(LOG_TAG, "Updating " + TermuxConstants.TERMUX_APP_NAME + " bootstrap components.");
-                                ensureSetupMicrophoneScriptExists();
-                                ensureTermuxX11FilesExist(activity);
-                                ensureModernTermuxMotdExists();
-                                ensureTermuxMotdRefreshScriptExists();
+                                syncLanguageManagedPrefixFiles(activity);
                                 ensureTermuxApiFilesExist(activity);
                                 SharedPreferenceUtils.setInt(sharedPreferences, TERMUX_APP.KEY_LAST_BOOTSTRAP_VERSION_CODE, currentVersionCode, true);
                             } catch (Exception e) {
@@ -734,10 +875,7 @@ final class TermuxInstaller {
                     return;
                 }
 
-                ensureSetupMicrophoneScriptExists();
-                ensureTermuxX11FilesExist(activity);
-                ensureModernTermuxMotdExists();
-                ensureTermuxMotdRefreshScriptExists();
+                syncLanguageManagedPrefixFiles(activity);
                 ensureTermuxApiFilesExist(activity);
                 whenDone.run();
                 return;
@@ -888,10 +1026,7 @@ final class TermuxInstaller {
 
                     Logger.logInfo(LOG_TAG, "Bootstrap packages installed successfully.");
 
-                    ensureSetupMicrophoneScriptExists();
-                    ensureTermuxX11FilesExist(activity);
-                    ensureModernTermuxMotdExists();
-                    ensureTermuxMotdRefreshScriptExists();
+                    syncLanguageManagedPrefixFiles(activity);
                     ensureTermuxApiFilesExist(activity);
 
                     TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(activity);

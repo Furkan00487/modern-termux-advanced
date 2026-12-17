@@ -14,10 +14,10 @@ import android.os.Environment
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,7 +36,7 @@ import com.termux.shared.webkit.TermuxWebViewHelper
 /**
  * Edge-to-edge Material 3 Expressive WebView activity for viewing terminal URLs and verified App Links in-app.
  */
-class TermuxWebViewerActivity : ComponentActivity() {
+class TermuxWebViewerActivity : AppCompatActivity() {
 
     private data class WebViewerRequest(val title: String, val url: String)
 

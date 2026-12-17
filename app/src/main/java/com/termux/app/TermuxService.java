@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.net.wifi.WifiManager;
 import android.os.Binder;
@@ -24,6 +25,7 @@ import androidx.core.content.IntentCompat;
 
 import com.termux.R;
 import com.termux.app.event.SystemEventReceiver;
+import com.termux.app.settings.data.AppLanguageManager;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalSessionServiceClient;
 import com.termux.shared.termux.plugins.TermuxPluginUtils;
@@ -112,12 +114,16 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     private static final String LOG_TAG = "TermuxService";
 
     private static volatile boolean sX11Active = false;
+    private static volatile String sPendingLanguageTag = null;
     private static TermuxService sInstance;
+    private String mLastEffectiveLanguage;
 
     @Override
     public void onCreate() {
         Logger.logVerbose(LOG_TAG, "onCreate");
         sInstance = this;
+        mLastEffectiveLanguage = AppLanguageManager.resolveEffectiveLanguageTag(
+            this, getResources().getConfiguration(), sPendingLanguageTag);
 
         // Get Termux app SharedProperties without loading from disk since TermuxApplication handles
         // load and TermuxActivity handles reloads
@@ -128,6 +134,18 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         runStartForeground();
 
         SystemEventReceiver.registerPackageUpdateEvents(this);
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        String effectiveLanguage = AppLanguageManager.resolveEffectiveLanguageTag(this, newConfig, null);
+        if (!effectiveLanguage.equals(mLastEffectiveLanguage)) {
+            mLastEffectiveLanguage = effectiveLanguage;
+            sPendingLanguageTag = null;
+            updateNotification();
+            new Thread(() -> TermuxInstaller.syncLanguageManagedPrefixFiles(TermuxService.this), "TermuxServiceLocaleSync").start();
+        }
     }
 
     @Override
@@ -788,7 +806,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
 
     private Notification buildNotification() {
-        Resources res = getResources();
+        Context localizedContext = AppLanguageManager.resolveContextForTag(this, sPendingLanguageTag);
+        Resources res = localizedContext.getResources();
 
         // Set pending intent to be launched when notification is clicked
         Intent notificationIntent = TermuxActivity.newInstance(this);
@@ -877,6 +896,18 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (sX11Active == active) return;
         sX11Active = active;
         if (sInstance != null) {
+            sInstance.updateNotification();
+        }
+    }
+
+    /**
+     * Refresh the active foreground notification when the per-app locale changes.
+     */
+    public static synchronized void refreshNotificationLocale(@Nullable String languageTag) {
+        sPendingLanguageTag = languageTag;
+        if (sInstance != null) {
+            sInstance.mLastEffectiveLanguage = AppLanguageManager.resolveEffectiveLanguageTag(
+                sInstance, sInstance.getResources().getConfiguration(), languageTag);
             sInstance.updateNotification();
         }
     }

@@ -7,12 +7,12 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,7 +33,7 @@ import com.termux.shared.termux.TermuxConstants
 /**
  * Material 3 Expressive Compose activity displaying issue, crash, and plugin error reports in `:app`.
  */
-class TermuxReportActivity : ComponentActivity() {
+class TermuxReportActivity : AppCompatActivity() {
 
     private var reportInfo: ReportInfo? = null
     private var reportInfoFilePath: String? = null

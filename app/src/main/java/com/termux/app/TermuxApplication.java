@@ -3,6 +3,8 @@ package com.termux.app;
 import android.app.Application;
 import android.content.Context;
 
+import androidx.core.content.ContextCompat;
+
 import com.termux.BuildConfig;
 import com.termux.api.util.ResultReturner;
 import com.termux.shared.errors.Error;
@@ -77,9 +79,11 @@ public class TermuxApplication extends LorieApp {
         if (isTermuxFilesDirectoryAccessible) {
             TermuxShellEnvironment.writeEnvironmentToFile(this);
             if (FileUtils.directoryFileExists(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, true)) {
-                TermuxInstaller.ensureTermuxX11FilesExist(this);
-                TermuxInstaller.ensureTermuxMotdRefreshScriptExists();
-                TermuxInstaller.ensureTermuxApiFilesExist(this);
+                final Context localizedContext = ContextCompat.getContextForLanguage(this);
+                new Thread(() -> {
+                    TermuxInstaller.syncLanguageManagedPrefixFiles(localizedContext);
+                    TermuxInstaller.ensureTermuxApiFilesExist(this);
+                }, "ModernTermuxPrefixSync").start();
             }
         }
     }

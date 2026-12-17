@@ -139,4 +139,8 @@
     <string name="lorie_failed_parse_int">tam sayı ayrıştırılamadı: %s</string>
     <string name="lorie_invalid_list_value">\"%1$s\" olarak ayarlanamaz, izin verilenler: %2$s</string>
     <string name="lorie_cli_no_response">Uygulamadan yanıt alınamadı.</string>
+    <string name="lorie_extra_keys_load_error">\"extra-keys\" özelliği yapılandırma dosyasından yüklenemedi: %1$s</string>
+    <string name="lorie_extra_keys_default_error">Varsayılan ek tuşlar oluşturulamadı</string>
+    <string name="lorie_fatal_already_connected">Termux:X11 zaten etkin bir X sunucusu bağlantısına sahip.</string>
+    <string name="lorie_native_library_load_failed">Yerel kütüphane yüklenemedi. Doğru APK\'yı kurdunuz mu? Evrensel (universal) sürümü deneyin.</string>
 </resources>
