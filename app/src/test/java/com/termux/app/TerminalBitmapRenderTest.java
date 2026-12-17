@@ -7,6 +7,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 
+import com.termux.terminal.TerminalBitmap;
 import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalOutput;
@@ -45,6 +46,10 @@ public class TerminalBitmapRenderTest {
 
     private static class RecordingCanvas extends Canvas {
         final List<String> drawnTexts = new ArrayList<>();
+        final List<Rect> drawnBitmapSrcs = new ArrayList<>();
+        final List<RectF> drawnBitmapDsts = new ArrayList<>();
+        final List<RectF> drawnRects = new ArrayList<>();
+        final List<Integer> drawnRectColors = new ArrayList<>();
         int drawnBitmaps = 0;
 
         @Override
@@ -64,7 +69,15 @@ public class TerminalBitmapRenderTest {
         public void drawBitmap(Bitmap bitmap, Rect src, RectF dst, Paint paint) {
             if (bitmap != null) {
                 drawnBitmaps++;
+                drawnBitmapSrcs.add(src != null ? new Rect(src) : null);
+                drawnBitmapDsts.add(dst != null ? new RectF(dst) : null);
             }
+        }
+
+        @Override
+        public void drawRect(float left, float top, float right, float bottom, Paint paint) {
+            drawnRects.add(new RectF(left, top, right, bottom));
+            drawnRectColors.add(paint != null ? paint.getColor() : 0);
         }
     }
 
@@ -139,6 +152,124 @@ public class TerminalBitmapRenderTest {
         assertTrue("Pending text before bitmap must be drawn: " + allDrawn, allDrawn.contains("Hi "));
         assertTrue("Flag emoji cluster must stay intact: " + allDrawn, allDrawn.contains("\uD83C\uDDF9\uD83C\uDDF7"));
         assertTrue("Text on row ending with bitmap must be drawn: " + allDrawn, allDrawn.contains("End"));
+    }
+
+    @Test
+    public void bufferSetSixelRectReusesRectAcrossCells() {
+        byte[] png = createSamplePng(4 * CELL_W, CELL_H);
+        TerminalEmulator emulator = new TerminalEmulator(new NoOpTerminalOutput(), 10, 4, CELL_W, CELL_H, 20, null);
+        TerminalBuffer screen = emulator.getScreen();
+        screen.addTerminalBitmapForImage(png, 0, 0, CELL_W, CELL_H, 4 * CELL_W, CELL_H, false);
+
+        long col2Style = screen.getStyleAt(0, 2);
+        TerminalBitmap terminalBitmap = screen.getTerminalBitmap(col2Style);
+        assertNotNull(terminalBitmap);
+
+        Rect direct = screen.getSixelRect(col2Style, terminalBitmap);
+        Rect reused = new Rect();
+        screen.setSixelRect(col2Style, terminalBitmap, reused);
+
+        assertEquals(new Rect(2 * CELL_W, 0, 3 * CELL_W, CELL_H), direct);
+        assertEquals(direct, reused);
+    }
+
+    @Test
+    public void rendererBatchesContiguousBitmapRowCellsAndSplitsGaps() {
+        byte[] pngWide = createSamplePng(4 * CELL_W, CELL_H);
+        byte[] pngSingle = createSamplePng(CELL_W, CELL_H);
+        TerminalEmulator emulator = new TerminalEmulator(new NoOpTerminalOutput(), 12, 4, CELL_W, CELL_H, 20, null);
+        TerminalBuffer screen = emulator.getScreen();
+
+        // Row 0: 4 contiguous cells (cols 0..3) then gap 'X' (col 4) then 1 cell bitmap (col 5)
+        screen.addTerminalBitmapForImage(pngWide, 0, 0, CELL_W, CELL_H, 4 * CELL_W, CELL_H, false);
+        byte[] gapChar = "\033[1;5HX".getBytes(StandardCharsets.US_ASCII);
+        emulator.append(gapChar, gapChar.length);
+        screen.addTerminalBitmapForImage(pngSingle, 5, 0, CELL_W, CELL_H, CELL_W, CELL_H, false);
+
+        TerminalRenderer renderer = new TerminalRenderer(20, Typeface.MONOSPACE);
+        RecordingCanvas canvas = new RecordingCanvas();
+        renderer.render(emulator, canvas, 0, -1, -1, -1, -1);
+
+        assertEquals(2, canvas.drawnBitmaps);
+        assertEquals(new Rect(0, 0, 4 * CELL_W, CELL_H), canvas.drawnBitmapSrcs.get(0));
+        assertEquals(4 * renderer.getFontWidth(), canvas.drawnBitmapDsts.get(0).width(), 0.01f);
+        assertEquals(new Rect(0, 0, CELL_W, CELL_H), canvas.drawnBitmapSrcs.get(1));
+        assertEquals(renderer.getFontWidth(), canvas.drawnBitmapDsts.get(1).width(), 0.01f);
+    }
+
+    @Test
+    public void rendererDrawsSelectionAndCursorOverlaysOverBitmapCells() {
+        byte[] pngWide = createSamplePng(4 * CELL_W, CELL_H);
+        TerminalEmulator emulator = new TerminalEmulator(new NoOpTerminalOutput(), 10, 4, CELL_W, CELL_H, 20, null);
+        TerminalBuffer screen = emulator.getScreen();
+        screen.addTerminalBitmapForImage(pngWide, 0, 0, CELL_W, CELL_H, 4 * CELL_W, CELL_H, false);
+
+        // Move cursor to col 1, row 0 and switch cursor to underline (\033[4 q)
+        byte[] underlineSeq = "\033[1;2H\033[4 q".getBytes(StandardCharsets.US_ASCII);
+        emulator.append(underlineSeq, underlineSeq.length);
+
+        TerminalRenderer renderer = new TerminalRenderer(20, Typeface.MONOSPACE);
+        float fontWidth = renderer.getFontWidth();
+        float lineSpacing = renderer.getFontLineSpacing();
+        int expectedSelColor = (emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND] & 0x00FFFFFF) | 0x60000000;
+        int expectedCursorColor = (emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] & 0x00FFFFFF) | 0x60000000;
+
+        // 1) Underline cursor only (no selection)
+        RecordingCanvas underlineCanvas = new RecordingCanvas();
+        renderer.render(emulator, underlineCanvas, 0, -1, -1, -1, -1);
+        int underlineIdx = underlineCanvas.drawnRectColors.indexOf(expectedCursorColor);
+        assertTrue("Underline cursor overlay expected", underlineIdx >= 0);
+        RectF underlineRect = underlineCanvas.drawnRects.get(underlineIdx);
+        assertEquals(fontWidth, underlineRect.left, 0.01f);
+        assertEquals(Math.max(2.f, lineSpacing / 12.f), underlineRect.height(), 0.01f);
+
+        // 2) Bar cursor (\033[6 q) only
+        byte[] barSeq = "\033[6 q".getBytes(StandardCharsets.US_ASCII);
+        emulator.append(barSeq, barSeq.length);
+        RecordingCanvas barCanvas = new RecordingCanvas();
+        renderer.render(emulator, barCanvas, 0, -1, -1, -1, -1);
+        int barIdx = barCanvas.drawnRectColors.indexOf(expectedCursorColor);
+        assertTrue("Bar cursor overlay expected", barIdx >= 0);
+        RectF barRect = barCanvas.drawnRects.get(barIdx);
+        assertEquals(fontWidth, barRect.left, 0.01f);
+        assertEquals(Math.max(2.f, fontWidth / 12.f), barRect.width(), 0.01f);
+
+        // 3) Selection across cols 1..2 while cursor at col 1 -> batched selection + full-cell cursor overlay
+        RecordingCanvas selCanvas = new RecordingCanvas();
+        renderer.render(emulator, selCanvas, 0, 0, 0, 1, 2);
+        int selIdx = selCanvas.drawnRectColors.indexOf(expectedSelColor);
+        assertTrue("Selection overlay expected", selIdx >= 0);
+        RectF selRect = selCanvas.drawnRects.get(selIdx);
+        assertEquals(fontWidth, selRect.left, 0.01f);
+        assertEquals(3 * fontWidth, selRect.right, 0.01f);
+
+        int overlapCursorIdx = selCanvas.drawnRectColors.indexOf(expectedCursorColor);
+        assertTrue("Overlapping cursor overlay expected", overlapCursorIdx >= 0);
+        RectF overlapRect = selCanvas.drawnRects.get(overlapCursorIdx);
+        assertEquals(fontWidth, overlapRect.width(), 0.01f);
+        assertEquals(lineSpacing, overlapRect.height(), 0.01f);
+    }
+
+    @Test
+    public void rendererHandlesCombiningCharsBeforeBitmapWithoutColumnShift() {
+        byte[] png = createSamplePng(CELL_W, CELL_H);
+        TerminalEmulator emulator = new TerminalEmulator(new NoOpTerminalOutput(), 10, 4, CELL_W, CELL_H, 20, null);
+        TerminalBuffer screen = emulator.getScreen();
+
+        byte[] left = "e\u0301".getBytes(StandardCharsets.UTF_8);
+        emulator.append(left, left.length);
+        screen.addTerminalBitmapForImage(png, 1, 0, CELL_W, CELL_H, CELL_W, CELL_H, false);
+        byte[] right = "\033[1;3HZ".getBytes(StandardCharsets.UTF_8);
+        emulator.append(right, right.length);
+
+        TerminalRenderer renderer = new TerminalRenderer(20, Typeface.MONOSPACE);
+        RecordingCanvas canvas = new RecordingCanvas();
+        renderer.render(emulator, canvas, 0, -1, -1, -1, -1);
+
+        assertEquals(1, canvas.drawnBitmaps);
+        String allDrawn = String.join("|", canvas.drawnTexts);
+        assertTrue("Combining text before bitmap must be drawn: " + allDrawn, allDrawn.contains("e\u0301"));
+        assertTrue("Text right after bitmap must be drawn: " + allDrawn, allDrawn.contains("Z"));
     }
 
     @Test

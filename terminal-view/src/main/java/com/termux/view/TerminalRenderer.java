@@ -9,6 +9,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
 
+import com.termux.terminal.TerminalBitmap;
 import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalRow;
@@ -35,6 +36,21 @@ public final class TerminalRenderer {
     /** The {@link #mFontLineSpacing} + {@link #mFontAscent}. */
     final int mFontLineSpacingAndAscent;
 
+    /**
+     * Reusable bitmap {@link Rect} variables on which {@link Rect#set(int, int, int, int)} method
+     * can be called for reuse.
+     */
+    private final Rect mReusableBitmapSrcRect = new Rect();
+    private final RectF mReusableBitmapDestRect = new RectF();
+
+    /**
+     * Reusable bitmap {@link Paint} variable on which {@link Paint#setColor(int)} method
+     * can be called for reuse.
+     */
+    private final Paint mReusableBitmapOverlayPaint = new Paint();
+    private final float mBitmapCursorUnderlineHeight;
+    private final float mBitmapCursorBarWidth;
+
     private final float[] asciiMeasures = new float[127];
 
     public TerminalRenderer(int textSize, Typeface typeface) {
@@ -49,6 +65,9 @@ public final class TerminalRenderer {
         mFontAscent = (int) Math.ceil(mTextPaint.ascent());
         mFontLineSpacingAndAscent = mFontLineSpacing + mFontAscent;
         mFontWidth = mTextPaint.measureText("X");
+
+        mBitmapCursorUnderlineHeight = Math.max(2.f, mFontLineSpacing / 12.f);
+        mBitmapCursorBarWidth = Math.max(2.f, mFontWidth / 12.f);
 
         StringBuilder sb = new StringBuilder(" ");
         for (int i = 0; i < asciiMeasures.length; i++) {
@@ -110,19 +129,61 @@ public final class TerminalRenderer {
                             measuredWidthForRun, cursorShape, lastRunStyle,
                             lastRunInsideCursor, lastRunInsideSelection, reverseVideo);
                     }
-                    Bitmap bitmap = screen.getSixelBitmap(style);
-                    if (bitmap != null) {
-                        float left = column * mFontWidth;
-                        float top = heightOffset - mFontLineSpacing;
-                        Rect bitmapSrcRect = screen.getSixelRect(style);
-                        RectF bitmapDestRect = new RectF(left, top, left + mFontWidth, top + mFontLineSpacing);
-                        canvas.drawBitmap(bitmap, bitmapSrcRect, bitmapDestRect, null);
+
+                    // Batch draw contiguous cells belonging to the same terminal bitmap row
+                    // (same bitmap num and Y, and X incremented by 1) with a single drawBitmap() call.
+                    final int bitmapNum = TextStyle.getTerminalBitmapNum(style);
+                    final int bitmapY = TextStyle.getTerminalBitmapY(style);
+                    int expectedBitmapX = TextStyle.getTerminalBitmapX(style);
+
+                    final int bitmapRunStartColumn = column;
+                    int bitmapRunEndColumn = column;
+                    int bitmapRunEndCharIndex = currentCharIndex;
+
+                    while (bitmapRunEndColumn < columns) {
+                        final long candidateStyle = lineObject.getStyle(bitmapRunEndColumn);
+                        if (!TextStyle.isTerminalBitmap(candidateStyle)) break;
+                        if (TextStyle.getTerminalBitmapNum(candidateStyle) != bitmapNum ||
+                            TextStyle.getTerminalBitmapY(candidateStyle) != bitmapY ||
+                            TextStyle.getTerminalBitmapX(candidateStyle) != expectedBitmapX) {
+                            break;
+                        }
+
+                        bitmapRunEndCharIndex = advanceToNextCodePointIndex(line, charsUsedInLine, bitmapRunEndCharIndex);
+                        bitmapRunEndColumn++;
+                        expectedBitmapX++;
                     }
-                    column += 1;
-                    currentCharIndex += charsForCodePoint;
-                    while (currentCharIndex < charsUsedInLine && WcWidth.width(line, currentCharIndex) <= 0) {
-                        currentCharIndex += Character.isHighSurrogate(line[currentCharIndex]) ? 2 : 1;
+
+                    // Draw the batched bitmap slice spanning (bitmapRunStartColumn, bitmapRunEndColumn).
+                    final float bitmapTop = heightOffset - mFontLineSpacing;
+                    final TerminalBitmap terminalBitmap = screen.getTerminalBitmap(style);
+                    final Bitmap bitmap = terminalBitmap != null ? terminalBitmap.getBitmap() : null;
+                    if (bitmap != null && !bitmap.isRecycled()) {
+                        screen.setSixelRect(style, terminalBitmap, mReusableBitmapSrcRect);
+
+                        final int runColumns = bitmapRunEndColumn - bitmapRunStartColumn;
+                        final int srcCellWidth = mReusableBitmapSrcRect.width();
+                        mReusableBitmapSrcRect.right += (runColumns - 1) * srcCellWidth;
+
+                        mReusableBitmapDestRect.set(
+                            bitmapRunStartColumn * mFontWidth,
+                            bitmapTop,
+                            bitmapRunEndColumn * mFontWidth,
+                            bitmapTop + mFontLineSpacing
+                        );
+                        canvas.drawBitmap(bitmap, mReusableBitmapSrcRect, mReusableBitmapDestRect, null);
                     }
+
+                    // Draw selection and cursor overlays across the bitmap cells even if bitmap is unavailable.
+                    drawBitmapOverlayRange(
+                        canvas, palette, cursorShape, cursorX, selx1, selx2,
+                        bitmapTop, bitmapRunStartColumn, bitmapRunEndColumn
+                    );
+
+                    // Reset text run state to begin after the bitmap run.
+                    column = bitmapRunEndColumn;
+                    currentCharIndex = bitmapRunEndCharIndex;
+
                     measuredWidthForRun = 0.f;
                     lastRunStyle = 0;
                     lastRunInsideCursor = false;
@@ -170,12 +231,7 @@ public final class TerminalRenderer {
                 }
                 measuredWidthForRun += measuredCodePointWidth;
                 column += clusterWcWidth;
-                currentCharIndex += clusterCharCount;
-                while (currentCharIndex < charsUsedInLine && WcWidth.width(line, currentCharIndex) <= 0) {
-                    // Eat combining chars so that they are treated as part of the last non-combining code point,
-                    // instead of e.g. being considered inside the cursor in the next run.
-                    currentCharIndex += Character.isHighSurrogate(line[currentCharIndex]) ? 2 : 1;
-                }
+                currentCharIndex = advanceToNextCodePointIndex(line, charsUsedInLine, clusterCharCount, currentCharIndex);
             }
 
             if (lastRunStartColumn >= 0 && lastRunStartColumn < columns && currentCharIndex > lastRunStartIndex) {
@@ -286,6 +342,64 @@ public final class TerminalRenderer {
         }
 
         if (savedMatrix) canvas.restore();
+    }
+
+    private static int advanceToNextCodePointIndex(char[] line, int charsUsedInLine, int currentCharIndex) {
+        if (currentCharIndex >= charsUsedInLine) return currentCharIndex;
+        int charsForCodePoint = Character.isHighSurrogate(line[currentCharIndex]) ? 2 : 1;
+        return advanceToNextCodePointIndex(line, charsUsedInLine, charsForCodePoint, currentCharIndex);
+    }
+
+    /** Advance char index past the current code point and any trailing zero-width combining chars. */
+    private static int advanceToNextCodePointIndex(char[] line, int charsUsedInLine, int charsForCodePoint, int currentCharIndex) {
+        currentCharIndex += charsForCodePoint;
+        while (currentCharIndex < charsUsedInLine && WcWidth.width(line, currentCharIndex) <= 0) {
+            // Eat combining chars so that they are treated as part of the last non-combining code point,
+            // instead of e.g. being considered inside the cursor in the next run.
+            currentCharIndex += Character.isHighSurrogate(line[currentCharIndex]) ? 2 : 1;
+        }
+        return currentCharIndex;
+    }
+
+    /** Draw semi-transparent selection and cursor overlays over a contiguous range of bitmap cells. */
+    private void drawBitmapOverlayRange(Canvas canvas, int[] palette, int cursorShape, int cursorX,
+                                        int selx1, int selx2, float top, int startColumn, int endColumn) {
+        final boolean runContainsCursor = cursorX >= startColumn && cursorX < endColumn;
+        final boolean runContainsSelection = selx2 >= startColumn && selx1 < endColumn;
+        if (!runContainsCursor && !runContainsSelection) return;
+
+        final float bottom = top + mFontLineSpacing;
+
+        // Batch contiguous selected bitmap columns into a single rectangle.
+        if (runContainsSelection) {
+            final int clampedSelStart = Math.max(startColumn, selx1);
+            final int clampedSelEnd = Math.min(endColumn - 1, selx2);
+            if (clampedSelStart <= clampedSelEnd) {
+                mReusableBitmapOverlayPaint.setColor((palette[TextStyle.COLOR_INDEX_FOREGROUND] & 0x00FFFFFF) | 0x60000000);
+                canvas.drawRect(
+                    clampedSelStart * mFontWidth,
+                    top,
+                    (clampedSelEnd + 1) * mFontWidth,
+                    bottom,
+                    mReusableBitmapOverlayPaint
+                );
+            }
+        }
+
+        // Draw cursor overlay, use full-cell block if cursor overlaps an active selection.
+        if (runContainsCursor) {
+            final boolean cursorInsideSelection = cursorX >= selx1 && cursorX <= selx2;
+            mReusableBitmapOverlayPaint.setColor((palette[TextStyle.COLOR_INDEX_CURSOR] & 0x00FFFFFF) | 0x60000000);
+            final float left = cursorX * mFontWidth;
+            final float right = left + mFontWidth;
+            if (!cursorInsideSelection && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE) {
+                canvas.drawRect(left, bottom - mBitmapCursorUnderlineHeight, right, bottom, mReusableBitmapOverlayPaint);
+            } else if (!cursorInsideSelection && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR) {
+                canvas.drawRect(left, top, left + mBitmapCursorBarWidth, bottom, mReusableBitmapOverlayPaint);
+            } else {
+                canvas.drawRect(left, top, right, bottom, mReusableBitmapOverlayPaint);
+            }
+        }
     }
 
     public float getFontWidth() {
