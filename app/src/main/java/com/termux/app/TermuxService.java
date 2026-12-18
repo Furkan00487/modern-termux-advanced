@@ -24,6 +24,7 @@ import androidx.core.app.ServiceCompat;
 import androidx.core.content.IntentCompat;
 
 import com.termux.R;
+import com.termux.api.apis.NotificationAPI;
 import com.termux.app.event.SystemEventReceiver;
 import com.termux.app.settings.data.AppLanguageManager;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
@@ -874,6 +875,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         NotificationUtils.setupNotificationChannel(this, TermuxConstants.TERMUX_APP_NOTIFICATION_CHANNEL_ID,
             TermuxConstants.TERMUX_APP_NOTIFICATION_CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW);
+        NotificationAPI.ensureDefaultChannel(this);
     }
 
     /** Update the shown foreground service notification after making any changes that affect it. */

@@ -17,7 +17,7 @@
 
 #include "termux-api.h"
 
-#define TERMUX_API_PACKAGE_VERSION "0.60.0"
+#define TERMUX_API_PACKAGE_VERSION "0.60.1"
 
 #ifndef PREFIX
 # define PREFIX "/data/data/com.termux/files/usr"
@@ -134,7 +134,7 @@ _Noreturn void exec_am_broadcast_v2(int argc, char** argv,
         child_argv[17] = (char *) "-1";
     }
 
-    child_argv[18] = (char *) "--ei";
+    child_argv[18] = (char *) "--el";
     child_argv[19] = (char *) "api_server_starttime";
     if (asprintf(&child_argv[20], "%llu", api_server_starttime) == -1) {
         child_argv[20] = (char *) "-1";

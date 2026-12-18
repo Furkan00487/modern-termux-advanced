@@ -437,6 +437,264 @@ public final class TermuxInstaller {
             "exec \"/data/data/com.termux/files/usr/libexec/modern-termux-api\" BatteryStatus\n";
     }
 
+    static String getTermuxNotificationScriptContent() {
+        return "#!/data/data/com.termux/files/usr/bin/bash\n" +
+            "# Managed by Modern Termux built-in notification API\n" +
+            "set -e -u -f\n\n" +
+            "SCRIPTNAME=termux-notification\n" +
+            "show_usage () {\n" +
+            "    echo \"Usage: $SCRIPTNAME [options]\"\n" +
+            "    echo \"Display a system notification. Content text is specified using -c/--content or read from stdin.\"\n" +
+            "    echo \"Please read --help-actions for help with action arguments.\"\n" +
+            "    echo \"  --action action          action to execute when pressing the notification\"\n" +
+            "    echo \"  --alert-once             do not alert when the notification is edited\"\n" +
+            "    echo \"  --button1 text           text to show on the first notification button\"\n" +
+            "    echo \"  --button1-action action  action to execute on the first notification button\"\n" +
+            "    echo \"  --button2 text           text to show on the second notification button\"\n" +
+            "    echo \"  --button2-action action  action to execute on the second notification button\"\n" +
+            "    echo \"  --button3 text           text to show on the third notification button\"\n" +
+            "    echo \"  --button3-action action  action to execute on the third notification button\"\n" +
+            "    echo \"  -c/--content content     content to show in the notification. Will take\"\n" +
+            "    echo \"                           precedence over stdin. If content is not passed as\"\n" +
+            "    echo \"                           an argument or with stdin, then there will be a 3s delay.\"\n" +
+            "    echo \"  --channel channel-id     Specifies the notification channel id this notification should be send on.\"\n" +
+            "    echo \"                           On Android versions lower than 8.0 this is a no-op.\"\n" +
+            "    echo \"                           Create custom channels with termux-notification-channel.\"\n" +
+            "    echo \"                           If the channel id is invalid, the notification will not be sent.\"\n" +
+            "    echo \"  --group group            notification group (notifications with the same\"\n" +
+            "    echo \"                           group are shown together)\"\n" +
+            "    echo \"  -h/--help                show this help\"\n" +
+            "    echo \"  --help-actions           show the help for actions\"\n" +
+            "    echo \"  -i/--id id               notification id (will overwrite any previous notification\"\n" +
+            "    echo \"                           with the same id)\"\n" +
+            "    echo \"  --icon icon-name         set built-in icon (event_note, info, warning, error,\"\n" +
+            "    echo \"                           check_circle, done, file_download, notifications, alarm, build)\"\n" +
+            "    echo \"  --image-path path        absolute path to an image which will be shown in the\"\n" +
+            "    echo \"                           notification\"\n" +
+            "    echo \"  --led-color rrggbb       color of the blinking led as RRGGBB (default: none)\"\n" +
+            "    echo \"  --led-off milliseconds   number of milliseconds for the LED to be off while\"\n" +
+            "    echo \"                           it's flashing (default: 800)\"\n" +
+            "    echo \"  --led-on milliseconds    number of milliseconds for the LED to be on while\"\n" +
+            "    echo \"                           it's flashing (default: 800)\"\n" +
+            "    echo \"  --on-delete action       action to execute when the notification is cleared\"\n" +
+            "    echo \"  --ongoing                pin the notification\"\n" +
+            "    echo \"  --priority prio          notification priority (high/low/max/min/default)\"\n" +
+            "    echo \"  --sound                  play a sound with the notification\"\n" +
+            "    echo \"  -t/--title title         notification title to show\"\n" +
+            "    echo \"  --vibrate pattern        vibrate pattern, comma separated as in 500,1000,200\"\n" +
+            "    echo \"  --type type              notification style to use (default/media)\"\n" +
+            "    echo \"Media actions (available with --type \\\"media\\\"):\"\n" +
+            "    echo \"  --media-next             action to execute on the media-next button\"\n" +
+            "    echo \"  --media-pause            action to execute on the media-pause button\"\n" +
+            "    echo \"  --media-play             action to execute on the media-play button\"\n" +
+            "    echo \"  --media-previous         action to execute on the media-previous button\"\n" +
+            "    exit 0\n" +
+            "}\n\n" +
+            "show_help_actions () {\n" +
+            "    echo \"This help refers to the arguments to options like --action, --on-delete, --button1-action and --media-next.\"\n" +
+            "    echo\n" +
+            "    echo \"All these commands take an action string as their argument, which is fed to \\`sh -c\\`.\"\n" +
+            "    echo \"A few important things must be kept in mind when using actions:\"\n" +
+            "    echo\n" +
+            "    echo \"You should use actions that do things outside of the terminal, like --action \\\"termux-toast hello\\\".\"\n" +
+            "    echo \"Anything that outputs to the terminal is useless, so the output should either be redirected (--action \\\"ls > ~/ls.txt\\\") or shown to the user in a different way (--action \\\"ls|termux-toast\\\").\"\n" +
+            "    echo\n" +
+            "    echo \"Running more than one command in a single action is as easy as\"\n" +
+            "    echo \"--action \\\"command1; command2; command3\\\"\"\n" +
+            "    echo \"or\"\n" +
+            "    echo \"--action \\\"if [ -e file ]; then termux-toast yes; else termux-toast no; fi\\\".\"\n" +
+            "    echo\n" +
+            "    echo \"For anything more complex, you should put your script in a file, make it executable, and use that as the action:\"\n" +
+            "    echo \"--action ~/bin/script\"\n" +
+            "    echo\n" +
+            "    echo \"The action is run in a different environment (not a subshell). Thus your environment is lost (most notably \\$PATH), and ~/.profile is not sourced either. So if you need your \\$PATH you should either:\"\n" +
+            "    echo \" - if the action is a script, set it explicitly in the script (e.g. export PATH=\\\"\\$HOME/bin:\\$PATH\\\")\"\n" +
+            "    echo \" - or use something like --action \\\"bash -l -c 'command1; command2'\\\").\"\n" +
+            "    echo\n" +
+            "    echo \"On Android N or above, you can use the special variable \\$REPLY in your actions to use Android's Direct Reply feature.\"\n" +
+            "    echo \"This prompts the user to enter some text directly in the notification, which is then substituted into your action.\"\n" +
+            "    echo \" - termux-notification --button1 \\\"Answer\\\" --button1-action \\\"termux-toast \\\\\\$REPLY\\\"\"\n" +
+            "    echo \"will call the action:\"\n" +
+            "    echo \" - termux-toast \\\"Some text entered by the user\\\"\"\n" +
+            "    echo \"Be careful to escape shell commands correctly for single or double quotes, e.g.\"\n" +
+            "    echo \"  --button1-action 'something \\$REPLY' or --button1-action \\\"something \\\\\\$REPLY\\\"\"\n" +
+            "}\n\n" +
+            "OPT_ACTION=\"\"\n" +
+            "OPT_ALERT_ONCE=\"\"\n" +
+            "OPT_BUTTON1_ACTION=\"\"\n" +
+            "OPT_BUTTON1_TEXT=\"\"\n" +
+            "OPT_BUTTON2_ACTION=\"\"\n" +
+            "OPT_BUTTON2_TEXT=\"\"\n" +
+            "OPT_BUTTON3_ACTION=\"\"\n" +
+            "OPT_BUTTON3_TEXT=\"\"\n" +
+            "OPT_CONTENT=\"\"\n" +
+            "OPT_CONTENT_PASSED=\"\"\n" +
+            "OPT_CHANNEL=\"\"\n" +
+            "OPT_GROUP=\"\"\n" +
+            "OPT_ID=\"\"\n" +
+            "OPT_ICON=\"\"\n" +
+            "OPT_IMAGE_PATH=\"\"\n" +
+            "OPT_LED_COLOR=\"\"\n" +
+            "OPT_LED_OFF=\"\"\n" +
+            "OPT_LED_ON=\"\"\n" +
+            "OPT_MEDIA_NEXT=\"\"\n" +
+            "OPT_MEDIA_PAUSE=\"\"\n" +
+            "OPT_MEDIA_PLAY=\"\"\n" +
+            "OPT_MEDIA_PREVIOUS=\"\"\n" +
+            "OPT_ONGOING=\"\"\n" +
+            "OPT_ON_DELETE_ACTION=\"\"\n" +
+            "OPT_PRIORITY=\"\"\n" +
+            "OPT_SOUND=\"\"\n" +
+            "OPT_TITLE=\"\"\n" +
+            "OPT_TYPE=\"\"\n" +
+            "OPT_VIBRATE=\"\"\n\n" +
+            "TEMP=$(getopt \\\n" +
+            "    -n \"$SCRIPTNAME\" \\\n" +
+            "    -o hc:i:t: \\\n" +
+            "    --long action:,alert-once,\\\n" +
+            "button1:,button1-action:,\\\n" +
+            "button2:,button2-action:,\\\n" +
+            "button3:,button3-action:,\\\n" +
+            "content:,channel:,group:,help,help-actions,\\\n" +
+            "id:,icon:,image-path:,\\\n" +
+            "led-color:,led-on:,led-off:,\\\n" +
+            "media-previous:,media-next:,media-play:,media-pause:,\\\n" +
+            "on-delete:,ongoing,\\\n" +
+            "priority:,\\\n" +
+            "sound,title:,type:,vibrate: \\\n" +
+            "    -s bash \\\n" +
+            "    -- \"$@\")\n" +
+            "eval set -- \"$TEMP\"\n\n" +
+            "while true; do\n" +
+            "    case \"$1\" in\n" +
+            "        --action) OPT_ACTION=\"$2\"; shift 2;;\n" +
+            "        --alert-once) OPT_ALERT_ONCE=\"true\"; shift 1;;\n" +
+            "        --button1) OPT_BUTTON1_TEXT=\"$2\"; shift 2;;\n" +
+            "        --button1-action) OPT_BUTTON1_ACTION=\"$2\"; shift 2;;\n" +
+            "        --button2) OPT_BUTTON2_TEXT=\"$2\"; shift 2;;\n" +
+            "        --button2-action) OPT_BUTTON2_ACTION=\"$2\"; shift 2;;\n" +
+            "        --button3) OPT_BUTTON3_TEXT=\"$2\"; shift 2;;\n" +
+            "        --button3-action) OPT_BUTTON3_ACTION=\"$2\"; shift 2;;\n" +
+            "        -c | --content) OPT_CONTENT_PASSED=1; OPT_CONTENT=\"$2\"; shift 2;;\n" +
+            "        --channel) OPT_CHANNEL=\"$2\"; shift 2;;\n" +
+            "        --group) OPT_GROUP=\"$2\"; shift 2;;\n" +
+            "        -h | --help) show_usage;;\n" +
+            "        --help-actions) show_help_actions; exit 0;;\n" +
+            "        -i | --id) OPT_ID=\"$2\"; shift 2;;\n" +
+            "        --icon) OPT_ICON=\"$2\"; shift 2;;\n" +
+            "        --image-path) OPT_IMAGE_PATH=\"$2\"; shift 2;;\n" +
+            "        --led-color) OPT_LED_COLOR=\"$2\"; shift 2;;\n" +
+            "        --led-off) OPT_LED_OFF=\"$2\"; shift 2;;\n" +
+            "        --led-on) OPT_LED_ON=\"$2\"; shift 2;;\n" +
+            "        --media-next) OPT_MEDIA_NEXT=\"$2\"; shift 2;;\n" +
+            "        --media-pause) OPT_MEDIA_PAUSE=\"$2\"; shift 2;;\n" +
+            "        --media-play) OPT_MEDIA_PLAY=\"$2\"; shift 2;;\n" +
+            "        --media-previous) OPT_MEDIA_PREVIOUS=\"$2\"; shift 2;;\n" +
+            "        --on-delete) OPT_ON_DELETE_ACTION=\"$2\"; shift 2;;\n" +
+            "        --ongoing) OPT_ONGOING=\"true\"; shift 1;;\n" +
+            "        --priority) OPT_PRIORITY=\"$2\"; shift 2;;\n" +
+            "        --sound) OPT_SOUND=\"true\"; shift 1;;\n" +
+            "        -t | --title) OPT_TITLE=\"$2\"; shift 2;;\n" +
+            "        --type) OPT_TYPE=\"$2\"; shift 2;;\n" +
+            "        --vibrate) OPT_VIBRATE=\"$2\"; shift 2;;\n" +
+            "        --) shift; break ;;\n" +
+            "    esac\n" +
+            "done\n\n" +
+            "if [ $# != 0 ]; then echo \"$SCRIPTNAME: too many arguments\" >&2; exit 1; fi\n\n" +
+            "if [ \"$OPT_ONGOING\" = true ] && [ -z \"$OPT_ID\" ]; then\n" +
+            "    echo \"Ongoing notifications without an ID are not removable.\" >&2\n" +
+            "    echo \"Please set an id with --id \\\"string\\\".\" >&2\n" +
+            "    exit 1\n" +
+            "fi\n\n" +
+            "set --\n" +
+            "if [ -n \"$OPT_ACTION\" ]; then set -- \"$@\" --es action \"$OPT_ACTION\"; fi\n" +
+            "if [ -n \"$OPT_ALERT_ONCE\" ]; then set -- \"$@\" --ez alert-once \"$OPT_ALERT_ONCE\"; fi\n" +
+            "if [ -n \"$OPT_BUTTON1_ACTION\" ]; then set -- \"$@\" --es button_action_1 \"$OPT_BUTTON1_ACTION\"; fi\n" +
+            "if [ -n \"$OPT_BUTTON1_TEXT\" ]; then set -- \"$@\" --es button_text_1 \"$OPT_BUTTON1_TEXT\"; fi\n" +
+            "if [ -n \"$OPT_BUTTON2_ACTION\" ]; then set -- \"$@\" --es button_action_2 \"$OPT_BUTTON2_ACTION\"; fi\n" +
+            "if [ -n \"$OPT_BUTTON2_TEXT\" ]; then set -- \"$@\" --es button_text_2 \"$OPT_BUTTON2_TEXT\"; fi\n" +
+            "if [ -n \"$OPT_BUTTON3_ACTION\" ]; then set -- \"$@\" --es button_action_3 \"$OPT_BUTTON3_ACTION\"; fi\n" +
+            "if [ -n \"$OPT_BUTTON3_TEXT\" ]; then set -- \"$@\" --es button_text_3 \"$OPT_BUTTON3_TEXT\"; fi\n" +
+            "if [ -n \"$OPT_CHANNEL\" ]; then set -- \"$@\" --es channel \"$OPT_CHANNEL\"; fi\n" +
+            "if [ -n \"$OPT_GROUP\" ]; then set -- \"$@\" --es group \"$OPT_GROUP\"; fi\n" +
+            "if [ -n \"$OPT_ID\" ]; then set -- \"$@\" --es id \"$OPT_ID\"; fi\n" +
+            "if [ -n \"$OPT_ICON\" ]; then set -- \"$@\" --es icon \"$OPT_ICON\"; fi\n" +
+            "if [ -n \"$OPT_IMAGE_PATH\" ]; then set -- \"$@\" --es image-path \"$OPT_IMAGE_PATH\"; fi\n" +
+            "if [ -n \"$OPT_LED_COLOR\" ]; then set -- \"$@\" --es led-color \"$OPT_LED_COLOR\"; fi\n" +
+            "if [ -n \"$OPT_LED_OFF\" ]; then set -- \"$@\" --ei led-off \"$OPT_LED_OFF\"; fi\n" +
+            "if [ -n \"$OPT_LED_ON\" ]; then set -- \"$@\" --ei led-on \"$OPT_LED_ON\"; fi\n" +
+            "if [ -n \"$OPT_MEDIA_NEXT\" ]; then set -- \"$@\" --es media-next \"$OPT_MEDIA_NEXT\"; fi\n" +
+            "if [ -n \"$OPT_MEDIA_PAUSE\" ]; then set -- \"$@\" --es media-pause \"$OPT_MEDIA_PAUSE\"; fi\n" +
+            "if [ -n \"$OPT_MEDIA_PLAY\" ]; then set -- \"$@\" --es media-play \"$OPT_MEDIA_PLAY\"; fi\n" +
+            "if [ -n \"$OPT_MEDIA_PREVIOUS\" ]; then set -- \"$@\" --es media-previous \"$OPT_MEDIA_PREVIOUS\"; fi\n" +
+            "if [ -n \"$OPT_ONGOING\" ]; then set -- \"$@\" --ez ongoing \"$OPT_ONGOING\"; fi\n" +
+            "if [ -n \"$OPT_ON_DELETE_ACTION\" ]; then set -- \"$@\" --es on_delete_action \"$OPT_ON_DELETE_ACTION\"; fi\n" +
+            "if [ -n \"$OPT_PRIORITY\" ]; then set -- \"$@\" --es priority \"$OPT_PRIORITY\"; fi\n" +
+            "if [ -n \"$OPT_SOUND\" ]; then set -- \"$@\" --ez sound \"$OPT_SOUND\"; fi\n" +
+            "if [ -n \"$OPT_TITLE\" ]; then set -- \"$@\" --es title \"$OPT_TITLE\"; fi\n" +
+            "if [ -n \"$OPT_TYPE\" ]; then set -- \"$@\" --es type \"$OPT_TYPE\"; fi\n" +
+            "if [ -n \"$OPT_VIBRATE\" ]; then set -- \"$@\" --ela vibrate \"$OPT_VIBRATE\"; fi\n\n" +
+            "if [[ \"$OPT_CONTENT_PASSED\" != \"1\" ]]; then\n" +
+            "    set +e; IFS= read -t 3 -r -d '' OPT_CONTENT; set -e\n" +
+            "fi\n\n" +
+            "printf '%s' \"$OPT_CONTENT\" | \"/data/data/com.termux/files/usr/libexec/modern-termux-api\" Notification \"$@\"\n";
+    }
+
+    static String getTermuxNotificationRemoveScriptContent() {
+        return "#!/data/data/com.termux/files/usr/bin/sh\n" +
+            "# Managed by Modern Termux built-in notification API\n" +
+            "set -e -u\n\n" +
+            "SCRIPTNAME=termux-notification-remove\n" +
+            "show_usage () {\n" +
+            "    echo \"Usage: $SCRIPTNAME notification-id\"\n" +
+            "    echo \"Remove a notification previously shown with termux-notification --id.\"\n" +
+            "    exit 0\n" +
+            "}\n\n" +
+            "while getopts :h option\n" +
+            "do\n" +
+            "    case \"$option\" in\n" +
+            "        h) show_usage ;;\n" +
+            "        ?) echo \"$SCRIPTNAME: illegal option -$OPTARG\" >&2; exit 1 ;;\n" +
+            "    esac\n" +
+            "done\n" +
+            "shift $((OPTIND-1))\n\n" +
+            "if [ $# != 1 ]; then echo \"$SCRIPTNAME: no notification id specified\" >&2; exit 1; fi\n\n" +
+            "exec \"/data/data/com.termux/files/usr/libexec/modern-termux-api\" NotificationRemove --es id \"$1\"\n";
+    }
+
+    static String getTermuxNotificationChannelScriptContent() {
+        return "#!/data/data/com.termux/files/usr/bin/bash\n" +
+            "# Managed by Modern Termux built-in notification API\n" +
+            "set -e -u\n\n" +
+            "SCRIPTNAME=termux-notification-channel\n" +
+            "show_usage () {\n" +
+            "    echo \"Usage: $SCRIPTNAME -d channel-id\"\n" +
+            "    echo \"       $SCRIPTNAME channel-id channel-name\"\n" +
+            "    echo \"Create or delete a notification channel.\"\n" +
+            "    echo \"Only usable on Android 8.0 and higher.\"\n" +
+            "    echo \"Use -d to delete a channel.\"\n" +
+            "    echo \"Use termux-notification --channel channel-id to send a notification on a custom channel.\"\n" +
+            "    exit 0\n" +
+            "}\n\n" +
+            "if [ $# -eq 0 ] || [ \"${1:-}\" = \"-h\" ] || [ \"${1:-}\" = \"--help\" ]; then\n" +
+            "    show_usage\n" +
+            "fi\n\n" +
+            "if [ \"$1\" = \"-d\" ]; then\n" +
+            "    shift\n" +
+            "    if [ $# -eq 1 ]; then\n" +
+            "        exec \"/data/data/com.termux/files/usr/libexec/modern-termux-api\" NotificationChannel --ez delete true --es id \"$1\"\n" +
+            "    else\n" +
+            "        show_usage\n" +
+            "    fi\n" +
+            "else\n" +
+            "    if [ $# -eq 2 ]; then\n" +
+            "        exec \"/data/data/com.termux/files/usr/libexec/modern-termux-api\" NotificationChannel --es id \"$1\" --es name \"$2\"\n" +
+            "    else\n" +
+            "        show_usage\n" +
+            "    fi\n" +
+            "fi\n";
+    }
+
     static boolean shouldWriteManagedApiScript(File scriptFile) {
         if (scriptFile == null) return false;
         if (!scriptFile.exists()) return true;
@@ -504,6 +762,9 @@ public final class TermuxInstaller {
                 writeManagedApiScript(binDir, "termux-clipboard-set", getTermuxClipboardSetScriptContent());
                 writeManagedApiScript(binDir, "termux-toast", getTermuxToastScriptContent());
                 writeManagedApiScript(binDir, "termux-battery-status", getTermuxBatteryStatusScriptContent());
+                writeManagedApiScript(binDir, "termux-notification", getTermuxNotificationScriptContent());
+                writeManagedApiScript(binDir, "termux-notification-remove", getTermuxNotificationRemoveScriptContent());
+                writeManagedApiScript(binDir, "termux-notification-channel", getTermuxNotificationChannelScriptContent());
             } catch (Exception ignored) {
             }
         }

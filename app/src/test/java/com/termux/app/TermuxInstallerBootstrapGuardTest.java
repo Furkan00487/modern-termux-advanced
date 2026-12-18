@@ -73,6 +73,9 @@ public class TermuxInstallerBootstrapGuardTest {
         assertTrue(new File(binDir, "termux-clipboard-set").exists());
         assertTrue(new File(binDir, "termux-toast").exists());
         assertTrue(new File(binDir, "termux-battery-status").exists());
+        assertTrue(new File(binDir, "termux-notification").exists());
+        assertTrue(new File(binDir, "termux-notification-remove").exists());
+        assertTrue(new File(binDir, "termux-notification-channel").exists());
     }
 
     @Test

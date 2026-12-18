@@ -6,6 +6,7 @@ import android.content.Context;
 import androidx.core.content.ContextCompat;
 
 import com.termux.BuildConfig;
+import com.termux.api.apis.NotificationAPI;
 import com.termux.api.util.ResultReturner;
 import com.termux.shared.errors.Error;
 import com.termux.shared.file.FileUtils;
@@ -33,6 +34,9 @@ public class TermuxApplication extends LorieApp {
 
         // Set crash handler for the app
         TermuxCrashUtils.setDefaultCrashHandler(this);
+
+        // Register built-in Notification API category early so it appears in Android Settings immediately
+        NotificationAPI.ensureDefaultChannel(context);
 
         // Set log config for the app
         setLogConfig(context);

@@ -242,7 +242,7 @@ public abstract class ResultReturner {
         newIntent.putExtra(SOCKET_INPUT_EXTRA, origIntent.getStringExtra(SOCKET_INPUT_EXTRA));
         newIntent.putExtra(API_SERVER_PID_EXTRA, origIntent.getIntExtra(API_SERVER_PID_EXTRA, -1));
         newIntent.putExtra(API_SERVER_UID_EXTRA, origIntent.getIntExtra(API_SERVER_UID_EXTRA, -1));
-        newIntent.putExtra(API_SERVER_STARTTIME_EXTRA, origIntent.getIntExtra(API_SERVER_STARTTIME_EXTRA, -1));
+        newIntent.putExtra(API_SERVER_STARTTIME_EXTRA, origIntent.getLongExtra(API_SERVER_STARTTIME_EXTRA, -1));
         newIntent.putExtra(__RETURN_DATA_CALLED_EXTRA, origIntent.getBooleanExtra(__RETURN_DATA_CALLED_EXTRA, false));
 
     }
@@ -464,7 +464,7 @@ public abstract class ResultReturner {
 
         int apiServerPid = intent.getIntExtra(API_SERVER_PID_EXTRA, -1);
         int apiServerUid = intent.getIntExtra(API_SERVER_UID_EXTRA, -1);
-        int apiServerStartTime = intent.getIntExtra(API_SERVER_STARTTIME_EXTRA, -1);
+        long apiServerStartTime = intent.getLongExtra(API_SERVER_STARTTIME_EXTRA, -1);
         if (apiServerPid < 1 || apiServerUid < 0 || apiServerStartTime < 1) {
             return  "(" +
                 "socketType=" + (isFileSystemSocket ? "filesystem" : "abstract") +
@@ -494,7 +494,7 @@ public abstract class ResultReturner {
 
         int apiServerPid = intent.getIntExtra(API_SERVER_PID_EXTRA, -1);
         int apiServerUid = intent.getIntExtra(API_SERVER_UID_EXTRA, -1);
-        int apiServerStartTime = intent.getIntExtra(API_SERVER_STARTTIME_EXTRA, -1);
+        long apiServerStartTime = intent.getLongExtra(API_SERVER_STARTTIME_EXTRA, -1);
         if (apiServerPid < 1 || apiServerUid < 0 || apiServerStartTime < 1) return null;
 
         ApplicationInfo applicationInfo = ResultReturner.context.getApplicationInfo();

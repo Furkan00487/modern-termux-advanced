@@ -6,6 +6,7 @@ import android.content.Intent;
 
 import com.termux.api.apis.BatteryStatusAPI;
 import com.termux.api.apis.ClipboardAPI;
+import com.termux.api.apis.NotificationAPI;
 import com.termux.api.apis.ToastAPI;
 import com.termux.api.util.ResultReturner;
 import com.termux.app.TermuxApplication;
@@ -61,6 +62,21 @@ public class TermuxApiReceiver extends BroadcastReceiver {
                 break;
             case "Clipboard":
                 ClipboardAPI.onReceive(this, context, intent);
+                break;
+            case "Notification":
+                NotificationAPI.onReceiveShowNotification(this, context, intent);
+                break;
+            case "NotificationAction":
+                NotificationAPI.onReceiveAction(context, intent);
+                break;
+            case "NotificationChannel":
+                NotificationAPI.onReceiveChannel(this, context, intent);
+                break;
+            case "NotificationRemove":
+                NotificationAPI.onReceiveRemoveNotification(this, context, intent);
+                break;
+            case "NotificationReply":
+                NotificationAPI.onReceiveReplyToNotification(context, intent);
                 break;
             case "Toast":
                 ToastAPI.onReceive(this, context, intent);
