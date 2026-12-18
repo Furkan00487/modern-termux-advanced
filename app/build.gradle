@@ -75,8 +75,8 @@ android {
     defaultConfig {
         minSdkVersion providers.gradleProperty("minSdkVersion").get().toInteger()
         targetSdkVersion providers.gradleProperty("targetSdkVersion").get().toInteger()
-        versionCode 203
-        versionName "0.136.0"
+        versionCode 204
+        versionName "0.136.1-opt.1"
 
         if (appVersionName) versionName = appVersionName
         validateVersionName(versionName)
