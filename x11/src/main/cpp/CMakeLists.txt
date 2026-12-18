@@ -77,6 +77,11 @@ foreach (option ${test_compile_options})
 endforeach ()
 set(CMAKE_REQUIRED_QUIET ${CMAKE_REQUIRED_QUIET_OLD})
 
+add_compile_options(
+        "$<$<COMPILE_LANGUAGE:C,CXX>:-O3;-flto=thin;-ffunction-sections;-fdata-sections;-fvisibility=hidden>"
+        "$<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>")
+add_link_options("-flto=thin" "-Wl,--gc-sections" "-Wl,--icf=safe" "-Wl,-O2")
+
 foreach(project xorgproto fontenc md pixman tirpc xshmfence Xdmcp Xau Xfont2 xkbcomp xserver)
     include(recipes/${project}.cmake)
 endforeach()
