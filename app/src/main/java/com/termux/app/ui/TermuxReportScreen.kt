@@ -109,6 +109,7 @@ internal fun parseReportSections(markdown: String, fallbackTitle: String): List<
                     currentTitle = fallbackTitle
                     continue
                 }
+
                 trimmed.startsWith("## ") -> {
                     flushSection()
                     currentTitle = trimmed.removePrefix("## ").trim().ifEmpty { fallbackTitle }

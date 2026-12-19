@@ -76,8 +76,8 @@ import com.termux.app.settings.screens.X11OutputScreen
 import com.termux.app.settings.screens.X11PointerScreen
 import com.termux.app.settings.screens.X11UserActionsScreen
 import com.termux.x11.X11PreferenceBridge
-import com.termux.x11.R as X11R
 import kotlinx.coroutines.launch
+import com.termux.x11.R as X11R
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -202,16 +202,24 @@ fun SettingsNavHost(
             onBack = ::handleBack,
             sceneStrategies = listOf(listDetailStrategy),
             transitionSpec = {
-                (slideInHorizontally(initialOffsetX = { it / 5 }, animationSpec = tween(260)) +
-                    fadeIn(animationSpec = tween(220))) togetherWith
-                    (slideOutHorizontally(targetOffsetX = { -it / 6 }, animationSpec = tween(220)) +
-                        fadeOut(animationSpec = tween(160)))
+                (
+                    slideInHorizontally(initialOffsetX = { it / 5 }, animationSpec = tween(260)) +
+                        fadeIn(animationSpec = tween(220))
+                    ) togetherWith
+                    (
+                        slideOutHorizontally(targetOffsetX = { -it / 6 }, animationSpec = tween(220)) +
+                            fadeOut(animationSpec = tween(160))
+                        )
             },
             popTransitionSpec = {
-                (slideInHorizontally(initialOffsetX = { -it / 6 }, animationSpec = tween(240)) +
-                    fadeIn(animationSpec = tween(200))) togetherWith
-                    (slideOutHorizontally(targetOffsetX = { it / 5 }, animationSpec = tween(220)) +
-                        fadeOut(animationSpec = tween(160)))
+                (
+                    slideInHorizontally(initialOffsetX = { -it / 6 }, animationSpec = tween(240)) +
+                        fadeIn(animationSpec = tween(200))
+                    ) togetherWith
+                    (
+                        slideOutHorizontally(targetOffsetX = { it / 5 }, animationSpec = tween(220)) +
+                            fadeOut(animationSpec = tween(160))
+                        )
             },
             predictivePopTransitionSpec = {
                 (slideInHorizontally(initialOffsetX = { -it / 6 }) + fadeIn()) togetherWith

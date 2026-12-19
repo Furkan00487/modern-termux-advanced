@@ -214,8 +214,10 @@ class TermuxReportActivity : AppCompatActivity() {
         val filePath = loaded.reportSaveFilePath ?: return
         val extRoot = Environment.getExternalStorageDirectory().absolutePath
         val needsStoragePermission =
-            (FileUtils.isPathInDirPath(filePath, extRoot, true) ||
-                FileUtils.isPathInDirPath(filePath, "/sdcard", true)) &&
+            (
+                FileUtils.isPathInDirPath(filePath, extRoot, true) ||
+                    FileUtils.isPathInDirPath(filePath, "/sdcard", true)
+                ) &&
                 !PermissionUtils.checkPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
         if (needsStoragePermission) {

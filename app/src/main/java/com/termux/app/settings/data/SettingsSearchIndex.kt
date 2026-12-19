@@ -63,8 +63,11 @@ object SettingsSearchIndex {
                 key = "terminal_view_key_logging_enabled",
                 title = context.getString(R.string.termux_terminal_view_key_logging_enabled_title),
                 summary = context.getString(
-                    if (termux.terminalViewKeyLogging) R.string.termux_terminal_view_key_logging_enabled_on
-                    else R.string.termux_terminal_view_key_logging_enabled_off,
+                    if (termux.terminalViewKeyLogging) {
+                        R.string.termux_terminal_view_key_logging_enabled_on
+                    } else {
+                        R.string.termux_terminal_view_key_logging_enabled_off
+                    },
                 ),
                 section = SettingsSection.TERMUX,
                 categoryTitle = termuxDebugCat,
@@ -79,8 +82,11 @@ object SettingsSearchIndex {
                 key = "plugin_error_notifications_enabled",
                 title = context.getString(R.string.termux_plugin_error_notifications_enabled_title),
                 summary = context.getString(
-                    if (termux.pluginErrorNotifications) R.string.termux_plugin_error_notifications_enabled_on
-                    else R.string.termux_plugin_error_notifications_enabled_off,
+                    if (termux.pluginErrorNotifications) {
+                        R.string.termux_plugin_error_notifications_enabled_on
+                    } else {
+                        R.string.termux_plugin_error_notifications_enabled_off
+                    },
                 ),
                 section = SettingsSection.TERMUX,
                 categoryTitle = termuxDebugCat,
@@ -95,8 +101,11 @@ object SettingsSearchIndex {
                 key = "crash_report_notifications_enabled",
                 title = context.getString(R.string.termux_crash_report_notifications_enabled_title),
                 summary = context.getString(
-                    if (termux.crashReportNotifications) R.string.termux_crash_report_notifications_enabled_on
-                    else R.string.termux_crash_report_notifications_enabled_off,
+                    if (termux.crashReportNotifications) {
+                        R.string.termux_crash_report_notifications_enabled_on
+                    } else {
+                        R.string.termux_crash_report_notifications_enabled_off
+                    },
                 ),
                 section = SettingsSection.TERMUX,
                 categoryTitle = termuxDebugCat,
@@ -111,8 +120,11 @@ object SettingsSearchIndex {
                 key = "soft_keyboard_enabled",
                 title = context.getString(R.string.termux_soft_keyboard_enabled_title),
                 summary = context.getString(
-                    if (termux.softKeyboardEnabled) R.string.termux_soft_keyboard_enabled_on
-                    else R.string.termux_soft_keyboard_enabled_off,
+                    if (termux.softKeyboardEnabled) {
+                        R.string.termux_soft_keyboard_enabled_on
+                    } else {
+                        R.string.termux_soft_keyboard_enabled_off
+                    },
                 ),
                 section = SettingsSection.TERMUX,
                 categoryTitle = termuxIoCat,
@@ -127,8 +139,11 @@ object SettingsSearchIndex {
                 key = "soft_keyboard_enabled_only_if_no_hardware",
                 title = context.getString(R.string.termux_soft_keyboard_enabled_only_if_no_hardware_title),
                 summary = context.getString(
-                    if (termux.softKeyboardOnlyIfNoHardware) R.string.termux_soft_keyboard_enabled_only_if_no_hardware_on
-                    else R.string.termux_soft_keyboard_enabled_only_if_no_hardware_off,
+                    if (termux.softKeyboardOnlyIfNoHardware) {
+                        R.string.termux_soft_keyboard_enabled_only_if_no_hardware_on
+                    } else {
+                        R.string.termux_soft_keyboard_enabled_only_if_no_hardware_off
+                    },
                 ),
                 section = SettingsSection.TERMUX,
                 categoryTitle = termuxIoCat,
@@ -143,8 +158,11 @@ object SettingsSearchIndex {
                 key = "terminal_margin_adjustment",
                 title = context.getString(R.string.termux_terminal_view_terminal_margin_adjustment_title),
                 summary = context.getString(
-                    if (termux.terminalMarginAdjustment) R.string.termux_terminal_view_terminal_margin_adjustment_on
-                    else R.string.termux_terminal_view_terminal_margin_adjustment_off,
+                    if (termux.terminalMarginAdjustment) {
+                        R.string.termux_terminal_view_terminal_margin_adjustment_on
+                    } else {
+                        R.string.termux_terminal_view_terminal_margin_adjustment_off
+                    },
                 ),
                 section = SettingsSection.TERMUX,
                 categoryTitle = termuxViewCat,

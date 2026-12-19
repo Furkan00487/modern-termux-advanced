@@ -13,7 +13,6 @@ import com.termux.app.activities.SettingsActivity
 import com.termux.app.activities.SettingsSection
 import com.termux.app.settings.navigation.SettingsNavHost
 import com.termux.app.settings.theme.ModernTermuxTheme
-import com.termux.x11.R as X11R
 import com.termux.x11.X11PreferenceBridge
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -21,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import com.termux.x11.R as X11R
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsNavHostTest {

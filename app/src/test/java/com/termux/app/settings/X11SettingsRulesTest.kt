@@ -139,46 +139,76 @@ class X11SettingsRulesTest {
     @Test
     fun floatingKeyboardDragIgnoresStaleSavedRatiosAndClampsCurrentCoordinates() {
         val whileDragging = MainActivity.resolveFloatingKeyboardPosition(
-            /* dragging = */ true,
-            /* currentX = */ 448f,
-            /* currentY = */ 1252f,
-            /* ratioX = */ 0.8f,
-            /* ratioY = */ 0.35f,
-            /* minX = */ 0f,
-            /* maxX = */ 936f,
-            /* minY = */ 0f,
-            /* restMaxY = */ 2000f,
-            /* clampMaxY = */ 1400f
+            /* dragging = */
+            true,
+            /* currentX = */
+            448f,
+            /* currentY = */
+            1252f,
+            /* ratioX = */
+            0.8f,
+            /* ratioY = */
+            0.35f,
+            /* minX = */
+            0f,
+            /* maxX = */
+            936f,
+            /* minY = */
+            0f,
+            /* restMaxY = */
+            2000f,
+            /* clampMaxY = */
+            1400f,
         )
         assertEquals(448f, whileDragging.x, 0.0001f)
         assertEquals(1252f, whileDragging.y, 0.0001f)
 
         val clampedWhileDragging = MainActivity.resolveFloatingKeyboardPosition(
-            /* dragging = */ true,
-            /* currentX = */ 1200f,
-            /* currentY = */ -20f,
-            /* ratioX = */ 0.5f,
-            /* ratioY = */ 0.5f,
-            /* minX = */ 0f,
-            /* maxX = */ 936f,
-            /* minY = */ 0f,
-            /* restMaxY = */ 2000f,
-            /* clampMaxY = */ 1400f
+            /* dragging = */
+            true,
+            /* currentX = */
+            1200f,
+            /* currentY = */
+            -20f,
+            /* ratioX = */
+            0.5f,
+            /* ratioY = */
+            0.5f,
+            /* minX = */
+            0f,
+            /* maxX = */
+            936f,
+            /* minY = */
+            0f,
+            /* restMaxY = */
+            2000f,
+            /* clampMaxY = */
+            1400f,
         )
         assertEquals(936f, clampedWhileDragging.x, 0.0001f)
         assertEquals(0f, clampedWhileDragging.y, 0.0001f)
 
         val restoredWhenIdle = MainActivity.resolveFloatingKeyboardPosition(
-            /* dragging = */ false,
-            /* currentX = */ 448f,
-            /* currentY = */ 1252f,
-            /* ratioX = */ 0.5f,
-            /* ratioY = */ 0.5f,
-            /* minX = */ 0f,
-            /* maxX = */ 1000f,
-            /* minY = */ 0f,
-            /* restMaxY = */ 2000f,
-            /* clampMaxY = */ 1400f
+            /* dragging = */
+            false,
+            /* currentX = */
+            448f,
+            /* currentY = */
+            1252f,
+            /* ratioX = */
+            0.5f,
+            /* ratioY = */
+            0.5f,
+            /* minX = */
+            0f,
+            /* maxX = */
+            1000f,
+            /* minY = */
+            0f,
+            /* restMaxY = */
+            2000f,
+            /* clampMaxY = */
+            1400f,
         )
         assertEquals(500f, restoredWhenIdle.x, 0.0001f)
         assertEquals(1000f, restoredWhenIdle.y, 0.0001f)

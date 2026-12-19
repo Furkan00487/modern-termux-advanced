@@ -19,13 +19,16 @@ android {
         externalNativeBuild {
             ndkBuild {
                 cFlags.addAll(
-                    listOf("-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections")
+                    listOf("-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections"),
                 )
             }
         }
 
         ndk {
             abiFilters.add("arm64-v8a")
+            if (System.getenv("TERMUX_BASELINE_PROFILE_X86_64") == "1") {
+                abiFilters.add("x86_64")
+            }
         }
     }
 
@@ -34,7 +37,7 @@ android {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }
@@ -74,7 +77,7 @@ dependencies {
     testImplementation(libs.junit)
 }
 
-val sourceJar by tasks.registering(Jar::class) {
+val sourceJar = tasks.register<Jar>("sourceJar") {
     from(files("src/main/java"))
     archiveClassifier.set("sources")
 }

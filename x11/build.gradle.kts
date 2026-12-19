@@ -1,5 +1,5 @@
-import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
+import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
     alias(libs.plugins.android.library)
@@ -7,7 +7,7 @@ plugins {
 
 apply(from = "version.gradle.kts")
 
-val termuxX11VersionName: String by extra
+val termuxX11VersionName = extra["termuxX11VersionName"] as String
 val hostApplicationId = "com.termux"
 
 android {
@@ -33,6 +33,9 @@ android {
         externalNativeBuild {
             cmake {
                 abiFilters.add("arm64-v8a")
+                if (System.getenv("TERMUX_BASELINE_PROFILE_X86_64") == "1") {
+                    abiFilters.add("x86_64")
+                }
             }
         }
     }
@@ -92,7 +95,7 @@ dependencies {
     compileOnly(
         files(layout.buildDirectory.file("intermediates/stub_jar/stub.jar")) {
             builtBy(jarStubTask)
-        }
+        },
     )
 }
 
@@ -101,7 +104,7 @@ data class PrefEntry(
     val key: String,
     val defaultValue: String,
     val entries: String = "",
-    val values: String = ""
+    val values: String = "",
 )
 
 val generatePrefs = tasks.register("generatePrefs") {
@@ -122,8 +125,10 @@ val generatePrefs = tasks.register("generatePrefs") {
             when {
                 node.nodeName == "EditTextPreference" && node.getAttribute("app:key") != "extra_keys_config" ->
                     preferences += PrefEntry("String", node.getAttribute("app:key"), node.getAttribute("app:defaultValue"))
+
                 node.nodeName == "SeekBarPreference" ->
                     preferences += PrefEntry("Int", node.getAttribute("app:key"), node.getAttribute("app:defaultValue"))
+
                 node.nodeName == "ListPreference" -> {
                     val entries = node.getAttribute("app:entries")
                     val values = node.getAttribute("app:entryValues")
@@ -132,9 +137,10 @@ val generatePrefs = tasks.register("generatePrefs") {
                         key = node.getAttribute("app:key"),
                         defaultValue = node.getAttribute("app:defaultValue"),
                         entries = entries.substring(7),
-                        values = values.substring(7)
+                        values = values.substring(7),
                     )
                 }
+
                 node.nodeName == "SwitchPreferenceCompat" ->
                     preferences += PrefEntry("Boolean", node.getAttribute("app:key"), node.getAttribute("app:defaultValue"))
             }
@@ -155,8 +161,10 @@ val generatePrefs = tasks.register("generatePrefs") {
             when (pref.type) {
                 "Int", "Boolean" ->
                     sb.append("  public final ${pref.type}Preference ${pref.key} = new ${pref.type}Preference(\"${pref.key}\", ${pref.defaultValue});\n")
+
                 "String" ->
                     sb.append("  public final StringPreference ${pref.key} = new StringPreference(\"${pref.key}\", \"${pref.defaultValue}\");\n")
+
                 "List" ->
                     sb.append("  public final ${pref.type}Preference ${pref.key} = new ${pref.type}Preference(\"${pref.key}\", \"${pref.defaultValue}\", R.array.${pref.entries}, R.array.${pref.values});\n")
             }

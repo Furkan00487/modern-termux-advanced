@@ -227,17 +227,20 @@ internal fun buildExtraKeysConfigDescription(
                                 )
                             }
                         }
+
                         is StyleSpan -> when (span.style) {
                             Typeface.BOLD -> addStyle(
                                 style = SpanStyle(fontWeight = FontWeight.Bold),
                                 start = start,
                                 end = end,
                             )
+
                             Typeface.ITALIC -> addStyle(
                                 style = SpanStyle(fontStyle = FontStyle.Italic),
                                 start = start,
                                 end = end,
                             )
+
                             Typeface.BOLD_ITALIC -> addStyle(
                                 style = SpanStyle(
                                     fontWeight = FontWeight.Bold,
@@ -247,6 +250,7 @@ internal fun buildExtraKeysConfigDescription(
                                 end = end,
                             )
                         }
+
                         is UnderlineSpan -> addStyle(
                             style = SpanStyle(textDecoration = TextDecoration.Underline),
                             start = start,

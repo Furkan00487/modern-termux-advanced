@@ -47,11 +47,10 @@ class TermuxWebViewerActivity : AppCompatActivity() {
         private const val EXTRA_URL = "com.termux.app.webviewer.EXTRA_URL"
 
         @JvmStatic
-        fun createIntent(context: Context, title: String?, url: String): Intent =
-            Intent(context, TermuxWebViewerActivity::class.java).apply {
-                putExtra(EXTRA_TITLE, title)
-                putExtra(EXTRA_URL, url)
-            }
+        fun createIntent(context: Context, title: String?, url: String): Intent = Intent(context, TermuxWebViewerActivity::class.java).apply {
+            putExtra(EXTRA_TITLE, title)
+            putExtra(EXTRA_URL, url)
+        }
 
         @JvmStatic
         fun tryOpenExternalBrowserOnly(context: Context, url: String): Boolean {

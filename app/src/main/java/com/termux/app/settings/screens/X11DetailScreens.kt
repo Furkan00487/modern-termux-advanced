@@ -974,12 +974,18 @@ fun X11UserActionsScreen(
                         actionEntries.forEachIndexed { idx, (key, title, currentValue) ->
                             val icon = when (key) {
                                 "volumeUpAction" -> Icons.AutoMirrored.Rounded.VolumeUp
+
                                 "volumeDownAction" -> Icons.AutoMirrored.Rounded.VolumeDown
+
                                 "backButtonAction" -> Icons.AutoMirrored.Rounded.ArrowBack
+
                                 "notificationTapAction",
                                 "notificationButton0Action",
-                                "notificationButton1Action" -> Icons.Rounded.Notifications
+                                "notificationButton1Action",
+                                -> Icons.Rounded.Notifications
+
                                 "mediaKeysAction" -> Icons.Rounded.Speed
+
                                 else -> Icons.Rounded.Gesture
                             }
                             ExpressiveChoiceRow(

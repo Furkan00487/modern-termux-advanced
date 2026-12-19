@@ -1,9 +1,12 @@
+import org.gradle.api.logging.Logger
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.math.BigInteger
+import java.net.HttpURLConnection
 import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -18,13 +21,12 @@ import java.util.stream.Collectors
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import org.gradle.api.logging.Logger
-import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 // The packageVariant defines the bootstrap variant that will be included in the app APK.
@@ -48,6 +50,8 @@ extra["bootstrapMaxRelease"] = bootstrapMaxRelease
 val appVersionName = System.getenv("TERMUX_APP_VERSION_NAME") ?: ""
 val splitAPKsForDebugBuilds = System.getenv("TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS") ?: "1"
 val splitAPKsForReleaseBuilds = System.getenv("TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS") ?: "1"
+val includeX64 = System.getenv("TERMUX_BASELINE_PROFILE_X86_64") == "1"
+val targetAbis = if (includeX64) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a")
 
 android {
     namespace = "com.termux"
@@ -88,18 +92,20 @@ android {
         externalNativeBuild {
             ndkBuild {
                 cFlags.addAll(
-                    listOf("-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections")
+                    listOf("-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections"),
                 )
-                abiFilters.add("arm64-v8a")
+                abiFilters.addAll(targetAbis)
             }
         }
 
         splits {
             abi {
-                isEnable = ((gradle.startParameter.taskNames.any { it.contains("Debug") } && splitAPKsForDebugBuilds == "1") ||
-                    (gradle.startParameter.taskNames.any { it.contains("Release") } && splitAPKsForReleaseBuilds == "1"))
+                isEnable = (
+                    (gradle.startParameter.taskNames.any { it.contains("Debug") } && splitAPKsForDebugBuilds == "1") ||
+                        (gradle.startParameter.taskNames.any { it.contains("Release") } && splitAPKsForReleaseBuilds == "1")
+                    )
                 reset()
-                include("arm64-v8a")
+                include(*targetAbis.toTypedArray())
                 isUniversalApk = false
             }
         }
@@ -133,7 +139,7 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
 
@@ -175,11 +181,8 @@ android {
     }
 
     sourceSets {
-        getByName("debug") {
-            jniLibs.srcDir(layout.buildDirectory.dir("generated/modernApiJniLibs/debug").get().asFile)
-        }
-        getByName("release") {
-            jniLibs.srcDir(layout.buildDirectory.dir("generated/modernApiJniLibs/release").get().asFile)
+        matching { it.name in setOf("debug", "release", "nonMinifiedRelease", "benchmarkRelease") }.configureEach {
+            jniLibs.srcDir(layout.buildDirectory.dir("generated/modernApiJniLibs/$name").get().asFile)
         }
     }
 
@@ -195,40 +198,43 @@ android {
     }
 }
 
-listOf("debug", "release").forEach { variantName ->
+listOf("debug", "release", "nonMinifiedRelease", "benchmarkRelease").forEach { variantName ->
     val variantCap = variantName.replaceFirstChar {
         if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString()
     }
-    val outDir = layout.buildDirectory.dir("generated/modernApiJniLibs/$variantName/arm64-v8a")
-    val cxxDir = layout.buildDirectory.dir("intermediates/cxx/$variantCap")
+    val outBaseDir = layout.buildDirectory.dir("generated/modernApiJniLibs/$variantName")
+    val cxxVariantDir = if (variantName == "debug") "Debug" else "Release"
+    val cxxDir = layout.buildDirectory.dir("intermediates/cxx/$cxxVariantDir")
     val copyTask = tasks.register("package${variantCap}ModernApiExecutable") {
         dependsOn("externalNativeBuild$variantCap")
-        outputs.dir(outDir)
+        outputs.dir(outBaseDir)
         doLast {
             val cxxRoot = cxxDir.get().asFile
-            var found: Path? = null
-            if (cxxRoot.exists()) {
-                Files.walk(cxxRoot.toPath()).use { stream ->
-                    val allMatches = stream.filter { p ->
-                        p.fileName.toString() == "modern-termux-api" &&
-                            Files.isRegularFile(p) &&
-                            p.toString().contains("/arm64-v8a/")
-                    }.collect(Collectors.toList())
-                    found = allMatches.find { p -> p.toString().contains("/lib/arm64-v8a/") }
-                        ?: allMatches.find { p -> p.toString().contains("/obj/local/arm64-v8a/") }
-                        ?: allMatches.firstOrNull()
+            for (abi in targetAbis) {
+                var found: Path? = null
+                if (cxxRoot.exists()) {
+                    Files.walk(cxxRoot.toPath()).use { stream ->
+                        val allMatches = stream.filter { p ->
+                            p.fileName.toString() == "modern-termux-api" &&
+                                Files.isRegularFile(p) &&
+                                p.toString().contains("/$abi/")
+                        }.collect(Collectors.toList())
+                        found = allMatches.find { p -> p.toString().contains("/lib/$abi/") }
+                            ?: allMatches.find { p -> p.toString().contains("/obj/local/$abi/") }
+                            ?: allMatches.firstOrNull()
+                    }
                 }
+                val matchedPath = found
+                    ?: throw GradleException("Built modern-termux-api executable for $abi not found under $cxxRoot")
+                val destDir = File(outBaseDir.get().asFile, abi)
+                destDir.mkdirs()
+                val destFile = File(destDir, "libmodern-termux-api.so")
+                Files.copy(
+                    matchedPath,
+                    destFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             }
-            val matchedPath = found
-                ?: throw GradleException("Built modern-termux-api executable not found under $cxxRoot")
-            val destDir = outDir.get().asFile
-            destDir.mkdirs()
-            val destFile = File(destDir, "libmodern-termux-api.so")
-            Files.copy(
-                matchedPath,
-                destFile.toPath(),
-                StandardCopyOption.REPLACE_EXISTING
-            )
         }
     }
     tasks.matching { it.name == "merge${variantCap}JniLibFolders" || it.name == "merge${variantCap}NativeLibs" }
@@ -263,6 +269,7 @@ dependencies {
     implementation(libs.androidx.compose.material3.adaptive.navigation3)
     implementation(libs.androidx.navigationevent)
     implementation(libs.androidx.navigationevent.compose)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.kotlinx.serialization.core)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
@@ -275,6 +282,7 @@ dependencies {
     implementation(project(":terminal-view"))
     implementation(project(":termux-shared"))
     implementation(project(":x11"))
+    baselineProfile(project(":baselineprofile"))
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
@@ -528,8 +536,9 @@ fun downloadBootstrap(appProjectDir: File, buildLogger: Logger, arch: String, ex
     buildLogger.quiet("Downloading $remoteUrl ...")
 
     file.parentFile.mkdirs()
-    val connection = URI(remoteUrl).toURL().openConnection()
-    connection.setInstanceFollowRedirects(true)
+    val connection = (URI(remoteUrl).toURL().openConnection() as HttpURLConnection).apply {
+        instanceFollowRedirects = true
+    }
     digest.reset()
     DigestInputStream(connection.getInputStream(), digest).use { digestStream ->
         BufferedOutputStream(FileOutputStream(file)).use { out ->
@@ -565,11 +574,16 @@ val downloadBootstraps = tasks.register("downloadBootstraps") {
             "apt-android-7" -> {
                 val version = "2026.02.12-r1%2Bapt.android-7"
                 downloadBootstrap(appProjectDir, buildLogger, "aarch64", "ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3", version)
+                if (includeX64) {
+                    downloadBootstrap(appProjectDir, buildLogger, "x86_64", "b7fd0f2e3a4de534be3144f9f91acc768630fc463eaf134ab2e64c545e834f7a", version)
+                }
             }
+
             "apt-android-5" -> {
                 val version = "2022.04.28-r6%2B$configuredPackageVariant"
                 downloadBootstrap(appProjectDir, buildLogger, "aarch64", "913609d439415c828c5640be1b0561467e539cb1c7080662decaaca2fb4820e7", version)
             }
+
             else -> throw GradleException("Unsupported TERMUX_PACKAGE_VARIANT \"$configuredPackageVariant\"")
         }
     }

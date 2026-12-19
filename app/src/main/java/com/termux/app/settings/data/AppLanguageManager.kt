@@ -56,8 +56,7 @@ object AppLanguageManager {
     fun isTurkishLocale(context: Context?): Boolean = isTurkishLocale(context, null)
 
     @JvmStatic
-    fun isTurkishLocale(context: Context?, explicitTag: String?): Boolean =
-        resolveEffectiveLanguageTag(context, null, explicitTag).equals(TAG_TURKISH, ignoreCase = true)
+    fun isTurkishLocale(context: Context?, explicitTag: String?): Boolean = resolveEffectiveLanguageTag(context, null, explicitTag).equals(TAG_TURKISH, ignoreCase = true)
 
     @JvmStatic
     fun resolveEffectiveLanguageTag(

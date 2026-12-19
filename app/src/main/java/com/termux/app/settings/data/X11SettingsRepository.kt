@@ -8,17 +8,17 @@ import android.content.IntentFilter
 import android.content.res.Resources
 import android.os.Build
 import android.view.Display
-import com.termux.x11.BuildConfig as X11BuildConfig
 import com.termux.x11.LorieApp
 import com.termux.x11.LoriePreferences
 import com.termux.x11.Prefs
-import com.termux.x11.R as X11R
 import com.termux.x11.X11PreferenceBridge
 import com.termux.x11.utils.TermuxX11ExtraKeys
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.roundToInt
+import com.termux.x11.BuildConfig as X11BuildConfig
+import com.termux.x11.R as X11R
 
 /**
  * Pure validation and conditional visibility/enablement rules for X11 preferences,
@@ -32,17 +32,14 @@ object X11SettingsRules {
     const val EKBAR_OPACITY_MIN = 1
     const val EKBAR_OPACITY_MAX = 100
 
-    fun snapDisplayScale(rawValue: Int): Int =
-        ((rawValue / 10.0f).roundToInt() * 10).coerceIn(DISPLAY_SCALE_MIN, DISPLAY_SCALE_MAX)
+    fun snapDisplayScale(rawValue: Int): Int = ((rawValue / 10.0f).roundToInt() * 10).coerceIn(DISPLAY_SCALE_MIN, DISPLAY_SCALE_MAX)
 
     fun isDisplayScaleVisible(displayResolutionMode: String): Boolean = displayResolutionMode == "scaled"
     fun isDisplayExactVisible(displayResolutionMode: String): Boolean = displayResolutionMode == "exact"
     fun isDisplayCustomVisible(displayResolutionMode: String): Boolean = displayResolutionMode == "custom"
-    fun isDisplayStretchEnabled(displayResolutionMode: String): Boolean =
-        displayResolutionMode == "exact" || displayResolutionMode == "custom"
+    fun isDisplayStretchEnabled(displayResolutionMode: String): Boolean = displayResolutionMode == "exact" || displayResolutionMode == "custom"
 
-    fun isScaleTouchpadEnabled(touchMode: String, displayResolutionMode: String): Boolean =
-        touchMode == "1" && displayResolutionMode != "native"
+    fun isScaleTouchpadEnabled(touchMode: String, displayResolutionMode: String): Boolean = touchMode == "1" && displayResolutionMode != "native"
 
     fun isMouseHelperEnabled(touchMode: String): Boolean = touchMode == "1"
 
@@ -151,8 +148,7 @@ data class X11SettingsUiState(
     val hasScreenIdleConflict: Boolean get() =
         X11SettingsRules.hasScreenIdleTimeoutConflict(screenIdleTimeout, systemTimeoutMs)
 
-    fun labelForChoice(key: String, currentValue: String): String =
-        choiceOptionsByKey[key]?.firstOrNull { it.value == currentValue }?.label ?: currentValue
+    fun labelForChoice(key: String, currentValue: String): String = choiceOptionsByKey[key]?.firstOrNull { it.value == currentValue }?.label ?: currentValue
 }
 
 class X11SettingsRepository(
@@ -228,10 +224,12 @@ class X11SettingsRepository(
                                 X11R.string.lorie_no_action_with_default,
                                 localizedContext.getString(X11R.string.lorie_default_action_volume),
                             )
+
                             "mediaKeysAction" -> localizedContext.getString(
                                 X11R.string.lorie_no_action_with_default,
                                 localizedContext.getString(X11R.string.lorie_default_action_media),
                             )
+
                             else -> label
                         }
                     }

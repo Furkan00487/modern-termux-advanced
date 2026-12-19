@@ -15,7 +15,6 @@ import com.termux.app.settings.components.ExtraKeysConfigDialog
 import com.termux.app.settings.components.buildExtraKeysConfigDescription
 import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.shared.termux.TermuxConstants
-import com.termux.x11.R as X11R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import com.termux.x11.R as X11R
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsDialogsTest {

@@ -43,7 +43,7 @@ buildscript {
                 "com.google.guava:guava:33.8.0-jre",
                 "org.apache.httpcomponents:httpclient:4.5.14",
                 "org.apache.httpcomponents:httpmime:4.5.14",
-                "org.apache.httpcomponents:httpcore:4.4.16"
+                "org.apache.httpcomponents:httpcore:4.4.16",
             )
         }
     }
@@ -52,17 +52,43 @@ buildscript {
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
+    alias(libs.plugins.android.test) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.androidx.baselineprofile) apply false
+    alias(libs.plugins.spotless)
+}
+
+spotless {
+    kotlin {
+        target("**/*.kt")
+        targetExclude("**/build/**/*.kt", "**/.gradle/**/*.kt")
+        ktlint(libs.versions.ktlint.get()).editorConfigOverride(
+            mapOf(
+                "ktlint_standard_no-wildcard-imports" to "disabled",
+                "ktlint_standard_function-naming" to "disabled",
+                "ktlint_standard_filename" to "disabled",
+            ),
+        )
+    }
+    kotlinGradle {
+        target("**/*.kts")
+        targetExclude("**/build/**/*.kts", "**/.gradle/**/*.kts")
+        ktlint(libs.versions.ktlint.get()).editorConfigOverride(
+            mapOf(
+                "ktlint_standard_max-line-length" to "disabled",
+            ),
+        )
+    }
 }
 
 val forcedProjectDeps = listOf(
     libs.bouncycastle.bcprov.get().toString(),
     libs.bouncycastle.bcpkix.get().toString(),
-    libs.netty.codec.get().toString(),
+    libs.netty.codec.asProvider().get().toString(),
     libs.netty.codec.http.get().toString(),
     libs.netty.codec.http2.get().toString(),
-    libs.netty.handler.get().toString(),
+    libs.netty.handler.asProvider().get().toString(),
     libs.netty.handler.proxy.get().toString(),
     libs.jose4j.get().toString(),
     libs.jdom2.get().toString(),
@@ -73,7 +99,7 @@ val forcedProjectDeps = listOf(
     libs.guava.android.get().toString(),
     libs.httpclient.get().toString(),
     libs.httpmime.get().toString(),
-    libs.httpcore.get().toString()
+    libs.httpcore.get().toString(),
 )
 
 allprojects {
@@ -92,6 +118,6 @@ allprojects {
     }
 }
 
-tasks.register<Delete>("clean") {
+tasks.named<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

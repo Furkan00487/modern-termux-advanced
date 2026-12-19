@@ -569,15 +569,15 @@ fun KillSessionConfirmationDialog(
             }
         },
         dismissButton = {
-                TextButton(
-                    onClick = onDismiss,
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.testTag("kill_session_cancel_button"),
-                ) {
-                    Text(text = stringResource(android.R.string.cancel))
-                }
-            },
-        )
+            TextButton(
+                onClick = onDismiss,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.testTag("kill_session_cancel_button"),
+            ) {
+                Text(text = stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }
 
 enum class TerminalMenuAction {
@@ -737,6 +737,7 @@ fun TerminalMoreMenuDialog(
                                     }
                                 }
                             }
+
                             row.isKeepScreenOnToggle -> {
                                 Row(
                                     modifier = Modifier
@@ -773,6 +774,7 @@ fun TerminalMoreMenuDialog(
                                     )
                                 }
                             }
+
                             else -> {
                                 Row(
                                     modifier = Modifier
