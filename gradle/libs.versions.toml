@@ -49,6 +49,7 @@ commons-lang3 = "3.22.0"
 xz = "1.13"
 httpclient = "4.5.14"
 httpcore = "4.4.16"
+wire-runtime = "6.4.7"
 
 [libraries]
 # AndroidX
@@ -121,6 +122,8 @@ xz = { module = "org.tukaani:xz", version.ref = "xz" }
 httpclient = { module = "org.apache.httpcomponents:httpclient", version.ref = "httpclient" }
 httpmime = { module = "org.apache.httpcomponents:httpmime", version.ref = "httpclient" }
 httpcore = { module = "org.apache.httpcomponents:httpcore", version.ref = "httpcore" }
+wire-runtime = { module = "com.squareup.wire:wire-runtime", version.ref = "wire-runtime" }
+wire-runtime-jvm = { module = "com.squareup.wire:wire-runtime-jvm", version.ref = "wire-runtime" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
