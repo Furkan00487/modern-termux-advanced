@@ -31,6 +31,9 @@
     <string name="bootstrap_error_body">&TERMUX_APP_NAME; başlangıç paketlerini yükleyemedi.</string>
     <string name="bootstrap_error_abort">Durdur</string>
     <string name="bootstrap_error_try_again">Yeniden dene</string>
+    <string name="bootstrap_technical_details">Teknik detaylar</string>
+    <string name="bootstrap_error_summary_check_details">Ayrıntılı bilgi için aşağıdaki teknik detayları açabilirsiniz.</string>
+    <string name="msg_bootstrap_details_copied">Detaylar panoya kopyalandı</string>
     <string name="bootstrap_error_apk_bootstrap_variant_min_sdk_incompatible">Mevcut yüklü &TERMUX_APP_NAME; uygulamasının %1$s bootstrap varyantı, cihazın Android %2$s (sdk `%3$d`) sürümü ile uyumlu değildir; minimum Android %4$s (sdk `%5$d`) gerektirir.
         \n\nLütfen &TERMUX_APP_NAME; uygulamasını kaldırıp doğru APK varyantını yükleyin.</string>
     <string name="bootstrap_error_apk_bootstrap_variant_max_sdk_incompatible">Mevcut yüklü &TERMUX_APP_NAME; uygulamasının %1$s bootstrap varyantı, cihazın Android %2$s (sdk `%3$d`) sürümü ile uyumlu değildir; maksimum Android %4$s (sdk `%5$d`) gerektirir.

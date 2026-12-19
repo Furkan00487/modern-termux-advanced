@@ -1,22 +1,19 @@
 package com.termux.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Environment;
 import android.system.Os;
 import android.util.Pair;
-import android.view.Gravity;
-import android.view.WindowManager;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.TextView;
+
+import androidx.compose.ui.platform.ComposeView;
 
 import com.termux.BuildConfig;
 import com.termux.R;
 import com.termux.app.settings.data.AppLanguageManager;
+import com.termux.app.ui.TermuxTerminalDialogHost;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.settings.preferences.SharedPreferenceUtils;
 import com.termux.shared.shell.command.ExecutionCommand;
@@ -24,7 +21,6 @@ import com.termux.shared.shell.command.runner.app.AppShell;
 import com.termux.shared.termux.TermuxBootstrap;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.file.TermuxFileUtils;
-import com.termux.shared.interact.MessageDialogUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.markdown.MarkdownUtils;
 import com.termux.shared.errors.Error;
@@ -45,8 +41,11 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+
+import kotlin.Unit;
 
 import static com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR;
 import static com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR_PATH;
@@ -1071,9 +1070,10 @@ public final class TermuxInstaller {
             Logger.logError(LOG_TAG, "isFilesDirectoryAccessible: " + isFilesDirectoryAccessible);
             Logger.logError(LOG_TAG, bootstrapErrorMessage);
             sendBootstrapCrashReportNotification(activity, bootstrapErrorMessage);
-            MessageDialogUtils.exitAppWithErrorMessage(activity,
+            showBootstrapFatalDialog(activity,
                 activity.getString(R.string.bootstrap_error_title),
-                bootstrapErrorMessage);
+                bootstrapErrorMessage,
+                true);
             return;
         }
 
@@ -1088,9 +1088,10 @@ public final class TermuxInstaller {
 
             Logger.logError(LOG_TAG, bootstrapErrorMessage);
             sendBootstrapCrashReportNotification(activity, bootstrapErrorMessage);
-            MessageDialogUtils.showMessage(activity,
+            showBootstrapFatalDialog(activity,
                 activity.getString(R.string.bootstrap_error_title),
-                bootstrapErrorMessage, null);
+                bootstrapErrorMessage,
+                false);
             return;
         }
 
@@ -1111,7 +1112,7 @@ public final class TermuxInstaller {
                 int currentVersionCode = BuildConfig.VERSION_CODE;
 
                 if (lastVersionCode < currentVersionCode) {
-                    final AlertDialog updateProgress = showProgressDialog(activity, activity.getString(R.string.bootstrap_updater_body));
+                    showProgressDialog(activity, activity.getString(R.string.bootstrap_updater_body));
                     new Thread() {
                         @Override
                         public void run() {
@@ -1124,10 +1125,7 @@ public final class TermuxInstaller {
                                 Logger.logStackTraceWithMessage(LOG_TAG, "Error updating bootstrap components", e);
                             } finally {
                                 activity.runOnUiThread(() -> {
-                                    try {
-                                        updateProgress.dismiss();
-                                    } catch (RuntimeException ignored) {
-                                    }
+                                    hideProgressDialog(activity);
                                     whenDone.run();
                                 });
                             }
@@ -1145,7 +1143,8 @@ public final class TermuxInstaller {
             Logger.logInfo(LOG_TAG, "The termux prefix directory \"" + TERMUX_PREFIX_DIR_PATH + "\" does not exist but another file exists at its destination.");
         }
 
-        final AlertDialog progress = showProgressDialog(activity, activity.getString(R.string.bootstrap_installer_body));
+        final AtomicBoolean errorDialogShown = new AtomicBoolean(false);
+        showProgressDialog(activity, activity.getString(R.string.bootstrap_installer_body));
         new Thread() {
             @Override
             public void run() {
@@ -1157,6 +1156,7 @@ public final class TermuxInstaller {
                     // Delete prefix staging directory or any file at its destination
                     error = FileUtils.deleteFile("termux prefix staging directory", TERMUX_STAGING_PREFIX_DIR_PATH, true);
                     if (error != null) {
+                        errorDialogShown.set(true);
                         showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
                         return;
                     }
@@ -1164,6 +1164,7 @@ public final class TermuxInstaller {
                     // Delete prefix directory or any file at its destination
                     error = FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true);
                     if (error != null) {
+                        errorDialogShown.set(true);
                         showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
                         return;
                     }
@@ -1171,6 +1172,7 @@ public final class TermuxInstaller {
                     // Create prefix staging directory if it does not already exist and set required permissions
                     error = TermuxFileUtils.isTermuxPrefixStagingDirectoryAccessible(true, true);
                     if (error != null) {
+                        errorDialogShown.set(true);
                         showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
                         return;
                     }
@@ -1178,6 +1180,7 @@ public final class TermuxInstaller {
                     // Create prefix directory if it does not already exist and set required permissions
                     error = TermuxFileUtils.isTermuxPrefixDirectoryAccessible(true, true);
                     if (error != null) {
+                        errorDialogShown.set(true);
                         showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
                         return;
                     }
@@ -1204,6 +1207,7 @@ public final class TermuxInstaller {
 
                                     error = ensureDirectoryExists(new File(newPath).getParentFile());
                                     if (error != null) {
+                                        errorDialogShown.set(true);
                                         showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
                                         return;
                                     }
@@ -1223,6 +1227,7 @@ public final class TermuxInstaller {
 
                                 error = ensureDirectoryExists(isDirectory ? targetFile : targetFile.getParentFile());
                                 if (error != null) {
+                                    errorDialogShown.set(true);
                                     showBootstrapErrorDialog(activity, whenDone, Error.getErrorMarkdownString(error));
                                     return;
                                 }
@@ -1274,6 +1279,7 @@ public final class TermuxInstaller {
                         AppShell appShell = AppShell.execute(activity, executionCommand, null, new TermuxShellEnvironment(), null, true);
                         if (appShell == null || !executionCommand.isSuccessful() || executionCommand.resultData.exitCode != 0) {
                             // Generate debug report before deleting broken prefix directory to get `stat` info at time of failure.
+                            errorDialogShown.set(true);
                             showBootstrapErrorDialog(activity, whenDone, MarkdownUtils.getMarkdownCodeForString(executionCommand.toString(), true));
 
                             // Delete prefix directory as otherwise when app is restarted, the broken prefix directory would be used and logged into.
@@ -1300,16 +1306,13 @@ public final class TermuxInstaller {
                     activity.runOnUiThread(whenDone);
 
                 } catch (final Exception e) {
+                    errorDialogShown.set(true);
                     showBootstrapErrorDialog(activity, whenDone, Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(e)));
 
                 } finally {
-                    activity.runOnUiThread(() -> {
-                        try {
-                            progress.dismiss();
-                        } catch (RuntimeException e) {
-                            // Activity already dismissed - ignore.
-                        }
-                    });
+                    if (!errorDialogShown.get()) {
+                        activity.runOnUiThread(() -> hideProgressDialog(activity));
+                    }
                 }
             }
         }.start();
@@ -1327,9 +1330,10 @@ public final class TermuxInstaller {
                     minSdk);
             Logger.logError(LOG_TAG, bootstrapErrorMessage);
             sendBootstrapCrashReportNotification(activity, bootstrapErrorMessage);
-            MessageDialogUtils.exitAppWithErrorMessage(activity,
+            showBootstrapFatalDialog(activity,
                     activity.getString(R.string.bootstrap_error_title),
-                    bootstrapErrorMessage);
+                    bootstrapErrorMessage,
+                    true);
             return false;
         }
 
@@ -1342,9 +1346,10 @@ public final class TermuxInstaller {
                     maxSdk);
             Logger.logError(LOG_TAG, bootstrapErrorMessage);
             sendBootstrapCrashReportNotification(activity, bootstrapErrorMessage);
-            MessageDialogUtils.exitAppWithErrorMessage(activity,
+            showBootstrapFatalDialog(activity,
                     activity.getString(R.string.bootstrap_error_title),
-                    bootstrapErrorMessage);
+                    bootstrapErrorMessage,
+                    true);
             return false;
         }
 
@@ -1359,17 +1364,59 @@ public final class TermuxInstaller {
 
         activity.runOnUiThread(() -> {
             try {
-                new AlertDialog.Builder(activity).setTitle(R.string.bootstrap_error_title).setMessage(R.string.bootstrap_error_body)
-                    .setNegativeButton(R.string.bootstrap_error_abort, (dialog, which) -> {
-                        dialog.dismiss();
-                        activity.finish();
-                    })
-                    .setPositiveButton(R.string.bootstrap_error_try_again, (dialog, which) -> {
-                        dialog.dismiss();
+                final ComposeView composeView = activity.findViewById(R.id.terminal_dialog_compose_view);
+                if (composeView == null) return;
+                TermuxTerminalDialogHost.showBootstrapError(
+                    composeView,
+                    activity.getString(R.string.bootstrap_error_title),
+                    activity.getString(R.string.bootstrap_error_body),
+                    message,
+                    activity.getString(R.string.bootstrap_error_try_again),
+                    activity.getString(R.string.bootstrap_error_abort),
+                    false,
+                    () -> {
                         FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true);
                         TermuxInstaller.setupBootstrapIfNeeded(activity, whenDone);
-                    }).show();
-            } catch (WindowManager.BadTokenException e1) {
+                        return Unit.INSTANCE;
+                    },
+                    () -> {
+                        activity.finish();
+                        return Unit.INSTANCE;
+                    });
+            } catch (RuntimeException ignored) {
+                // Activity already dismissed or view tree detached - ignore.
+            }
+        });
+    }
+
+    private static void showBootstrapFatalDialog(final Activity activity, final String title,
+                                                 final String technicalDetails,
+                                                 final boolean exitOnDismiss) {
+        activity.runOnUiThread(() -> {
+            try {
+                final ComposeView composeView = activity.findViewById(R.id.terminal_dialog_compose_view);
+                if (composeView == null) {
+                    if (exitOnDismiss) {
+                        System.exit(0);
+                    }
+                    return;
+                }
+                TermuxTerminalDialogHost.showBootstrapError(
+                    composeView,
+                    title,
+                    activity.getString(R.string.bootstrap_error_summary_check_details),
+                    technicalDetails,
+                    activity.getString(android.R.string.ok),
+                    null,
+                    !exitOnDismiss,
+                    () -> {
+                        if (exitOnDismiss) {
+                            System.exit(0);
+                        }
+                        return Unit.INSTANCE;
+                    },
+                    exitOnDismiss ? null : () -> Unit.INSTANCE);
+            } catch (RuntimeException ignored) {
                 // Activity already dismissed - ignore.
             }
         });
@@ -1483,26 +1530,23 @@ public final class TermuxInstaller {
         }.start();
     }
 
-    private static AlertDialog showProgressDialog(final Activity activity, final CharSequence message) {
-        final int padding = Math.round(16 * activity.getResources().getDisplayMetrics().density);
-        final LinearLayout layout = new LinearLayout(activity);
-        layout.setOrientation(LinearLayout.HORIZONTAL);
-        layout.setGravity(Gravity.CENTER_VERTICAL);
-        layout.setPadding(padding, padding, padding, padding);
+    private static void showProgressDialog(final Activity activity, final CharSequence message) {
+        final ComposeView composeView = activity.findViewById(R.id.terminal_dialog_compose_view);
+        if (composeView == null) return;
+        try {
+            TermuxTerminalDialogHost.showBootstrapProgress(composeView, message.toString());
+        } catch (RuntimeException ignored) {
+            // Activity already dismissed - ignore.
+        }
+    }
 
-        layout.addView(new ProgressBar(activity));
-
-        final TextView textView = new TextView(activity);
-        textView.setText(message);
-        final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.setMarginStart(padding);
-        layout.addView(textView, params);
-
-        return new AlertDialog.Builder(activity)
-            .setView(layout)
-            .setCancelable(false)
-            .show();
+    private static void hideProgressDialog(final Activity activity) {
+        final ComposeView composeView = activity.findViewById(R.id.terminal_dialog_compose_view);
+        try {
+            TermuxTerminalDialogHost.hide(composeView);
+        } catch (RuntimeException ignored) {
+            // Activity already dismissed - ignore.
+        }
     }
 
     private static Error ensureDirectoryExists(File directory) {

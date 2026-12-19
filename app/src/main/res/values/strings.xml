@@ -32,6 +32,9 @@
     <string name="bootstrap_error_body">&TERMUX_APP_NAME; was unable to install the bootstrap packages.</string>
     <string name="bootstrap_error_abort">Abort</string>
     <string name="bootstrap_error_try_again">Try again</string>
+    <string name="bootstrap_technical_details">Technical details</string>
+    <string name="bootstrap_error_summary_check_details">Open technical details below for more information.</string>
+    <string name="msg_bootstrap_details_copied">Details copied to clipboard</string>
     <string name="bootstrap_error_apk_bootstrap_variant_min_sdk_incompatible">The APK bootstrap variant %1$s
         of currently installed &TERMUX_APP_NAME; app is not compatible with the Android version %2$s
         (sdk `%3$d`) of the device and it requires minimum Android version %4$s (sdk `%5$d`).

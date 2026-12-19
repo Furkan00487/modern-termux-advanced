@@ -287,6 +287,62 @@ object TermuxTerminalDialogHost {
     }
 
     @JvmStatic
+    fun showBootstrapProgress(
+        composeView: ComposeView,
+        message: String,
+    ) {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
+        )
+        composeView.visibility = View.VISIBLE
+        composeView.setContent {
+            ModernTermuxTheme {
+                BootstrapProgressDialog(message = message)
+            }
+        }
+    }
+
+    @JvmStatic
+    fun showBootstrapError(
+        composeView: ComposeView,
+        title: String,
+        message: String,
+        technicalDetails: String?,
+        confirmLabel: String,
+        dismissLabel: String?,
+        dismissOnOutsideOrBack: Boolean,
+        onConfirm: () -> Unit,
+        onDismiss: (() -> Unit)?,
+    ) {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
+        )
+        composeView.visibility = View.VISIBLE
+        composeView.setContent {
+            ModernTermuxTheme {
+                BootstrapErrorDialog(
+                    title = title,
+                    message = message,
+                    technicalDetails = technicalDetails,
+                    confirmLabel = confirmLabel,
+                    dismissLabel = dismissLabel,
+                    dismissOnOutsideOrBack = dismissOnOutsideOrBack,
+                    onConfirm = {
+                        hide(composeView)
+                        onConfirm()
+                    },
+                    onDismiss = onDismiss?.let { callback ->
+                        {
+                            hide(composeView)
+                            callback()
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    @JvmStatic
     fun hide(composeView: ComposeView?) {
         if (composeView == null) return
         composeView.setContent {}
