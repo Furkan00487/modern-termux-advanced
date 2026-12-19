@@ -313,7 +313,7 @@ adb logcat -s "termux:*"
 
 - Değişikliklerinizi odaklı tutun ve PR açmadan önce `./gradlew testDebugUnitTest` komutunu çalıştırın.
 - Commit mesajlarında [Conventional Commits](https://www.conventionalcommits.org) standardını kullanın (örn. `feat: dinamik bildirim ikonu eklendi`).
-- Yeni bir sürüm hazırlarken `app/build.gradle` ve alt modül gradle dosyalarındaki `versionCode` (+1 artış) ve `versionName` (SemVer `major.minor.patch`) değerlerini güncelleyin.
+- Yeni bir sürüm hazırlarken `app/build.gradle.kts` ve alt modül `build.gradle.kts` dosyalarındaki `versionCode` (+1 artış) ve `versionName` (SemVer `major.minor.patch`) değerlerini güncelleyin.
 - Modüler mimariyi korumak adına ortak yardımcı sınıfları `termux-shared` kütüphanesi içerisine yerleştirin.
 
 ---

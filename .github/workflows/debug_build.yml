@@ -59,8 +59,8 @@ jobs:
           echo "Setting vars"
 
           # Set DEBUG_VERSION_NAME to "v<CURRENT_VERSION_NAME>"
-          CURRENT_VERSION_NAME_REGEX='\s+versionName "([^"]+)"$'
-          CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./app/build.gradle | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"
+          CURRENT_VERSION_NAME_REGEX='\s+versionName = "([^"]+)"$'
+          CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./app/build.gradle.kts | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"
           DEBUG_VERSION_NAME="v$CURRENT_VERSION_NAME"
           if ! printf "%s" "${DEBUG_VERSION_NAME/v/}" | grep -qP '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'; then
            exit_on_error "The versionName '${DEBUG_VERSION_NAME/v/}' is not a valid version as per semantic version '2.0.0' spec in the format 'major.minor.patch(-prerelease)(+buildmetadata)'. https://semver.org/spec/v2.0.0.html."
@@ -79,9 +79,9 @@ jobs:
           echo "apk_basename_prefix=$APK_BASENAME_PREFIX" >> "$GITHUB_OUTPUT"
 
           echo "Building Debug APKs for '$APK_VERSION_TAG' (arm64-v8a)"
-          export TERMUX_APP_VERSION_NAME="${DEBUG_VERSION_NAME/v/}" # Used by app/build.gradle
-          export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG" # Used by app/build.gradle
-          export TERMUX_PACKAGE_VARIANT="${{ env.PACKAGE_VARIANT }}" # Used by app/build.gradle
+          export TERMUX_APP_VERSION_NAME="${DEBUG_VERSION_NAME/v/}" # Used by app/build.gradle.kts
+          export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG" # Used by app/build.gradle.kts
+          export TERMUX_PACKAGE_VARIANT="${{ env.PACKAGE_VARIANT }}" # Used by app/build.gradle.kts
           chmod +x ./gradlew
           if ! ./gradlew downloadBootstraps assembleDebug; then
             exit_on_error "Build failed for '$APK_VERSION_TAG' debug build."

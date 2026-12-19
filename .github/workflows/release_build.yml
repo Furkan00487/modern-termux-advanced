@@ -77,12 +77,12 @@ jobs:
           fi
 
           # Set RELEASE_VERSION_NAME to "v<CURRENT_VERSION_NAME>"
-          CURRENT_VERSION_NAME_REGEX='\s+versionName "([^"]+)"$'
-          CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./app/build.gradle | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"
-          CURRENT_VERSION_CODE_REGEX='\s+versionCode ([0-9]+)$'
-          CURRENT_VERSION_CODE="$(grep -m 1 -E "$CURRENT_VERSION_CODE_REGEX" ./app/build.gradle | sed -r "s/$CURRENT_VERSION_CODE_REGEX/\1/")"
+          CURRENT_VERSION_NAME_REGEX='\s+versionName = "([^"]+)"$'
+          CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./app/build.gradle.kts | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"
+          CURRENT_VERSION_CODE_REGEX='\s+versionCode = ([0-9]+)$'
+          CURRENT_VERSION_CODE="$(grep -m 1 -E "$CURRENT_VERSION_CODE_REGEX" ./app/build.gradle.kts | sed -r "s/$CURRENT_VERSION_CODE_REGEX/\1/")"
           if [ -z "$CURRENT_VERSION_CODE" ]; then
-            exit_on_error "Failed to parse versionCode from ./app/build.gradle."
+            exit_on_error "Failed to parse versionCode from ./app/build.gradle.kts."
           fi
           RELEASE_VERSION_NAME="v$CURRENT_VERSION_NAME"
           if ! printf "%s" "${RELEASE_VERSION_NAME/v/}" | grep -qP '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'; then
@@ -103,9 +103,9 @@ jobs:
           echo "apk_basename_prefix=$APK_BASENAME_PREFIX" >> "$GITHUB_OUTPUT"
 
           echo "Building Release APKs for '$APK_VERSION_TAG' (arm64-v8a)"
-          export TERMUX_APP_VERSION_NAME="${RELEASE_VERSION_NAME/v/}" # Used by app/build.gradle
-          export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG" # Used by app/build.gradle
-          export TERMUX_PACKAGE_VARIANT="${{ env.PACKAGE_VARIANT }}" # Used by app/build.gradle
+          export TERMUX_APP_VERSION_NAME="${RELEASE_VERSION_NAME/v/}" # Used by app/build.gradle.kts
+          export TERMUX_APK_VERSION_TAG="$APK_VERSION_TAG" # Used by app/build.gradle.kts
+          export TERMUX_PACKAGE_VARIANT="${{ env.PACKAGE_VARIANT }}" # Used by app/build.gradle.kts
           chmod +x ./gradlew
           if ! ./gradlew downloadBootstraps assembleRelease; then
             exit_on_error "Build failed for '$APK_VERSION_TAG' release build."
