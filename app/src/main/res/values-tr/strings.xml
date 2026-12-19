@@ -170,8 +170,24 @@
 
     <!-- Termux File Receiver -->
     <string name="title_file_received">Dosyayı ~/downloads/ içine kaydet</string>
+    <string name="title_file_receiver_error">&TERMUX_APP_NAME; Dosya Alıcısı</string>
+    <string name="file_receiver_filename_label">Dosya adı</string>
     <string name="action_file_received_edit">Düzenle</string>
     <string name="action_file_received_open_directory">Klasörü aç</string>
+    <string name="error_file_receiver_no_intent">Herhangi bir intent alınamadı.</string>
+    <string name="error_file_receiver_empty_send">İçeriği olmayan paylaşım eylemi - kaydedilecek bir şey yok.</string>
+    <string name="error_file_receiver_no_data_uri">Veri URI\'si iletilmedi.</string>
+    <string name="error_file_receiver_invalid_uri_path">Veri URI\'sindeki dosya yolu boş veya geçersiz.</string>
+    <string name="error_file_receiver_cannot_open_file">Dosya açılamıyor: %1$s.</string>
+    <string name="error_file_receiver_unable_to_receive">Hiçbir dosya veya URL alınamadı.</string>
+    <string name="error_file_receiver_handle_content_failed">Paylaşılan içerik işlenemedi:\n\n%1$s</string>
+    <string name="error_file_receiver_missing_editor">Şu dosya bulunamadı:\n$HOME/bin/termux-file-editor\n\nBu dosyayı bir betik veya sembolik bağlantı olarak oluşturun; alınan dosya tek argüman olarak bu betiğe iletilecektir.</string>
+    <string name="error_file_receiver_missing_url_opener">Şu dosya bulunamadı:\n$HOME/bin/termux-url-opener\n\nBu dosyayı bir betik veya sembolik bağlantı olarak oluşturun; paylaşılan URL ilk argüman olarak bu betiğe iletilecektir.</string>
+    <string name="error_file_receiver_empty_filename">Dosya adı boş olamaz.</string>
+    <string name="error_file_receiver_invalid_filename">Geçersiz dosya adı: %1$s</string>
+    <string name="error_file_receiver_cannot_create_dir">Klasör oluşturulamadı: %1$s</string>
+    <string name="error_file_receiver_invalid_file_path">Geçersiz dosya yolu: %1$s</string>
+    <string name="error_file_receiver_save_failed">Dosya kaydedilirken hata oluştu:\n\n%1$s</string>
 
 
 

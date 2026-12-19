@@ -7,6 +7,8 @@ import android.os.BadParcelableException;
 import android.os.Parcel;
 import android.os.Parcelable;
 
+import com.termux.R;
+import com.termux.app.ui.FileReceiverDialogState;
 import com.termux.shared.logger.Logger;
 
 import org.junit.Assert;
@@ -93,5 +95,20 @@ public class FileReceiverActivityTest {
         } finally {
             Logger.setLogLevel(context, previousLevel);
         }
+    }
+
+    @Test
+    public void testMissingFileUriSetsComposeErrorState() {
+        Intent viewMissing = new Intent(Intent.ACTION_VIEW, Uri.parse("file:///nonexistent/missing.txt"));
+        FileReceiverActivity activity = Robolectric.buildActivity(FileReceiverActivity.class, viewMissing).setup().get();
+
+        FileReceiverDialogState state = activity.getDialogState();
+        Assert.assertTrue(state instanceof FileReceiverDialogState.Error);
+
+        String message = ((FileReceiverDialogState.Error) state).getMessage();
+        String sentinel = "__FILE_RECEIVER_ERR__";
+        String template = activity.getString(R.string.error_file_receiver_cannot_open_file, sentinel);
+        String expectedPrefix = template.substring(0, template.indexOf(sentinel));
+        Assert.assertTrue(message.startsWith(expectedPrefix));
     }
 }

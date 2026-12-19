@@ -190,6 +190,8 @@
             android:noHistory="true"
             android:resizeableActivity="true"
             android:taskAffinity="${TERMUX_PACKAGE_NAME}.filereceiver"
+            android:theme="@style/Theme.TermuxAppLink.Transparent"
+            android:windowSoftInputMode="adjustResize"
             tools:targetApi="n">
         </activity>
 

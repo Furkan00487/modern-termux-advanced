@@ -178,8 +178,24 @@
 
     <!-- Termux File Receiver -->
     <string name="title_file_received">Save file in ~/downloads/</string>
+    <string name="title_file_receiver_error">&TERMUX_APP_NAME; File Receiver</string>
+    <string name="file_receiver_filename_label">File name</string>
     <string name="action_file_received_edit">Edit</string>
     <string name="action_file_received_open_directory">Open directory</string>
+    <string name="error_file_receiver_no_intent">No intent received.</string>
+    <string name="error_file_receiver_empty_send">Send action without content - nothing to save.</string>
+    <string name="error_file_receiver_no_data_uri">Data uri not passed.</string>
+    <string name="error_file_receiver_invalid_uri_path">File path from data uri is null, empty or invalid.</string>
+    <string name="error_file_receiver_cannot_open_file">Cannot open file: %1$s.</string>
+    <string name="error_file_receiver_unable_to_receive">Unable to receive any file or URL.</string>
+    <string name="error_file_receiver_handle_content_failed">Unable to handle shared content:\n\n%1$s</string>
+    <string name="error_file_receiver_missing_editor">The following file does not exist:\n$HOME/bin/termux-file-editor\n\nCreate this file as a script or a symlink - it will be called with the received file as only argument.</string>
+    <string name="error_file_receiver_missing_url_opener">The following file does not exist:\n$HOME/bin/termux-url-opener\n\nCreate this file as a script or a symlink - it will be called with the shared URL as the first argument.</string>
+    <string name="error_file_receiver_empty_filename">File name cannot be null or empty.</string>
+    <string name="error_file_receiver_invalid_filename">Invalid file name: %1$s</string>
+    <string name="error_file_receiver_cannot_create_dir">Cannot create directory: %1$s</string>
+    <string name="error_file_receiver_invalid_file_path">Invalid file path: %1$s</string>
+    <string name="error_file_receiver_save_failed">Error saving file:\n\n%1$s</string>
 
 
 
