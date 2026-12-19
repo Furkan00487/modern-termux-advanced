@@ -1,6 +1,8 @@
 package com.termux.app.ui
 
+import android.os.Build
 import android.view.View
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +24,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
@@ -31,6 +37,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
@@ -49,11 +56,14 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,14 +72,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.termux.R
 import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.app.settings.theme.MonospaceValueTextStyle
@@ -218,6 +234,48 @@ object TermuxTerminalDialogHost {
                     onOpenUrl = { url ->
                         hide(composeView)
                         onOpenUrl(url)
+                    },
+                    onDismiss = {
+                        hide(composeView)
+                        onDismiss()
+                    },
+                )
+            }
+        }
+    }
+
+    @JvmStatic
+    fun showSessionNameDialog(
+        composeView: ComposeView,
+        @StringRes titleResId: Int,
+        @StringRes confirmResId: Int,
+        initialText: String?,
+        @StringRes failsafeResId: Int?,
+        onConfirm: (String) -> Unit,
+        onFailsafe: ((String) -> Unit)?,
+        onDismiss: () -> Unit,
+    ) {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
+        )
+        composeView.visibility = View.VISIBLE
+        composeView.setContent {
+            ModernTermuxTheme {
+                SessionNameDialog(
+                    title = stringResource(titleResId),
+                    confirmLabel = stringResource(confirmResId),
+                    initialText = initialText.orEmpty(),
+                    failsafeLabel = failsafeResId?.let { stringResource(it) },
+                    isRename = onFailsafe == null,
+                    onConfirm = { text ->
+                        hide(composeView)
+                        onConfirm(text)
+                    },
+                    onFailsafe = onFailsafe?.let { callback ->
+                        { text: String ->
+                            hide(composeView)
+                            callback(text)
+                        }
                     },
                     onDismiss = {
                         hide(composeView)
@@ -964,6 +1022,150 @@ fun UrlSelectionDialog(
                 modifier = Modifier.testTag("url_selection_close_button"),
             ) {
                 Text(text = stringResource(R.string.action_more_menu_close))
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@Composable
+fun SessionNameDialog(
+    title: String,
+    confirmLabel: String,
+    initialText: String,
+    failsafeLabel: String?,
+    isRename: Boolean,
+    onConfirm: (String) -> Unit,
+    onFailsafe: ((String) -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    var fieldValue by remember(initialText) {
+        mutableStateOf(
+            TextFieldValue(
+                text = initialText,
+                selection = TextRange(initialText.length),
+            ),
+        )
+    }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    val failsafeAction = if (!failsafeLabel.isNullOrBlank()) onFailsafe else null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            decorFitsSystemWindows = Build.VERSION.SDK_INT < Build.VERSION_CODES.R,
+        ),
+        modifier = Modifier
+            .imePadding()
+            .testTag("session_name_dialog"),
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        icon = {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(52.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (isRename) Icons.Rounded.Edit else Icons.Rounded.Terminal,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                OutlinedTextField(
+                    value = fieldValue,
+                    onValueChange = { fieldValue = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    label = { Text(stringResource(R.string.session_name_input_label)) },
+                    textStyle = MonospaceValueTextStyle.copy(color = MaterialTheme.colorScheme.onSurface),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onConfirm(fieldValue.text) }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .testTag("session_name_input"),
+                )
+            }
+        },
+        confirmButton = {
+            if (failsafeAction != null && !failsafeLabel.isNullOrBlank()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.testTag("session_name_cancel_button"),
+                    ) {
+                        Text(text = stringResource(android.R.string.cancel))
+                    }
+                    TextButton(
+                        onClick = { failsafeAction(fieldValue.text) },
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.testTag("session_name_failsafe_button"),
+                    ) {
+                        Text(text = failsafeLabel)
+                    }
+                    TextButton(
+                        onClick = { onConfirm(fieldValue.text) },
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.testTag("session_name_confirm_button"),
+                    ) {
+                        Text(text = confirmLabel)
+                    }
+                }
+            } else {
+                TextButton(
+                    onClick = { onConfirm(fieldValue.text) },
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.testTag("session_name_confirm_button"),
+                ) {
+                    Text(text = confirmLabel)
+                }
+            }
+        },
+        dismissButton = if (failsafeAction != null) {
+            null
+        } else {
+            {
+                TextButton(
+                    onClick = onDismiss,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.testTag("session_name_cancel_button"),
+                ) {
+                    Text(text = stringResource(android.R.string.cancel))
+                }
             }
         },
     )

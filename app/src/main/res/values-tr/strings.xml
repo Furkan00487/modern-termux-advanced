@@ -52,8 +52,19 @@
     <string name="action_rename_session_confirm">Ayarla</string>
     <string name="title_create_named_session">Yeni adlandırılmış oturum</string>
     <string name="action_create_named_session_confirm">Oluştur</string>
+    <string name="session_name_input_label">Oturum adı</string>
+
+    <string name="drawer_sessions_header">Oturumlar</string>
+    <string name="drawer_session_running">Çalışan oturum</string>
+    <string name="drawer_session_exited">Çıkış (%1$d)</string>
+    <string name="drawer_session_unnamed">Oturum</string>
+    <string name="drawer_action_named_session">Yeni adlandırılmış oturum</string>
+    <string name="drawer_action_rename_session">Oturumu yeniden adlandır</string>
+    <string name="drawer_action_x11_settings">X11 ayarları</string>
 
     <string name="action_toggle_soft_keyboard">Klavye</string>
+    <string name="drawer_action_enable_toolbar">Terminal Araç Çubuğunu etkinleştir</string>
+    <string name="drawer_action_disable_toolbar">Terminal Araç Çubuğunu devre dışı bırak</string>
 
     <string name="msg_enabling_terminal_toolbar">Terminal Araç Çubuğu Etkinleştiriliyor</string>
     <string name="msg_disabling_terminal_toolbar">Terminal Araç Çubuğu Devre Dışı Bırakılıyor</string>

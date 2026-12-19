@@ -18,8 +18,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.EditText;
-import android.widget.ImageButton;
-import android.widget.ListView;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
 
@@ -43,14 +41,16 @@ import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.webkit.TermuxWebViewHelper;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.app.terminal.TermuxSessionsListViewController;
 import com.termux.app.terminal.io.TerminalToolbarViewPager;
 import com.termux.app.terminal.TermuxTerminalViewClient;
+import com.termux.app.ui.DrawerSessionItem;
 import com.termux.app.ui.TerminalMenuAction;
 import com.termux.app.ui.TerminalMenuConfig;
+import com.termux.app.ui.TermuxDrawerCallbacks;
+import com.termux.app.ui.TermuxDrawerHost;
+import com.termux.app.ui.TermuxDrawerStateHolder;
 import com.termux.app.ui.TermuxTerminalDialogHost;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
-import com.termux.shared.termux.interact.TextInputDialogUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
@@ -76,6 +76,7 @@ import androidx.viewpager.widget.ViewPager;
 
 import kotlin.Unit;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -151,9 +152,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     TermuxTerminalExtraKeys mTermuxTerminalExtraKeys;
 
     /**
-     * The termux sessions list controller.
+     * Compose state holder for the terminal sessions drawer.
      */
-    TermuxSessionsListViewController mTermuxSessionListViewController;
+    private TermuxDrawerStateHolder mDrawerStateHolder;
 
     /**
      * The {@link TermuxActivity} broadcast receiver for various things like terminal style configuration changes.
@@ -258,11 +259,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         setTerminalToolbarView(savedInstanceState);
 
-        setSettingsButtonView();
-
-        setNewSessionButtonView();
-
-        setToggleKeyboardView();
+        setTermuxDrawerView();
 
         FileReceiverActivity.updateFileReceiverActivityComponentsState(this);
 
@@ -400,7 +397,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mTermuxService = ((TermuxService.LocalBinder) service).service;
 
-        setTermuxSessionsListView();
+        termuxSessionListNotifyUpdated();
 
         final Intent intent = getIntent();
         setIntent(null);
@@ -508,12 +505,126 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxTerminalSessionActivityClient.onCreate();
     }
 
-    private void setTermuxSessionsListView() {
-        ListView termuxSessionsListView = findViewById(R.id.terminal_sessions_list);
-        mTermuxSessionListViewController = new TermuxSessionsListViewController(this, mTermuxService.getTermuxSessions());
-        termuxSessionsListView.setAdapter(mTermuxSessionListViewController);
-        termuxSessionsListView.setOnItemClickListener(mTermuxSessionListViewController);
-        termuxSessionsListView.setOnItemLongClickListener(mTermuxSessionListViewController);
+    private void setTermuxDrawerView() {
+        ComposeView drawerComposeView = findViewById(R.id.left_drawer_compose_view);
+        if (drawerComposeView == null) return;
+        mDrawerStateHolder = new TermuxDrawerStateHolder();
+        if (mPreferences != null) {
+            mDrawerStateHolder.updateToolbarVisible(mPreferences.shouldShowTerminalToolbar());
+        }
+        TermuxDrawerHost.bind(drawerComposeView, mDrawerStateHolder, new TermuxDrawerCallbacks() {
+            @Override
+            public void onSelectSession(int index) {
+                if (mTermuxService == null || mTermuxTerminalSessionActivityClient == null) return;
+                com.termux.shared.termux.shell.command.runner.terminal.TermuxSession clicked = mTermuxService.getTermuxSession(index);
+                if (clicked != null && clicked.getTerminalSession() != null) {
+                    mTermuxTerminalSessionActivityClient.setCurrentSession(clicked.getTerminalSession());
+                }
+                getDrawer().closeDrawers();
+            }
+
+            @Override
+            public void onRenameSession(int index) {
+                if (mTermuxService == null || mTermuxTerminalSessionActivityClient == null) return;
+                com.termux.shared.termux.shell.command.runner.terminal.TermuxSession selected = mTermuxService.getTermuxSession(index);
+                if (selected != null && selected.getTerminalSession() != null) {
+                    mTermuxTerminalSessionActivityClient.renameSession(selected.getTerminalSession());
+                }
+            }
+
+            @Override
+            public void onNewSession() {
+                if (mTermuxTerminalSessionActivityClient != null) {
+                    mTermuxTerminalSessionActivityClient.addNewSession(false, null);
+                }
+            }
+
+            @Override
+            public void onNewNamedSession() {
+                showCreateNamedSessionDialog();
+            }
+
+            @Override
+            public void onToggleKeyboard() {
+                if (mTermuxTerminalViewClient != null) {
+                    mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
+                }
+                getDrawer().closeDrawers();
+            }
+
+            @Override
+            public void onToggleToolbar() {
+                toggleTerminalToolbar();
+            }
+
+            @Override
+            public void onOpenX11() {
+                getDrawer().closeDrawers();
+                ActivityUtils.startActivity(TermuxActivity.this, new Intent(TermuxActivity.this, com.termux.x11.MainActivity.class));
+            }
+
+            @Override
+            public void onOpenX11Settings() {
+                getDrawer().closeDrawers();
+                ActivityUtils.startActivity(TermuxActivity.this, new Intent(TermuxActivity.this, com.termux.x11.LoriePreferences.class));
+            }
+
+            @Override
+            public void onOpenSettings() {
+                ActivityUtils.startActivity(TermuxActivity.this, new Intent(TermuxActivity.this, SettingsActivity.class));
+            }
+        });
+    }
+
+    public void showCreateNamedSessionDialog() {
+        if (mTerminalDialogComposeView == null || mTermuxTerminalSessionActivityClient == null) return;
+        TermuxTerminalDialogHost.showSessionNameDialog(
+            mTerminalDialogComposeView,
+            R.string.title_create_named_session,
+            R.string.action_create_named_session_confirm,
+            null,
+            R.string.action_new_session_failsafe,
+            text -> {
+                mTermuxTerminalSessionActivityClient.addNewSession(false, text);
+                return Unit.INSTANCE;
+            },
+            text -> {
+                mTermuxTerminalSessionActivityClient.addNewSession(true, text);
+                return Unit.INSTANCE;
+            },
+            () -> Unit.INSTANCE
+        );
+    }
+
+    public void showRenameSessionDialog(@NonNull TerminalSession sessionToRename, @NonNull Runnable onRenamed) {
+        if (mTerminalDialogComposeView == null) return;
+        TermuxTerminalDialogHost.showSessionNameDialog(
+            mTerminalDialogComposeView,
+            R.string.title_rename_session,
+            R.string.action_rename_session_confirm,
+            sessionToRename.mSessionName,
+            null,
+            text -> {
+                sessionToRename.mSessionName = text;
+                if (mTermuxService != null) {
+                    com.termux.shared.termux.shell.command.runner.terminal.TermuxSession termuxSession =
+                        mTermuxService.getTermuxSessionForTerminalSession(sessionToRename);
+                    if (termuxSession != null) {
+                        termuxSession.getExecutionCommand().shellName = text;
+                    }
+                }
+                onRenamed.run();
+                return Unit.INSTANCE;
+            },
+            null,
+            () -> Unit.INSTANCE
+        );
+    }
+
+    public void scrollToSession(int index) {
+        if (mDrawerStateHolder != null) {
+            mDrawerStateHolder.requestScrollTo(index);
+        }
     }
 
 
@@ -554,6 +665,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (terminalToolbarViewPager == null) return;
 
         final boolean showNow = mPreferences.toogleShowTerminalToolbar();
+        if (mDrawerStateHolder != null) {
+            mDrawerStateHolder.updateToolbarVisible(showNow);
+        }
         Logger.showToast(this, (showNow ? getString(R.string.msg_enabling_terminal_toolbar) : getString(R.string.msg_disabling_terminal_toolbar)), true);
         terminalToolbarViewPager.setVisibility(showNow ? View.VISIBLE : View.GONE);
         if (showNow && isTerminalToolbarTextInputViewSelected()) {
@@ -571,56 +685,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (!textInput.isEmpty()) savedInstanceState.putString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT, textInput);
         }
     }
-
-
-
-    private void setSettingsButtonView() {
-        ImageButton settingsButton = findViewById(R.id.settings_button);
-        settingsButton.setOnClickListener(v -> {
-            ActivityUtils.startActivity(this, new Intent(this, SettingsActivity.class));
-        });
-
-        View x11Button = findViewById(R.id.x11_button);
-        if (x11Button != null) {
-            x11Button.setOnClickListener(v -> {
-                getDrawer().closeDrawers();
-                ActivityUtils.startActivity(this, new Intent(this, com.termux.x11.MainActivity.class));
-            });
-            x11Button.setOnLongClickListener(v -> {
-                getDrawer().closeDrawers();
-                ActivityUtils.startActivity(this, new Intent(this, com.termux.x11.LoriePreferences.class));
-                return true;
-            });
-        }
-    }
-
-    private void setNewSessionButtonView() {
-        View newSessionButton = findViewById(R.id.new_session_button);
-        newSessionButton.setOnClickListener(v -> mTermuxTerminalSessionActivityClient.addNewSession(false, null));
-        newSessionButton.setOnLongClickListener(v -> {
-            TextInputDialogUtils.textInput(TermuxActivity.this, R.string.title_create_named_session, null,
-                R.string.action_create_named_session_confirm, text -> mTermuxTerminalSessionActivityClient.addNewSession(false, text),
-                R.string.action_new_session_failsafe, text -> mTermuxTerminalSessionActivityClient.addNewSession(true, text),
-                -1, null, null);
-            return true;
-        });
-    }
-
-    private void setToggleKeyboardView() {
-        findViewById(R.id.toggle_keyboard_button).setOnClickListener(v -> {
-            mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
-            getDrawer().closeDrawers();
-        });
-
-        findViewById(R.id.toggle_keyboard_button).setOnLongClickListener(v -> {
-            toggleTerminalToolbar();
-            return true;
-        });
-    }
-
-
-
-
 
     private void handleBackPressed() {
         if (mTerminalDialogComposeView != null && mTerminalDialogComposeView.getVisibility() == View.VISIBLE) {
@@ -927,7 +991,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
     public void termuxSessionListNotifyUpdated() {
-        mTermuxSessionListViewController.notifyDataSetChanged();
+        if (mDrawerStateHolder == null || mTermuxService == null) return;
+        List<com.termux.shared.termux.shell.command.runner.terminal.TermuxSession> termuxSessions = mTermuxService.getTermuxSessions();
+        TerminalSession currentSession = getCurrentSession();
+        List<DrawerSessionItem> items = new ArrayList<>(termuxSessions.size());
+        for (int i = 0; i < termuxSessions.size(); i++) {
+            com.termux.shared.termux.shell.command.runner.terminal.TermuxSession wrapper = termuxSessions.get(i);
+            if (wrapper == null) continue;
+            TerminalSession session = wrapper.getTerminalSession();
+            if (session == null) continue;
+            String handle = session.mHandle != null ? session.mHandle : String.valueOf(i);
+            String name = session.mSessionName != null ? session.mSessionName : "";
+            String title = session.getTitle() != null ? session.getTitle() : "";
+            items.add(new DrawerSessionItem(
+                handle,
+                i,
+                name,
+                title,
+                session == currentSession,
+                session.isRunning(),
+                session.getExitStatus()
+            ));
+        }
+        mDrawerStateHolder.updateSessions(items);
     }
 
     public boolean isVisible() {
