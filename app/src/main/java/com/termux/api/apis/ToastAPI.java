@@ -1,3 +1,7 @@
+/*
+ * Adapted from termux/termux-api (GPL-3.0-only).
+ * Modified for Modern Termux Advanced (2026-12-16).
+ */
 package com.termux.api.apis;
 
 import android.content.Context;

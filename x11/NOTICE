@@ -7,9 +7,9 @@ Upstream authors: Termux:X11 contributors
 ## Modification Notice (GPLv3 §5(a))
 This `x11/` module is adapted from `termux/termux-x11` for direct integration
 inside this repository, with modifications introduced between **2026-10-20**
-and **2026-11-15**, including:
+and **2026-12-20**, including:
 
-- In-app Gradle subproject integration (`x11/build.gradle`) and IPC/activity
+- In-app Gradle subproject integration (`x11/build.gradle.kts`) and IPC/activity
   wiring inside the main app package.
 - Removal of the periodic 200 ms `serverWatchdog` polling thread in favor of
   event-driven `onActivityResumed` / `onActivityPaused` lifecycle hooks.
@@ -17,10 +17,19 @@ and **2026-11-15**, including:
 - Wake-lock / keep-screen-awake handling on X11 `ScreenSaverSuspend` / reset.
 - `hardwareAcceleration` preference wiring and `termux-x11-env` runtime environment setup.
 - AHardwareBuffer DRI3 (`R8G8B8A8_UNORM`) GPU copy R/B channel swizzle fix.
+- Source directory reorganization (`v0.129.0`), 3-mode `additionalKbdMode` with
+  draggable floating keyboard button (`v0.131.9`–`v0.132.0`), upstream
+  `xtrans` socket owner reporting (`v0.132.1`), RGBA-content socket-fd DRI3
+  modifier (`v0.132.2`), EXA `gpuOnly` guard (`v0.135.0`), and Compose M3
+  Expressive X11 displays dialog migration (`2026-12-20`).
 
 ## Third-Party Components and Submodules
 The `x11/` module includes and builds the following third-party components
 (all existing copyright and license headers are preserved in-tree):
+
+- Bundled `xkb.zip` keyboard layout data (`xkeyboard-config` / `xkb-data` from
+  the build host's `/usr/share/X11/xkb`): MIT/X11-style permissive license
+  (upstream: https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config).
 
 - `x11/src/main/cpp/lorie/shm` (`android-shmem` / `libandroid-shmem`): BSD-3-Clause
   (`Copyright (c) 2013, Sergii Pylypenko`; `Copyright (c) 2017, Fredrik Fornwall`;

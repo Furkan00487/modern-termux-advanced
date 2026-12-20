@@ -53,7 +53,7 @@ public class TermuxX11IntegrationTest {
         assertTrue(motd.contains("MODERN TERMUX'A HOŞ GELDİN!"));
         assertTrue(motd.contains("pkg search <sorgu>"));
         assertTrue(motd.contains("pkg install <paket>"));
-        assertTrue(motd.contains("https://github.com/Furkan00487/modern-termux"));
+        assertTrue(motd.contains("https://github.com/Furkan00487/modern-termux-advanced"));
         assertFalse(motd.contains("Welcome to Termux!"));
         assertFalse(motd.contains("pkg install x11-repo"));
     }

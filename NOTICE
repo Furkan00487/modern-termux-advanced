@@ -25,7 +25,7 @@ and modifications:
 
 - **Upstream base:** `termux/termux-app` (`v0.118.0`, `versionCode 118`),
   forked and modified starting **2026-10-20**.
-- **Summary of modifications (`2026-10-20` – `2026-11-16`):**
+- **Summary of modifications (`2026-10-20` – `2026-12-20`):**
   - `2026-10-20` – `2026-10-28`: compileSdk/targetSdk 36 updates, custom Neon
     Cyan theme, integrated `x11/` display server, dynamic `X_` / `>_` icon,
     `RECORD_AUDIO` / `termux-setup-microphone`, bundled XKB archive, custom
@@ -36,19 +36,79 @@ and modifications:
     keep-screen-awake support (`v0.124.0`).
   - `2026-11-24`: Integrated single-app built-in `termux-clipboard-get` and
     `termux-clipboard-set` support (`v0.124.8-3`) using adapted components
-    from `termux/termux-api` (GPL-3.0: `ClipboardAPI.java`, `ResultReturner.java`,
-    `TermuxApiReceiver.java`) and `termux/termux-api-package` (MIT: `termux-api.c`,
-    `termux-api.h`, `termux-api-broadcast.c`, clipboard wrapper scripts).
+    from `termux/termux-api` (GPL-3.0-only: `ClipboardAPI.java`,
+    `ResultReturner.java`, `TermuxApiReceiver.java`) and
+    `termux/termux-api-package` (MIT: `termux-api.c`, `termux-api.h`,
+    `termux-api-broadcast.c`, clipboard wrapper scripts).
+  - `2026-11-25` – `2026-12-20`:
+    - Expanded built-in `modern-termux-api` commands using adapted components
+      from `termux/termux-api` (`GPL-3.0-only`): `termux-toast`
+      (`ToastAPI.java`, `v0.133.0`), `termux-battery-status`
+      (`BatteryStatusAPI.java`, `JsonUtils.java`, `v0.134.0`), and
+      `termux-notification` / `-remove` / `-channel` (`NotificationAPI.java`,
+      `PendingIntentUtils.java`, `v0.136.0`).
+    - Added X11 3-mode `additionalKbdMode` with draggable floating keyboard
+      button (`v0.131.9`–`v0.132.0`), RGBA socket-fd DRI3 modifier (`v0.132.2`),
+      and EXA `gpuOnly` guard (`v0.135.0`).
+    - Added TIFF decoding and upstream bitmap batching/left-text/overlay
+      improvements (`v0.130.7`, `v0.135.1`), HTTPS-only App Links
+      (`v0.131.0`–`v0.131.2`), per-app TR/EN language & dynamic MOTD
+      (`v0.135.0`).
+    - Migrated sessions drawer, bootstrap dialogs, `FileReceiverActivity`, and
+      X11 displays dialog to Jetpack Compose Material 3 Expressive
+      (`v0.137.0`–`v0.137.2`), migrated Gradle scripts to Kotlin DSL +
+      `libs.versions.toml`, and added Baseline Profiles and Spotless (`ktlint`).
+    - `2026-12-20`: Restored MIT copyright/permission headers in
+      `termux-api` C/H sources, added GPLv3 §5(a) provenance headers to adapted
+      `com.termux.api` Java files, added `LICENSE`/`NOTICE` links in the About
+      screen, documented `xkb.zip` (`xkb-data`), and updated MOTD repository
+      links away from the archived `modern-termux` repository.
+
+## Third-Party License Notices
+### `termux/termux-api-package` (MIT License)
+Adapted files: `app/src/main/cpp/termux-api.c`, `app/src/main/cpp/termux-api.h`,
+`app/src/main/cpp/termux-api-broadcast.c`, and built-in API wrapper scripts.
+
+```text
+MIT License
+
+Copyright (c) 2017-2021 Termux
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Corresponding Source for Bundled Packages (GPLv3 §6)
 Release APKs built from this repository embed Termux bootstrap archives
-sourced from the upstream `termux/termux-packages` project:
+sourced from the upstream `termux/termux-packages` project and XKB keyboard
+layout data from the build host:
 
 - `apt-android-7` variant: `bootstrap-2026.02.12-r1+apt.android-7`
   (`bootstrap-aarch64.zip`)
-- `apt-android-5` variant (when selected): `bootstrap-2022.04.28-r6+apt-android-5`
+  - Release: https://github.com/termux/termux-packages/releases/tag/bootstrap-2026.02.12-r1%2Bapt.android-7
+- `apt-android-5` variant (when selected): `bootstrap-2022.04.28-r6+apt.android-5`
+  - Release: https://github.com/termux/termux-packages/releases/tag/bootstrap-2022.04.28-r6%2Bapt.android-5
+- Bundled `xkb.zip` keyboard layout data (MIT/X11, `xkeyboard-config` /
+  Debian & Ubuntu `xkb-data` package): packaged at build time from the build
+  host's `/usr/share/X11/xkb` directory (upstream source:
+  https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config).
 
 The Corresponding Source for all GPL-licensed (and other free-software)
 packages distributed inside these bootstrap archives is available at:
-https://github.com/termux/termux-packages (for the corresponding bootstrap
-release/package versions used at build time).
+https://github.com/termux/termux-packages (for the pinned bootstrap release
+tags listed above).

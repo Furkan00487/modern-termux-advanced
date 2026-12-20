@@ -1,3 +1,7 @@
+/*
+ * Adapted from termux/termux-api (GPL-3.0-only).
+ * Modified for Modern Termux Advanced (2026-11-24 – 2026-12-18).
+ */
 package com.termux.api.util;
 
 import android.annotation.SuppressLint;

@@ -190,7 +190,7 @@ public final class TermuxInstaller {
                 " Paket kurmak için:          \033[1;32mpkg install <paket>\033[0m\n" +
                 " Paketleri güncellemek için: \033[1;32mpkg upgrade\033[0m\n" +
                 " Sistem bilgisi:             \033[1;32mtermux-info\033[0m\n\n" +
-                " Topluluk & Destek: https://github.com/Furkan00487/modern-termux\n\n";
+                " Topluluk & Destek: https://github.com/Furkan00487/modern-termux-advanced\n\n";
         }
         return "\033[1;34m╔════════════════════════════════════════════════════════╗\n" +
             "║               WELCOME TO MODERN TERMUX!                ║\n" +
@@ -199,7 +199,7 @@ public final class TermuxInstaller {
             " Install packages:  \033[1;32mpkg install <package>\033[0m\n" +
             " Upgrade packages:  \033[1;32mpkg upgrade\033[0m\n" +
             " System info:       \033[1;32mtermux-info\033[0m\n\n" +
-            " Community & Support: https://github.com/Furkan00487/modern-termux\n\n";
+            " Community & Support: https://github.com/Furkan00487/modern-termux-advanced\n\n";
     }
 
     static void ensureModernTermuxMotdFile(File motdFile, boolean isTurkish) {

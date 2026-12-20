@@ -380,7 +380,7 @@ fun patchBootstrapMotd(appProjectDir: File, buildLogger: Logger, zipFile: File) 
         " Paket kurmak için:          \u001B[1;32mpkg install <paket>\u001B[0m\n" +
         " Paketleri güncellemek için: \u001B[1;32mpkg upgrade\u001B[0m\n" +
         " Sistem bilgisi:             \u001B[1;32mtermux-info\u001B[0m\n\n" +
-        " Topluluk & Destek: https://github.com/Furkan00487/modern-termux\n\n"
+        " Topluluk & Destek: https://github.com/Furkan00487/modern-termux-advanced\n\n"
 
     val trSetupStorage = "#!/data/data/com.termux/files/usr/bin/bash\n\n" +
         "if [ \"${'$'}#\" != \"0\" ]; then\n" +

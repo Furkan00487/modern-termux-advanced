@@ -251,6 +251,32 @@ fun TermuxAboutScreen(
                             ),
                         )
                     }
+                    val licenseUrl = "${TermuxConstants.MODERN_TERMUX_GITHUB_REPO_URL}/blob/master/LICENSE"
+                    val noticeUrl = "${TermuxConstants.MODERN_TERMUX_GITHUB_REPO_URL}/blob/master/NOTICE"
+                    add(
+                        AboutLinkItem(
+                            title = stringResource(R.string.settings_about_license_title),
+                            summary = stringResource(
+                                R.string.settings_about_license_summary,
+                                licenseUrl.removePrefix("https://"),
+                            ),
+                            url = licenseUrl,
+                            icon = Icons.Rounded.Description,
+                            testTag = "about_license_link",
+                        ),
+                    )
+                    add(
+                        AboutLinkItem(
+                            title = stringResource(R.string.settings_about_notice_title),
+                            summary = stringResource(
+                                R.string.settings_about_notice_summary,
+                                noticeUrl.removePrefix("https://"),
+                            ),
+                            url = noticeUrl,
+                            icon = Icons.Rounded.Verified,
+                            testTag = "about_notice_link",
+                        ),
+                    )
                 }
 
                 Column(modifier = Modifier.fillMaxWidth()) {

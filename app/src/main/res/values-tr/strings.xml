@@ -364,6 +364,10 @@
     <string name="settings_about_report_issue">Hata bildir (%1$s)</string>
     <string name="settings_about_report_issue_summary">Modern Termux GitHub Sorunları · %1$s</string>
     <string name="settings_about_sibling_repo_summary">Modern Termux ekosistemi · %1$s</string>
+    <string name="settings_about_license_title">Lisans (GPL-3.0-only)</string>
+    <string name="settings_about_license_summary">GNU Genel Kamu Lisansı v3.0 · %1$s</string>
+    <string name="settings_about_notice_title">Yasal Bildirimler ve Üçüncü Taraf Lisansları</string>
+    <string name="settings_about_notice_summary">Değişiklik kaydı, MIT/BSD/Apache bildirimleri ve kaynak bilgisi · %1$s</string>
     <string name="settings_about_group_upstream">Orijinal Termux (Upstream) ve belgeler</string>
     <string name="settings_about_docs_title">Termux Docs (Upstream)</string>
     <string name="settings_about_docs_summary">Resmi upstream belgeleri (termux.dev/docs)</string>

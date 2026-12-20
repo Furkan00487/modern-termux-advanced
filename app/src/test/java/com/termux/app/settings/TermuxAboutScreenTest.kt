@@ -213,6 +213,19 @@ class TermuxAboutScreenTest {
 
         assertEquals(expectedPairs, openedLinks)
         assertFalse(openedLinks.any { (title, url) -> title.isBlank() || url.isBlank() })
+
+        composeRule.onNodeWithTag("about_screen_list")
+            .performScrollToNode(hasTestTag("about_license_link"))
+        composeRule.onNodeWithTag("about_license_link")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithTag("about_screen_list")
+            .performScrollToNode(hasTestTag("about_notice_link"))
+        composeRule.onNodeWithTag("about_notice_link")
+            .assertIsDisplayed()
+            .performClick()
+        assertTrue(openedLinks.any { (_, url) -> url.endsWith("/blob/master/LICENSE") })
+        assertTrue(openedLinks.any { (_, url) -> url.endsWith("/blob/master/NOTICE") })
     }
 
     @Test
