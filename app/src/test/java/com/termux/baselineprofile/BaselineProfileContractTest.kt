@@ -3,10 +3,10 @@ package com.termux.baselineprofile
 import com.termux.app.activities.SettingsActivity
 import com.termux.shared.termux.TermuxConstants
 import com.termux.x11.X11PreferenceBridge
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Verifies that literal identifiers duplicated in `:baselineprofile` stay aligned with `:app` and `:x11`,

@@ -60,13 +60,12 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
-import android.widget.Toast;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.compose.ui.platform.ComposeView;
 import androidx.core.math.MathUtils;
 import androidx.core.view.ViewCompat;
 import androidx.viewpager.widget.ViewPager;
@@ -75,6 +74,8 @@ import com.termux.x11.extrakeys.ExtraKeysInfo;
 import com.termux.x11.input.InputEventSender;
 import com.termux.x11.input.InputStub;
 import com.termux.x11.input.TouchInputHandler;
+import com.termux.x11.ui.X11DisplayEntry;
+import com.termux.x11.ui.X11DisplaysDialogHost;
 import com.termux.x11.utils.ImeHeightProvider;
 import com.termux.x11.utils.TermuxX11ExtraKeys;
 import com.termux.x11.utils.X11ToolbarViewPager;
@@ -85,8 +86,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.TreeSet;
 
 @Keep @SuppressLint("ApplySharedPref")
 @SuppressWarnings({"deprecation", "unused"})
@@ -197,26 +196,21 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showDisplaysDialog() {
-        Set<String> tagSet = new TreeSet<>();
+        List<String> activeTags = new ArrayList<>();
         for (Map.Entry<String, WeakReference<MainActivity>> e : instances.entrySet()) {
             MainActivity a = e.getValue().get();
             if (a != null && a != this && !e.getKey().isEmpty())
-                tagSet.add(e.getKey());
+                activeTags.add(e.getKey());
         }
-        for (String pendingTag : app.pendingConnections.keySet())
-            if (!pendingTag.isEmpty())
-                tagSet.add(pendingTag);
-        tagSet.remove(tag);
-        if (tagSet.isEmpty()) {
-            Toast.makeText(this, R.string.displays_dialog_empty, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        List<String> tags = new ArrayList<>(tagSet);
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.displays_dialog_title)
-                .setItems(tags.toArray(new CharSequence[0]), (dialog, which) -> startTaggedActivity(new Intent().setData(Uri.parse(tags.get(which)))))
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        List<X11DisplayEntry> entries = X11DisplaysDialogHost.collectEntries(
+                activeTags, app.pendingConnections.keySet(), tag);
+        ComposeView composeView = findViewById(R.id.x11_dialog_compose_view);
+        X11DisplaysDialogHost.showDisplaysDialog(
+                composeView,
+                entries,
+                selectedTag -> startTaggedActivity(new Intent().setData(Uri.parse(selectedTag))),
+                () -> {}
+        );
     }
 
     /** Launches (or switches to) the MainActivityTagged window for the given intent's data. */
@@ -387,6 +381,7 @@ public class MainActivity extends AppCompatActivity {
         handler.removeCallbacks(screenIdleTimeoutCheck);
         if (mInputHandler != null)
             mInputHandler.onDestroy();
+        X11DisplaysDialogHost.hide(findViewById(R.id.x11_dialog_compose_view));
         instances.values().removeIf(ref -> ref.get() == this);
         super.onDestroy();
     }

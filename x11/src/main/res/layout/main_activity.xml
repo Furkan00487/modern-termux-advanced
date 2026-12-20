@@ -325,4 +325,10 @@
         android:layout_height="1dp"
         android:background="@android:color/transparent"
         android:layout_gravity="bottom|center" />
+
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/x11_dialog_compose_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
 </FrameLayout>
