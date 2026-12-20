@@ -2,8 +2,12 @@ package com.termux.baselineprofile
 
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Rect
+import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,13 +43,9 @@ class BaselineProfileGenerator {
             val width = device.displayWidth
             val height = device.displayHeight
             val centerX = width / 2
-            val centerY = height / 2
 
-            // Open and dismiss the Compose navigation drawer.
-            device.swipe(8, centerY, (width * 0.72f).toInt(), centerY, 15)
-            device.waitForIdle()
-            device.pressBack()
-            device.waitForIdle()
+            // Open and dismiss the Compose navigation drawer using dynamic bounds.
+            openAndDismissDrawer()
 
             // Termux Settings root list (Compose M3 Expressive + Navigation3).
             startActivityAndWait(settingsIntent())
@@ -77,6 +77,21 @@ class BaselineProfileGenerator {
         }
     }
 
+    private fun MacrobenchmarkScope.openAndDismissDrawer() {
+        val bounds = device.findObject(By.res(PACKAGE_NAME, DRAWER_LAYOUT_ID))?.visibleBounds
+            ?: Rect(0, 0, device.displayWidth, device.displayHeight)
+        val startX = bounds.left + (bounds.width() * 0.01f).toInt().coerceAtLeast(1)
+        val endX = bounds.left + (bounds.width() * 0.72f).toInt()
+        val swipeY = bounds.top + (bounds.height() * 0.35f).toInt()
+
+        device.swipe(startX, swipeY, endX, swipeY, 15)
+        if (device.wait(Until.hasObject(By.res(PACKAGE_NAME, DRAWER_CONTENT_ID)), DRAWER_WAIT_TIMEOUT_MS)) {
+            device.waitForIdle()
+            device.pressBack()
+            device.waitForIdle()
+        }
+    }
+
     private fun settingsIntent(): Intent = Intent().apply {
         component = ComponentName(PACKAGE_NAME, SETTINGS_ACTIVITY)
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -89,5 +104,8 @@ class BaselineProfileGenerator {
         const val EXTRA_INITIAL_SUBSCREEN = "extra_initial_subscreen"
         const val SECTION_X11 = "x11"
         const val SUBSCREEN_ABOUT = "about"
+        const val DRAWER_LAYOUT_ID = "drawer_layout"
+        const val DRAWER_CONTENT_ID = "left_drawer_compose_view"
+        const val DRAWER_WAIT_TIMEOUT_MS = 1_500L
     }
 }
