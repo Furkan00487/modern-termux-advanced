@@ -51,7 +51,6 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -350,7 +349,6 @@ object TermuxTerminalDialogHost {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StylingNotInstalledDialog(
     onInstall: () -> Unit,
@@ -451,7 +449,7 @@ fun StylingNotInstalledDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReportIssueConfirmationDialog(
     onIncludeDebug: () -> Unit,
@@ -541,7 +539,6 @@ fun ReportIssueConfirmationDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun KillSessionConfirmationDialog(
     pid: Int,
@@ -669,7 +666,6 @@ private data class TerminalMenuRow(
     val isKeepScreenOnToggle: Boolean = false,
 )
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TerminalMoreMenuDialog(
     config: TerminalMenuConfig,
@@ -916,7 +912,6 @@ private fun CompactDialogHeader(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UrlSelectionDialog(
     urls: List<String>,
@@ -1085,7 +1080,7 @@ fun UrlSelectionDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SessionNameDialog(
     title: String,

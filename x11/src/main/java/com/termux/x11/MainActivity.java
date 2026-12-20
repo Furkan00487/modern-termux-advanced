@@ -205,6 +205,7 @@ public class MainActivity extends AppCompatActivity {
         List<X11DisplayEntry> entries = X11DisplaysDialogHost.collectEntries(
                 activeTags, app.pendingConnections.keySet(), tag);
         ComposeView composeView = findViewById(R.id.x11_dialog_compose_view);
+        if (composeView == null) return;
         X11DisplaysDialogHost.showDisplaysDialog(
                 composeView,
                 entries,

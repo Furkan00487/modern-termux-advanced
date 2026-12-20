@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
@@ -69,7 +68,6 @@ fun SettingsSegmentedGroup(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun expressiveSegmentedListColors(): ListItemColors = ListItemDefaults.segmentedColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -134,7 +132,6 @@ private fun LeadingIconBadge(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveNavRow(
     title: String,
@@ -203,7 +200,6 @@ fun ExpressiveNavRow(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveSwitchRow(
     title: String,
@@ -253,7 +249,6 @@ fun ExpressiveSwitchRow(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveChoiceRow(
     title: String,
@@ -323,7 +318,6 @@ fun ExpressiveChoiceRow(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveActionRow(
     title: String,

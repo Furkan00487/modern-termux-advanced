@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -56,7 +55,6 @@ import com.termux.app.settings.theme.MonospaceValueTextStyle
 import com.termux.shared.interact.ShareUtils
 import com.termux.x11.R as X11R
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChoicePickerDialog(
     title: String,

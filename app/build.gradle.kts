@@ -182,7 +182,7 @@ android {
 
     sourceSets {
         matching { it.name in setOf("debug", "release", "nonMinifiedRelease", "benchmarkRelease") }.configureEach {
-            jniLibs.srcDir(layout.buildDirectory.dir("generated/modernApiJniLibs/$name").get().asFile)
+            jniLibs.directories.add(layout.buildDirectory.dir("generated/modernApiJniLibs/$name").get().asFile.absolutePath)
         }
     }
 

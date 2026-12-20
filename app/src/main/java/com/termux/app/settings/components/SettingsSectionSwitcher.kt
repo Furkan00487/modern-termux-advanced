@@ -11,7 +11,6 @@ import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,7 +27,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.termux.R
 import com.termux.app.activities.SettingsSection
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsSectionSwitcher(
     selectedSection: SettingsSection,

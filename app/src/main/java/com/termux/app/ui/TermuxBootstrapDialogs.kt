@@ -102,7 +102,6 @@ fun BootstrapProgressDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BootstrapErrorDialog(
     title: String,

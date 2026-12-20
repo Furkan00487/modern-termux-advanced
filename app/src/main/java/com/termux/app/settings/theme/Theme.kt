@@ -1,6 +1,5 @@
 package com.termux.app.settings.theme
 
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
@@ -14,7 +13,6 @@ object ModernTermuxTheme {
         get() = LocalExtendedColors.current
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ModernTermuxTheme(
     content: @Composable () -> Unit,

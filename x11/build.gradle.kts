@@ -66,8 +66,8 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.srcDir("build/generated/java")
-            res.srcDir("build/generated/templateRes")
+            java.directories.add("build/generated/java")
+            res.directories.add("build/generated/templateRes")
         }
     }
 }

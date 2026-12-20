@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DesktopAccessDisabled
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,11 +73,12 @@ object X11DisplaysDialogHost {
 
     @JvmStatic
     fun showDisplaysDialog(
-        composeView: ComposeView,
+        composeView: ComposeView?,
         entries: List<X11DisplayEntry>,
         onSelectDisplay: Consumer<String>,
         onDismiss: Runnable,
     ) {
+        if (composeView == null) return
         composeView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
         )
@@ -108,7 +108,6 @@ object X11DisplaysDialogHost {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun X11DisplaysDialog(
     entries: List<X11DisplayEntry>,
