@@ -198,6 +198,10 @@ android {
     }
 }
 
+baselineProfile {
+    dexLayoutOptimization = true
+}
+
 listOf("debug", "release", "nonMinifiedRelease", "benchmarkRelease").forEach { variantName ->
     val variantCap = variantName.replaceFirstChar {
         if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString()
