@@ -305,7 +305,7 @@
     <!-- Multi-line Paste Dialog -->
     <string name="title_multiline_paste">Çok Satırlı Yapıştırma</string>
     <string name="msg_multiline_paste">Terminale %1$d satır metin yapıştırılıyor:</string>
-    <string name="msg_multiline_paste_unclosed_quote_warning">⚠️ Satır sonunda kapanmamış tırnak algılandı — bölünmüş tek satır komutu olabilir ("Tek Satır Yapıştır" önerilir).</string>
+    <string name="msg_multiline_paste_unclosed_quote_warning">Satır sonunda kapanmamış tırnak algılandı — bölünmüş tek satır komutu olabilir ("Tek Satır Yapıştır" önerilir).</string>
     <string name="action_paste_normal">Satırları Koru</string>
     <string name="action_paste_as_spaces">Tek Satır Yapıştır</string>
     <string name="action_cancel">İptal</string>

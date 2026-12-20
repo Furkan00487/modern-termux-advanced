@@ -225,4 +225,73 @@ class TermuxStylingDialogTest {
         composeRule.waitForIdle()
         assertTrue(dismissed)
     }
+
+    @Test
+    fun multiLinePasteDialogShowsPreviewAndInvokesActions() {
+        val context = RuntimeEnvironment.getApplication()
+        var pastedNormal = false
+        var pastedSingleLine = false
+        var dismissed = false
+        val preview = "echo \"hello\"\nls -la\npwd"
+
+        composeRule.setContent {
+            ModernTermuxTheme {
+                MultiLinePasteDialog(
+                    lineCount = 3,
+                    preview = preview,
+                    hasUnclosedQuote = false,
+                    onPasteNormal = { pastedNormal = true },
+                    onPasteAsSpaces = { pastedSingleLine = true },
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("multiline_paste_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.title_multiline_paste)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.msg_multiline_paste, 3)).assertIsDisplayed()
+        composeRule.onNodeWithTag("multiline_paste_preview_box").assertIsDisplayed()
+        composeRule.onNodeWithText(preview).assertIsDisplayed()
+        composeRule.onNodeWithTag("multiline_paste_quote_warning").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("multiline_paste_normal_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(pastedNormal)
+
+        composeRule.onNodeWithTag("multiline_paste_single_line_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(pastedSingleLine)
+
+        composeRule.onNodeWithTag("multiline_paste_cancel_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun multiLinePasteDialogShowsUnclosedQuoteWarningAndInvokesSingleLineAction() {
+        val context = RuntimeEnvironment.getApplication()
+        var pastedSingleLine = false
+
+        composeRule.setContent {
+            ModernTermuxTheme {
+                MultiLinePasteDialog(
+                    lineCount = 2,
+                    preview = "echo \"hello\nworld\"",
+                    hasUnclosedQuote = true,
+                    onPasteNormal = {},
+                    onPasteAsSpaces = { pastedSingleLine = true },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("multiline_paste_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("multiline_paste_quote_warning").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.msg_multiline_paste_unclosed_quote_warning))
+            .assertIsDisplayed()
+
+        composeRule.onNodeWithTag("multiline_paste_single_line_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(pastedSingleLine)
+    }
 }

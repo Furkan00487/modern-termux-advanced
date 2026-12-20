@@ -1,6 +1,5 @@
 package com.termux.app.terminal;
 
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -847,33 +846,28 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             if (line.length() > 60) {
                 line = line.substring(0, 57) + "...";
             }
-            preview.append("  ").append(line);
+            preview.append(line);
         }
         if (lineCount > previewLimit) {
-            preview.append("\n  ...");
+            preview.append("\n...");
         }
 
-        StringBuilder messageBuilder = new StringBuilder();
-        messageBuilder.append(mActivity.getString(R.string.msg_multiline_paste, lineCount));
-        if (TerminalTextUtils.hasLineBreakInsideQuote(text)) {
-            messageBuilder.append("\n\n").append(mActivity.getString(R.string.msg_multiline_paste_unclosed_quote_warning));
-        }
-        messageBuilder.append("\n\n").append(preview.toString());
+        boolean hasUnclosedQuote = TerminalTextUtils.hasLineBreakInsideQuote(text);
 
-        new AlertDialog.Builder(mActivity)
-            .setTitle(R.string.title_multiline_paste)
-            .setMessage(messageBuilder.toString())
-            .setPositiveButton(R.string.action_paste_normal, (dialog, which) -> {
+        mActivity.showMultiLinePasteDialog(
+            lineCount,
+            preview.toString(),
+            hasUnclosedQuote,
+            () -> {
                 session.getEmulator().setPasteNewlinesAsSpaces(false);
                 session.getEmulator().paste(text);
-            })
-            .setNeutralButton(R.string.action_paste_as_spaces, (dialog, which) -> {
+            },
+            () -> {
                 String singleLineText = TerminalTextUtils.joinLinesAsSingleLine(text);
                 session.getEmulator().setPasteNewlinesAsSpaces(true);
                 session.getEmulator().paste(singleLineText != null ? singleLineText : text);
-            })
-            .setNegativeButton(R.string.action_cancel, null)
-            .show();
+            }
+        );
     }
 
 }

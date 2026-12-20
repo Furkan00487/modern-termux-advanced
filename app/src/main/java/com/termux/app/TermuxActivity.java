@@ -810,6 +810,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         );
     }
 
+    public void showMultiLinePasteDialog(
+        int lineCount,
+        @NonNull String preview,
+        boolean hasUnclosedQuote,
+        @NonNull Runnable onPasteNormal,
+        @NonNull Runnable onPasteAsSpaces
+    ) {
+        if (mTerminalDialogComposeView == null) return;
+        TermuxTerminalDialogHost.showMultiLinePaste(
+            mTerminalDialogComposeView,
+            lineCount,
+            preview,
+            hasUnclosedQuote,
+            () -> {
+                onPasteNormal.run();
+                return Unit.INSTANCE;
+            },
+            () -> {
+                onPasteAsSpaces.run();
+                return Unit.INSTANCE;
+            },
+            () -> Unit.INSTANCE
+        );
+    }
+
     private void onResetTerminalSession(TerminalSession session) {
         if (session != null) {
             session.reset();

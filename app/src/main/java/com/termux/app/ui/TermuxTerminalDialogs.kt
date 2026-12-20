@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
@@ -195,6 +196,43 @@ object TermuxTerminalDialogHost {
         composeView.setContent {
             ModernTermuxTheme {
                 MaxTerminalsReachedDialog(
+                    onDismiss = {
+                        hide(composeView)
+                        onDismiss()
+                    },
+                )
+            }
+        }
+    }
+
+    @JvmStatic
+    fun showMultiLinePaste(
+        composeView: ComposeView,
+        lineCount: Int,
+        preview: String,
+        hasUnclosedQuote: Boolean,
+        onPasteNormal: () -> Unit,
+        onPasteAsSpaces: () -> Unit,
+        onDismiss: () -> Unit,
+    ) {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
+        )
+        composeView.visibility = View.VISIBLE
+        composeView.setContent {
+            ModernTermuxTheme {
+                MultiLinePasteDialog(
+                    lineCount = lineCount,
+                    preview = preview,
+                    hasUnclosedQuote = hasUnclosedQuote,
+                    onPasteNormal = {
+                        hide(composeView)
+                        onPasteNormal()
+                    },
+                    onPasteAsSpaces = {
+                        hide(composeView)
+                        onPasteAsSpaces()
+                    },
                     onDismiss = {
                         hide(composeView)
                         onDismiss()
@@ -717,6 +755,183 @@ fun MaxTerminalsReachedDialog(
 private fun MaxTerminalsReachedDialogPreview() {
     ModernTermuxTheme {
         MaxTerminalsReachedDialog(onDismiss = {})
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MultiLinePasteDialog(
+    lineCount: Int,
+    preview: String,
+    hasUnclosedQuote: Boolean,
+    onPasteNormal: () -> Unit,
+    onPasteAsSpaces: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val extendedColors = ModernTermuxTheme.extendedColors
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("multiline_paste_dialog"),
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        icon = {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = if (hasUnclosedQuote) {
+                    extendedColors.warningContainer
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer
+                },
+                modifier = Modifier.size(52.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (hasUnclosedQuote) {
+                            Icons.Rounded.WarningAmber
+                        } else {
+                            Icons.Rounded.ContentPaste
+                        },
+                        contentDescription = null,
+                        tint = if (hasUnclosedQuote) {
+                            extendedColors.warning
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.title_multiline_paste),
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = stringResource(R.string.msg_multiline_paste, lineCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (hasUnclosedQuote) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = extendedColors.warningContainer,
+                        border = BorderStroke(1.dp, extendedColors.warning.copy(alpha = 0.4f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("multiline_paste_quote_warning"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = extendedColors.warning,
+                                modifier = Modifier
+                                    .padding(top = 1.dp)
+                                    .size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.msg_multiline_paste_unclosed_quote_warning),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("multiline_paste_preview_box"),
+                ) {
+                    Text(
+                        text = preview,
+                        style = MonospaceValueTextStyle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TextButton(
+                    onClick = onDismiss,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.testTag("multiline_paste_cancel_button"),
+                ) {
+                    Text(text = stringResource(R.string.action_cancel))
+                }
+                TextButton(
+                    onClick = onPasteAsSpaces,
+                    shape = MaterialTheme.shapes.large,
+                    colors = if (hasUnclosedQuote) {
+                        ButtonDefaults.textButtonColors(
+                            contentColor = extendedColors.warning,
+                        )
+                    } else {
+                        ButtonDefaults.textButtonColors()
+                    },
+                    modifier = Modifier.testTag("multiline_paste_single_line_button"),
+                ) {
+                    Text(text = stringResource(R.string.action_paste_as_spaces))
+                }
+                TextButton(
+                    onClick = onPasteNormal,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.testTag("multiline_paste_normal_button"),
+                ) {
+                    Text(text = stringResource(R.string.action_paste_normal))
+                }
+            }
+        },
+    )
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun MultiLinePasteDialogPreview() {
+    ModernTermuxTheme {
+        MultiLinePasteDialog(
+            lineCount = 3,
+            preview = "echo \"hello\"\nls -la\npwd",
+            hasUnclosedQuote = false,
+            onPasteNormal = {},
+            onPasteAsSpaces = {},
+            onDismiss = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun MultiLinePasteDialogWarningPreview() {
+    ModernTermuxTheme {
+        MultiLinePasteDialog(
+            lineCount = 2,
+            preview = "echo \"hello\nworld\"",
+            hasUnclosedQuote = true,
+            onPasteNormal = {},
+            onPasteAsSpaces = {},
+            onDismiss = {},
+        )
     }
 }
 
