@@ -802,6 +802,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         );
     }
 
+    public void showMaxTerminalsDialog() {
+        if (mTerminalDialogComposeView == null) return;
+        TermuxTerminalDialogHost.showMaxTerminalsReached(
+            mTerminalDialogComposeView,
+            () -> Unit.INSTANCE
+        );
+    }
+
     private void onResetTerminalSession(TerminalSession session) {
         if (session != null) {
             session.reset();

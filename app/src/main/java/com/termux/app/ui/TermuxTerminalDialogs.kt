@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -82,7 +83,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.termux.R
@@ -171,6 +174,27 @@ object TermuxTerminalDialogHost {
                         hide(composeView)
                         onConfirm()
                     },
+                    onDismiss = {
+                        hide(composeView)
+                        onDismiss()
+                    },
+                )
+            }
+        }
+    }
+
+    @JvmStatic
+    fun showMaxTerminalsReached(
+        composeView: ComposeView,
+        onDismiss: () -> Unit,
+    ) {
+        composeView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
+        )
+        composeView.visibility = View.VISIBLE
+        composeView.setContent {
+            ModernTermuxTheme {
+                MaxTerminalsReachedDialog(
                     onDismiss = {
                         hide(composeView)
                         onDismiss()
@@ -631,6 +655,69 @@ fun KillSessionConfirmationDialog(
             }
         },
     )
+}
+
+@Composable
+fun MaxTerminalsReachedDialog(
+    onDismiss: () -> Unit,
+) {
+    val extendedColors = ModernTermuxTheme.extendedColors
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("max_terminals_dialog"),
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        icon = {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = extendedColors.warningContainer,
+                modifier = Modifier.size(52.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = extendedColors.warning,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.title_max_terminals_reached),
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.msg_max_terminals_reached),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.testTag("max_terminals_ok_button"),
+            ) {
+                Text(text = stringResource(android.R.string.ok))
+            }
+        },
+    )
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun MaxTerminalsReachedDialogPreview() {
+    ModernTermuxTheme {
+        MaxTerminalsReachedDialog(onDismiss = {})
+    }
 }
 
 enum class TerminalMenuAction {

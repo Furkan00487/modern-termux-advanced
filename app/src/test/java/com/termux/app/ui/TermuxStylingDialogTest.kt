@@ -203,4 +203,26 @@ class TermuxStylingDialogTest {
         composeRule.waitForIdle()
         assertTrue(dismissed)
     }
+
+    @Test
+    fun maxTerminalsReachedDialogDisplaysMessageAndInvokesDismiss() {
+        val context = RuntimeEnvironment.getApplication()
+        var dismissed = false
+
+        composeRule.setContent {
+            ModernTermuxTheme {
+                MaxTerminalsReachedDialog(
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("max_terminals_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.title_max_terminals_reached)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.msg_max_terminals_reached)).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("max_terminals_ok_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(dismissed)
+    }
 }
