@@ -40,6 +40,10 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class FileReceiverActivity : ComponentActivity() {
 
@@ -315,6 +319,7 @@ class FileReceiverActivity : ComponentActivity() {
 
         private const val LOG_TAG = "FileReceiverActivity"
         private val MAGNET_URL_REGEX = Regex("magnet:\\?xt=urn:btih:.*?")
+        private val componentStateScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         @JvmStatic
         fun isSharedTextAnUrl(sharedText: String?): Boolean {
@@ -358,13 +363,14 @@ class FileReceiverActivity : ComponentActivity() {
          */
         @JvmStatic
         fun updateFileReceiverActivityComponentsState(context: Context) {
-            Thread {
+            val appContext = context.applicationContext ?: context
+            componentStateScope.launch {
                 val properties = TermuxAppSharedProperties.getProperties()
 
                 val shareEnabled = !properties.isFileShareReceiverDisabled
                 Logger.logVerbose(LOG_TAG, "Setting ${TERMUX_APP.FILE_SHARE_RECEIVER_ACTIVITY_CLASS_NAME} component state to $shareEnabled")
                 PackageUtils.setComponentState(
-                    context,
+                    appContext,
                     TermuxConstants.TERMUX_PACKAGE_NAME,
                     TERMUX_APP.FILE_SHARE_RECEIVER_ACTIVITY_CLASS_NAME,
                     shareEnabled,
@@ -376,7 +382,7 @@ class FileReceiverActivity : ComponentActivity() {
                 val viewEnabled = !properties.isFileViewReceiverDisabled
                 Logger.logVerbose(LOG_TAG, "Setting ${TERMUX_APP.FILE_VIEW_RECEIVER_ACTIVITY_CLASS_NAME} component state to $viewEnabled")
                 PackageUtils.setComponentState(
-                    context,
+                    appContext,
                     TermuxConstants.TERMUX_PACKAGE_NAME,
                     TERMUX_APP.FILE_VIEW_RECEIVER_ACTIVITY_CLASS_NAME,
                     viewEnabled,
@@ -384,7 +390,7 @@ class FileReceiverActivity : ComponentActivity() {
                     false,
                     false,
                 )?.let { Logger.logError(LOG_TAG, it) }
-            }.start()
+            }
         }
     }
 }
