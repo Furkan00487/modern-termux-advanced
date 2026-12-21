@@ -156,12 +156,12 @@ jobs:
             while IFS= read -r -d '' f; do
               abi="$(basename "$(dirname "$f")")"
               base="$(basename "$f")"
-              if [ "$base" = "termux-clipboard-api" ]; then
-                base="libtermux-clipboard-api.so"
+              if [ "$base" = "modern-termux-api" ]; then
+                base="libmodern-termux-api.so"
               fi
               mkdir -p "./ndk-stack-symbols/$abi"
               cp -f "$f" "./ndk-stack-symbols/$abi/$base"
-            done < <(find "$cxx_dir" -path "*/obj/*" -not -path "*/objs*" -type f \( -name "*.so" -o -name "termux-clipboard-api" \) -print0)
+            done < <(find "$cxx_dir" -path "*/obj/*" -not -path "*/objs*" -type f \( -name "*.so" -o -name "modern-termux-api" \) -print0)
           done
 
           if [ -z "$(find ./ndk-stack-symbols -type f)" ]; then

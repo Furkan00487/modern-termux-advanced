@@ -16,14 +16,6 @@ android {
     defaultConfig {
         minSdk = providers.gradleProperty("minSdkVersion").get().toInt()
 
-        externalNativeBuild {
-            ndkBuild {
-                cFlags.addAll(
-                    listOf("-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections"),
-                )
-            }
-        }
-
         ndk {
             abiFilters.add("arm64-v8a")
             if (System.getenv("TERMUX_BASELINE_PROFILE_X86_64") == "1") {
@@ -43,8 +35,8 @@ android {
     }
 
     externalNativeBuild {
-        ndkBuild {
-            path = file("src/main/jni/Android.mk")
+        cmake {
+            path = file("src/main/jni/CMakeLists.txt")
         }
     }
 
