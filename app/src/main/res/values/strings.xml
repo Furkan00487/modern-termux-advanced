@@ -413,5 +413,6 @@
     <string name="settings_about_close">Close</string>
     <string name="settings_web_open_in_browser">Open in browser</string>
     <string name="settings_web_download_started">Download started: %1$s</string>
+    <string name="action_send_text_input">Send</string>
 
 </resources>

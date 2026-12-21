@@ -63,7 +63,7 @@ afterEvaluate {
                 from(components["default"])
                 groupId = "com.termux"
                 artifactId = "terminal-view"
-                version = "0.137.5"
+                version = "0.138.0"
                 artifact(sourceJar)
             }
         }

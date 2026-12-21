@@ -403,5 +403,6 @@
     <string name="settings_about_close">Kapat</string>
     <string name="settings_web_open_in_browser">Tarayıcıda aç</string>
     <string name="settings_web_download_started">İndirme başlatıldı: %1$s</string>
+    <string name="action_send_text_input">Gönder</string>
 
 </resources>

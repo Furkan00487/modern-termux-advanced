@@ -9,10 +9,11 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import com.termux.app.TermuxActivity;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
+import com.termux.app.ui.TermuxToolbarStateHolder;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
-import com.termux.shared.termux.extrakeys.ExtraKeysView;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
 import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
@@ -81,20 +82,25 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
         return mExtraKeysInfo;
     }
 
+    public void onExtraKeyClick(@NonNull ExtraKeyButton buttonInfo) {
+        View targetView = mActivity != null ? mActivity.getTerminalView() : null;
+        onExtraKeyButtonClick(targetView, buttonInfo);
+    }
+
     /**
-     * Sync the visual active state of the {@code SCROLL} button in {@link ExtraKeysView}
+     * Sync the visual active state of the {@code SCROLL} button in the Compose toolbar
      * with the current terminal session emulator's auto-scroll lock flag.
      */
     public void syncScrollLockButtonState() {
-        ExtraKeysView extraKeysView = mActivity != null ? mActivity.getExtraKeysView() : null;
-        if (extraKeysView == null) return;
+        TermuxToolbarStateHolder stateHolder = mActivity != null ? mActivity.getToolbarStateHolder() : null;
+        if (stateHolder == null) return;
         TerminalView terminalView = mTermuxTerminalViewClient != null
             ? mTermuxTerminalViewClient.getActivity().getTerminalView()
             : mActivity.getTerminalView();
         boolean scrollLocked = terminalView != null
             && terminalView.mEmulator != null
             && terminalView.mEmulator.isAutoScrollDisabled();
-        extraKeysView.setScrollLockActive(scrollLocked);
+        stateHolder.setScrollLockActive(scrollLocked);
     }
 
     @Override

@@ -17,7 +17,6 @@ import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.EditText;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
 
@@ -41,7 +40,7 @@ import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.webkit.TermuxWebViewHelper;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.app.terminal.io.TerminalToolbarViewPager;
+import com.termux.app.terminal.io.FullScreenWorkAround;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.app.ui.DrawerSessionItem;
 import com.termux.app.ui.TerminalMenuAction;
@@ -50,7 +49,10 @@ import com.termux.app.ui.TermuxDrawerCallbacks;
 import com.termux.app.ui.TermuxDrawerHost;
 import com.termux.app.ui.TermuxDrawerStateHolder;
 import com.termux.app.ui.TermuxTerminalDialogHost;
-import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.app.ui.TermuxToolbarCallbacks;
+import com.termux.app.ui.TermuxToolbarHost;
+import com.termux.app.ui.TermuxToolbarStateHolder;
+import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
@@ -72,7 +74,6 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
-import androidx.viewpager.widget.ViewPager;
 
 import kotlin.Unit;
 
@@ -142,12 +143,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private ComposeView mTerminalDialogComposeView;
 
     /**
-     * The terminal extra keys view.
+     * Compose host for the terminal extra keys toolbar.
      */
-    ExtraKeysView mExtraKeysView;
+    private ComposeView mTerminalToolbarComposeView;
 
     /**
-     * The client for the {@link #mExtraKeysView}.
+     * Compose state holder for the terminal extra keys toolbar.
+     */
+    private TermuxToolbarStateHolder mToolbarStateHolder;
+
+    /**
+     * The client for the terminal extra keys toolbar.
      */
     TermuxTerminalExtraKeys mTermuxTerminalExtraKeys;
 
@@ -194,6 +200,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private float mTerminalToolbarDefaultHeight;
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
+    private static final String ARG_TERMINAL_TOOLBAR_PAGE = "terminal_toolbar_page";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
 
     private static final String LOG_TAG = "TermuxActivity";
@@ -633,57 +640,103 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxTerminalExtraKeys = new TermuxTerminalExtraKeys(this, mTerminalView,
             mTermuxTerminalViewClient, mTermuxTerminalSessionActivityClient);
 
-        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
-        if (mPreferences.shouldShowTerminalToolbar()) terminalToolbarViewPager.setVisibility(View.VISIBLE);
+        mTerminalToolbarComposeView = getTerminalToolbarComposeView();
+        mToolbarStateHolder = new TermuxToolbarStateHolder();
 
-        ViewGroup.LayoutParams layoutParams = terminalToolbarViewPager.getLayoutParams();
+        if (mPreferences.shouldShowTerminalToolbar()) {
+            mTerminalToolbarComposeView.setVisibility(View.VISIBLE);
+        }
+
+        ViewGroup.LayoutParams layoutParams = mTerminalToolbarComposeView.getLayoutParams();
         mTerminalToolbarDefaultHeight = layoutParams.height;
+
+        mToolbarStateHolder.updateMatrix(
+            mTermuxTerminalExtraKeys.getExtraKeysInfo(),
+            mProperties.shouldExtraKeysTextBeAllCaps());
+        mTermuxTerminalExtraKeys.syncScrollLockButtonState();
 
         setTerminalToolbarHeight();
 
-        String savedTextInput = null;
-        if (savedInstanceState != null)
-            savedTextInput = savedInstanceState.getString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT);
+        if (savedInstanceState != null) {
+            mToolbarStateHolder.restoreTextInput(savedInstanceState.getString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT));
+            mToolbarStateHolder.restorePage(savedInstanceState.getInt(ARG_TERMINAL_TOOLBAR_PAGE, 0));
+        }
 
-        terminalToolbarViewPager.setAdapter(new TerminalToolbarViewPager.PageAdapter(this, savedTextInput));
-        terminalToolbarViewPager.addOnPageChangeListener(new TerminalToolbarViewPager.OnPageChangeListener(this, terminalToolbarViewPager));
+        TermuxToolbarHost.bind(mTerminalToolbarComposeView, mToolbarStateHolder, new TermuxToolbarCallbacks() {
+            @Override
+            public void onExtraKeyClick(@NonNull ExtraKeyButton buttonInfo) {
+                if (mTermuxTerminalExtraKeys != null) {
+                    mTermuxTerminalExtraKeys.onExtraKeyClick(buttonInfo);
+                }
+            }
+
+            @Override
+            public boolean onSendText(@NonNull String text) {
+                TerminalSession session = getCurrentSession();
+                if (session == null) return false;
+                if (session.isRunning()) {
+                    String textToSend = text.isEmpty() ? "\r" : text;
+                    session.write(textToSend);
+                } else {
+                    mTermuxTerminalSessionActivityClient.removeFinishedSession(session);
+                }
+                return true;
+            }
+
+            @Override
+            public void onPageChanged(int page) {
+                if (page == 0) {
+                    if (mTerminalView != null) mTerminalView.requestFocus();
+                } else if (mToolbarStateHolder != null) {
+                    mToolbarStateHolder.requestTextInputFocus();
+                }
+            }
+
+            @Override
+            public void onTextInputFocusChanged(boolean focused) {
+                // Focus state is mirrored on TermuxToolbarStateHolder.
+            }
+        });
+
+        // apply extra keys fix if enabled in prefs
+        if (mProperties.isUsingFullScreen() && mProperties.isUsingFullScreenWorkAround()) {
+            FullScreenWorkAround.apply(this);
+        }
     }
 
     private void setTerminalToolbarHeight() {
-        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
-        if (terminalToolbarViewPager == null) return;
+        final ComposeView terminalToolbarView = getTerminalToolbarComposeView();
+        if (terminalToolbarView == null) return;
 
-        ViewGroup.LayoutParams layoutParams = terminalToolbarViewPager.getLayoutParams();
+        ViewGroup.LayoutParams layoutParams = terminalToolbarView.getLayoutParams();
         layoutParams.height = Math.round(mTerminalToolbarDefaultHeight *
             (mTermuxTerminalExtraKeys.getExtraKeysInfo() == null ? 0 : mTermuxTerminalExtraKeys.getExtraKeysInfo().getMatrix().length) *
             mProperties.getTerminalToolbarHeightScaleFactor());
-        terminalToolbarViewPager.setLayoutParams(layoutParams);
+        terminalToolbarView.setLayoutParams(layoutParams);
     }
 
     public void toggleTerminalToolbar() {
-        final ViewPager terminalToolbarViewPager = getTerminalToolbarViewPager();
-        if (terminalToolbarViewPager == null) return;
+        final ComposeView terminalToolbarView = getTerminalToolbarComposeView();
+        if (terminalToolbarView == null) return;
 
         final boolean showNow = mPreferences.toogleShowTerminalToolbar();
         if (mDrawerStateHolder != null) {
             mDrawerStateHolder.updateToolbarVisible(showNow);
         }
         Logger.showToast(this, (showNow ? getString(R.string.msg_enabling_terminal_toolbar) : getString(R.string.msg_disabling_terminal_toolbar)), true);
-        terminalToolbarViewPager.setVisibility(showNow ? View.VISIBLE : View.GONE);
-        if (showNow && isTerminalToolbarTextInputViewSelected()) {
-            // Focus the text input view if just revealed.
-            findViewById(R.id.terminal_toolbar_text_input).requestFocus();
+        terminalToolbarView.setVisibility(showNow ? View.VISIBLE : View.GONE);
+        if (showNow && isTerminalToolbarTextInputViewSelected() && mToolbarStateHolder != null) {
+            // Focus the text input field if just revealed.
+            mToolbarStateHolder.requestTextInputFocus();
         }
     }
 
     private void saveTerminalToolbarTextInput(Bundle savedInstanceState) {
-        if (savedInstanceState == null) return;
+        if (savedInstanceState == null || mToolbarStateHolder == null) return;
 
-        final EditText textInputView = findViewById(R.id.terminal_toolbar_text_input);
-        if (textInputView != null) {
-            String textInput = textInputView.getText().toString();
-            if (!textInput.isEmpty()) savedInstanceState.putString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT, textInput);
-        }
+        String textInput = mToolbarStateHolder.getSavedTextInput();
+        if (!textInput.isEmpty()) savedInstanceState.putString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT, textInput);
+        savedInstanceState.putInt(ARG_TERMINAL_TOOLBAR_PAGE, mToolbarStateHolder.getCurrentPage());
     }
 
     private void handleBackPressed() {
@@ -989,16 +1042,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mTermuxActivityBottomSpaceView;
     }
 
-    public ExtraKeysView getExtraKeysView() {
-        return mExtraKeysView;
+    public TermuxToolbarStateHolder getToolbarStateHolder() {
+        return mToolbarStateHolder;
     }
 
     public TermuxTerminalExtraKeys getTermuxTerminalExtraKeys() {
         return mTermuxTerminalExtraKeys;
-    }
-
-    public void setExtraKeysView(ExtraKeysView extraKeysView) {
-        mExtraKeysView = extraKeysView;
     }
 
     public DrawerLayout getDrawer() {
@@ -1006,8 +1055,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
 
-    public ViewPager getTerminalToolbarViewPager() {
-        return (ViewPager) findViewById(R.id.terminal_toolbar_view_pager);
+    public ComposeView getTerminalToolbarComposeView() {
+        return findViewById(R.id.terminal_toolbar_compose_view);
     }
 
     public float getTerminalToolbarDefaultHeight() {
@@ -1015,11 +1064,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public boolean isTerminalViewSelected() {
-        return getTerminalToolbarViewPager().getCurrentItem() == 0;
+        return mToolbarStateHolder == null || mToolbarStateHolder.getCurrentPage() == 0;
     }
 
     public boolean isTerminalToolbarTextInputViewSelected() {
-        return getTerminalToolbarViewPager().getCurrentItem() == 1;
+        return mToolbarStateHolder != null && mToolbarStateHolder.getCurrentPage() == 1;
     }
 
 
@@ -1167,12 +1216,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mProperties != null) {
             reloadProperties();
 
-            if (mExtraKeysView != null) {
-                mExtraKeysView.setButtonTextAllCaps(mProperties.shouldExtraKeysTextBeAllCaps());
-                mExtraKeysView.reload(mTermuxTerminalExtraKeys.getExtraKeysInfo(), mTerminalToolbarDefaultHeight);
-                if (mTermuxTerminalExtraKeys != null) {
-                    mTermuxTerminalExtraKeys.syncScrollLockButtonState();
-                }
+            if (mToolbarStateHolder != null && mTermuxTerminalExtraKeys != null) {
+                mToolbarStateHolder.updateMatrix(
+                    mTermuxTerminalExtraKeys.getExtraKeysInfo(),
+                    mProperties.shouldExtraKeysTextBeAllCaps());
+                mTermuxTerminalExtraKeys.syncScrollLockButtonState();
             }
 
             // Update NightMode.APP_NIGHT_MODE

@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 
 import java.util.HashMap;
 
-/** The {@link Class} that implements special buttons for {@link ExtraKeysView}. */
+/** Defines modifier special buttons for the terminal extra keys toolbar. */
 public class SpecialButton {
 
     private static final HashMap<String, SpecialButton> map = new HashMap<>();

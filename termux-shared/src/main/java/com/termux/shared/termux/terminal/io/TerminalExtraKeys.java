@@ -6,9 +6,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-import com.google.android.material.button.MaterialButton;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
-import com.termux.shared.termux.extrakeys.ExtraKeysView;
 import com.termux.shared.termux.extrakeys.SpecialButton;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
@@ -16,7 +14,7 @@ import com.termux.view.TerminalView;
 import static com.termux.shared.termux.extrakeys.ExtraKeysConstants.PRIMARY_KEY_CODES_FOR_STRINGS;
 
 
-public class TerminalExtraKeys implements ExtraKeysView.IExtraKeysView {
+public class TerminalExtraKeys {
 
     private final TerminalView mTerminalView;
 
@@ -24,8 +22,7 @@ public class TerminalExtraKeys implements ExtraKeysView.IExtraKeysView {
         mTerminalView = terminalView;
     }
 
-    @Override
-    public void onExtraKeyButtonClick(View view, ExtraKeyButton buttonInfo, MaterialButton button) {
+    public void onExtraKeyButtonClick(View view, ExtraKeyButton buttonInfo) {
         if (buttonInfo.isMacro()) {
             String[] keys = buttonInfo.getKey().split(" ");
             boolean ctrlDown = false;
@@ -75,11 +72,6 @@ public class TerminalExtraKeys implements ExtraKeysView.IExtraKeysView {
                     session.write(key);
             }
         }
-    }
-
-    @Override
-    public boolean performExtraKeyButtonHapticFeedback(View view, ExtraKeyButton buttonInfo, MaterialButton button) {
-        return false;
     }
 
 }

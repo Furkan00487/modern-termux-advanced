@@ -66,8 +66,8 @@ android {
     defaultConfig {
         minSdk = providers.gradleProperty("minSdkVersion").get().toInt()
         targetSdk = providers.gradleProperty("targetSdkVersion").get().toInt()
-        versionCode = 209
-        versionName = "0.137.5"
+        versionCode = 210
+        versionName = "0.138.0"
 
         if (appVersionName.isNotEmpty()) versionName = appVersionName
         validateVersionName(versionName!!)
@@ -252,7 +252,6 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.drawerlayout)
-    implementation(libs.androidx.viewpager)
     implementation(libs.material)
 
     val composeBom = platform(libs.androidx.compose.bom)
