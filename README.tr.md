@@ -260,7 +260,7 @@ Verified using v3 scheme (APK Signature Scheme v3): true
 ## Sürüm Yükseltme ve Kaldırma
 
 - **Sürüm Yükseltme:** Yeni bir Modern Termux APK'sını eskisinin üzerine kurduğunuzda verileriniz ve kurulu paketleriniz korunur. `versionCode` arttığında uygulama otomatik olarak "Başlangıç paketleri güncelleniyor…" diyaloğunu açar, MOTD'yi ve dahili scriptleri yeniler.
-- **Kaldırma:** Cihazınızda **Ayarlar** -> **Uygulamalar** -> **Modern Termux** yolunu izleyerek uygulamayı kaldırabilirsiniz.
+- **Kaldırma:** Cihazınızda **Ayarlar** -> **Uygulamalar** -> **Modern Termux** yolunu izleyerek uygulamayı kaldırabilirsiniz. Android 10+ cihazlarda sistem Ayarları'ndan kaldırırken **uygulama verilerini koru** seçeneği çıkar (`android:hasFragileUserData="true"`). Bunu yalnızca aynı imzalı Modern Termux APK'sını yeniden kuracaksanız işaretleyin, farklı imzalı bir Termux sürümüne (ör. Upstream Termux/F-Droid) geçerken veya depolamayı boşaltırken işaretlemeyin, aksi halde yeni kurulum `INSTALL_FAILED_UPDATE_INCOMPATIBLE` hatası verir. Korunan verileri sonradan temizlemek için aynı imzalı Modern Termux APK'sını tekrar kurup kutucuğu işaretlemeden kaldırabilir ya da `adb uninstall com.termux` komutunu çalıştırabilirsiniz.
 
 ---
 

@@ -259,7 +259,7 @@ Verified using v3 scheme (APK Signature Scheme v3): true
 ## Upgrading and Uninstalling
 
 - **Upgrading:** Installing a newer release over an existing Modern Termux installation upgrades the app in place and preserves all user files and packages. When `versionCode` increases, Modern Termux automatically refreshes helper scripts (`termux-x11`, `termux-setup-microphone`) and updates the MOTD banner.
-- **Uninstalling:** Remove Modern Termux from **Android Settings** -> **Apps** -> **Modern Termux** -> **Uninstall**.
+- **Uninstalling:** Remove Modern Termux from **Android Settings** -> **Apps** -> **Modern Termux** -> **Uninstall**. On Android 10+, system Settings offers to **keep app data** (`android:hasFragileUserData="true"`). Only check this if you plan to reinstall the same signed Modern Termux APK. Leave it unchecked when switching to differently signed Termux builds (e.g., Upstream Termux/F-Droid) or freeing storage, otherwise installation fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. To clear kept data later, either reinstall the same signed Modern Termux APK and uninstall it without checking the box, or run `adb uninstall com.termux`.
 
 ---
 

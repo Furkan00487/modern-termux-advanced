@@ -51,6 +51,7 @@
         android:allowBackup="false"
         android:banner="@drawable/banner"
         android:hardwareAccelerated="true"
+        android:hasFragileUserData="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/application_name"
         android:localeConfig="@xml/locales_config"
