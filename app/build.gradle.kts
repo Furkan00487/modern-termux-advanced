@@ -90,10 +90,7 @@ android {
         manifestPlaceholders["TERMUX_WIDGET_APP_NAME"] = "Termux:Widget"
 
         externalNativeBuild {
-            ndkBuild {
-                cFlags.addAll(
-                    listOf("-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections"),
-                )
+            cmake {
                 abiFilters.addAll(targetAbis)
             }
         }
@@ -156,8 +153,8 @@ android {
     }
 
     externalNativeBuild {
-        ndkBuild {
-            path = file("src/main/cpp/Android.mk")
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
         }
     }
 
@@ -207,7 +204,7 @@ listOf("debug", "release", "nonMinifiedRelease", "benchmarkRelease").forEach { v
         if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString()
     }
     val outBaseDir = layout.buildDirectory.dir("generated/modernApiJniLibs/$variantName")
-    val cxxVariantDir = if (variantName == "debug") "Debug" else "Release"
+    val cxxVariantDir = if (variantName == "debug") "Debug" else "RelWithDebInfo"
     val cxxDir = layout.buildDirectory.dir("intermediates/cxx/$cxxVariantDir")
     val copyTask = tasks.register("package${variantCap}ModernApiExecutable") {
         dependsOn("externalNativeBuild$variantCap")
@@ -223,8 +220,8 @@ listOf("debug", "release", "nonMinifiedRelease", "benchmarkRelease").forEach { v
                                 Files.isRegularFile(p) &&
                                 p.toString().contains("/$abi/")
                         }.collect(Collectors.toList())
-                        found = allMatches.find { p -> p.toString().contains("/lib/$abi/") }
-                            ?: allMatches.find { p -> p.toString().contains("/obj/local/$abi/") }
+                        found = allMatches.find { p -> p.toString().contains("/obj/$abi/") }
+                            ?: allMatches.find { p -> p.toString().contains("/lib/$abi/") }
                             ?: allMatches.firstOrNull()
                     }
                 }

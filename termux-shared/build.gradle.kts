@@ -17,8 +17,8 @@ android {
         minSdk = providers.gradleProperty("minSdkVersion").get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
-            ndkBuild {
-                cppFlags.add("")
+            cmake {
+                arguments.add("-DANDROID_STL=c++_static")
             }
         }
     }
@@ -42,8 +42,8 @@ android {
     }
 
     externalNativeBuild {
-        ndkBuild {
-            path = file("src/main/cpp/Android.mk")
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
         }
     }
 
