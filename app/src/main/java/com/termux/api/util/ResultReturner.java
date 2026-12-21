@@ -40,6 +40,9 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public abstract class ResultReturner {
 
@@ -47,6 +50,11 @@ public abstract class ResultReturner {
     public static Context context;
 
     private static final String LOG_TAG = "ResultReturner";
+
+    private static final AtomicInteger RESULT_THREAD_COUNTER = new AtomicInteger(1);
+    private static final ExecutorService RESULT_EXECUTOR = Executors.newCachedThreadPool(
+        r -> new Thread(r, "TermuxApiResult-" + RESULT_THREAD_COUNTER.getAndIncrement())
+    );
 
     /**
      * An extra intent parameter which specifies a unix socket address where output from the API
@@ -445,7 +453,7 @@ public abstract class ResultReturner {
         };
 
         if (shouldRunThreadForResultRunnable(context)) {
-            new Thread(runnable).start();
+            RESULT_EXECUTOR.execute(runnable);
         } else {
             runnable.run();
        }

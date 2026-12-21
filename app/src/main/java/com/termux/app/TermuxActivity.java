@@ -77,6 +77,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 
 import kotlin.Unit;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -973,27 +974,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * if targeting targetSdkVersion 30 (android 11) and running on sdk 30 (android 11) and higher.
      */
     public void requestStoragePermission(boolean isPermissionCallback) {
-        new Thread() {
-            @Override
-            public void run() {
-                // Do not ask for permission again
-                int requestCode = isPermissionCallback ? -1 : PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION;
+        final WeakReference<TermuxActivity> activityRef = new WeakReference<>(this);
+        final Context appContext = getApplicationContext();
+        final int requestCode = isPermissionCallback ? -1 : PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION;
 
-                // If permission is granted, then also setup storage symlinks.
-                if(PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(
-                    TermuxActivity.this, requestCode, true, !isPermissionCallback)) {
-                    if (isPermissionCallback)
-                        Logger.logInfoAndShowToast(TermuxActivity.this, LOG_TAG,
-                            getString(com.termux.shared.R.string.msg_storage_permission_granted_on_request));
-
-                    TermuxInstaller.setupStorageSymlinks(TermuxActivity.this);
-                } else {
-                    if (isPermissionCallback)
-                        Logger.logInfoAndShowToast(TermuxActivity.this, LOG_TAG,
-                            getString(com.termux.shared.R.string.msg_storage_permission_not_granted_on_request));
-                }
+        new Thread(() -> {
+            TermuxActivity activity = activityRef.get();
+            if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+                return;
             }
-        }.start();
+
+            // If permission is granted, then also setup storage symlinks.
+            if (PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(
+                activity, requestCode, true, !isPermissionCallback)) {
+                if (isPermissionCallback) {
+                    Logger.logInfoAndShowToast(appContext, LOG_TAG,
+                        activity.getString(com.termux.shared.R.string.msg_storage_permission_granted_on_request));
+                }
+                activity = null;
+                TermuxInstaller.setupStorageSymlinks(appContext);
+            } else if (isPermissionCallback) {
+                Logger.logInfoAndShowToast(appContext, LOG_TAG,
+                    activity.getString(com.termux.shared.R.string.msg_storage_permission_not_granted_on_request));
+            }
+        }, "TermuxStoragePermission").start();
     }
 
     /** Request the microphone permission so processes (e.g. voice dictation tools) can record audio. */
