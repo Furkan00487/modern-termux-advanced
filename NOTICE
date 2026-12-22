@@ -98,9 +98,9 @@ Release APKs built from this repository embed Termux bootstrap archives
 sourced from the upstream `termux/termux-packages` project and XKB keyboard
 layout data from the build host:
 
-- `apt-android-7` variant: `bootstrap-2026.02.12-r1+apt.android-7`
+- `apt-android-7` variant: `bootstrap-2026.12.20-r1+apt.android-7`
   (`bootstrap-aarch64.zip`)
-  - Release: https://github.com/termux/termux-packages/releases/tag/bootstrap-2026.02.12-r1%2Bapt.android-7
+  - Release: https://github.com/termux/termux-packages/releases/tag/bootstrap-2026.12.20-r1%2Bapt.android-7
 - Bundled `xkb.zip` keyboard layout data (MIT/X11, `xkeyboard-config` /
   Debian & Ubuntu `xkb-data` package): packaged at build time from the build
   host's `/usr/share/X11/xkb` directory (upstream source:

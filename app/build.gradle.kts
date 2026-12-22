@@ -298,14 +298,14 @@ tasks.named<Delete>("clean") {
 }
 
 val bootstrapArchChecksums = buildMap {
-    put("aarch64", "ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3")
+    put("aarch64", "72825dd591bf09d412bc0f0f1f911c2971a121d9aa8c67e4651d4a595f651309")
     if (includeX64) {
-        put("x86_64", "b7fd0f2e3a4de534be3144f9f91acc768630fc463eaf134ab2e64c545e834f7a")
+        put("x86_64", "be1914ff2f2f9fafb87da83c1ab5bfa3e098c4c44f3336e843b0c7759d4ba993")
     }
 }
 
 val downloadBootstraps = tasks.register<DownloadBootstrapsTask>("downloadBootstraps") {
-    bootstrapVersion.set("2026.02.12-r1%2Bapt.android-7")
+    bootstrapVersion.set("2026.12.20-r1%2Bapt.android-7")
     archChecksums.set(bootstrapArchChecksums)
     overlayDir.set(layout.projectDirectory.dir("src/main/bootstrap"))
     xkbAssetZip.set(layout.projectDirectory.file("src/main/assets/xkb.zip"))
