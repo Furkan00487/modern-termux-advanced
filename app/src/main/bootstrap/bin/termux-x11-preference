@@ -1,0 +1,33 @@
+#!/data/data/com.termux/files/usr/bin/bash
+if [ ! -e /system/bin/getprop ] || [ ! -e /system/bin/app_process ]; then
+  echo "Headless system detected. Termux:X11 requires standard Android to work."
+  exit 1
+fi
+if [ "$(getprop ro.build.version.sdk)" -lt "24" ]; then
+  echo "Termux:X11 requires at least Android 7 or newer."
+  exit 1
+fi
+if [ "$(getprop ro.build.version.sdk)" -ge "34" ]; then
+  unset LD_LIBRARY_PATH LD_PRELOAD
+  APK_PATH="/data/data/com.termux/files/usr/libexec/termux-x11/base.apk"
+  if [ ! -e "$APK_PATH" ]; then
+    APK_PATH="$(/system/bin/pm path com.termux 2>/dev/null | head -n 1 | cut -d: -f2)"
+  fi
+  export CLASSPATH="$APK_PATH"
+  exec /system/bin/app_process -Xnoimage-dex2oat / com.termux.x11.LoriePreferences\$Receiver "$@"
+fi
+
+COMMAND=("env" "-u" "LD_LIBRARY_PATH" "-u" "LD_PRELOAD" "am" "broadcast" "-a" "com.termux.x11.CHANGE_PREFERENCE" "-p" "com.termux")
+help() {
+  echo "$0 [list] {key:value} [{key2:value2}]..."
+  exit 1
+}
+if [ $# -eq 0 ]; then help; fi
+if [ "$1" = "list" ]; then
+  "${COMMAND[@]}" -e list null
+  exit $?
+fi
+for arg in "$@"; do
+  COMMAND+=("-e" "${arg%%:*}" "${arg#*:}")
+done
+"${COMMAND[@]}"

@@ -1,16 +1,12 @@
 plugins {
-    alias(libs.plugins.android.library)
+    id("com.android.library")
+    id("termux.android-sdk")
     `maven-publish`
 }
 
 android {
     namespace = "com.termux.emulator"
 
-    compileSdk {
-        version = release(providers.gradleProperty("compileSdkVersion").get().toInt()) {
-            minorApiLevel = providers.gradleProperty("compileSdkMinorVersion").get().toInt()
-        }
-    }
     ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: providers.gradleProperty("ndkVersion").get()
 
     defaultConfig {
@@ -81,7 +77,7 @@ afterEvaluate {
                 from(components["default"])
                 groupId = "com.termux"
                 artifactId = "terminal-emulator"
-                version = "0.139.0"
+                version = providers.gradleProperty("appVersionName").get()
                 artifact(sourceJar)
             }
         }

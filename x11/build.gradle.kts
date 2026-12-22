@@ -2,7 +2,8 @@ import org.w3c.dom.Element
 import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
-    alias(libs.plugins.android.library)
+    id("com.android.library")
+    id("termux.android-sdk")
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -13,11 +14,6 @@ val hostApplicationId = "com.termux"
 
 android {
     namespace = "com.termux.x11"
-    compileSdk {
-        version = release(providers.gradleProperty("compileSdkVersion").get().toInt()) {
-            minorApiLevel = providers.gradleProperty("compileSdkMinorVersion").get().toInt()
-        }
-    }
     ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: providers.gradleProperty("ndkVersion").get()
 
     defaultConfig {

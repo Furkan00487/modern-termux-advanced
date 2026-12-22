@@ -1,29 +1,16 @@
-import org.gradle.api.logging.Logger
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
-import java.io.BufferedOutputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.math.BigInteger
-import java.net.HttpURLConnection
-import java.net.URI
-import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import java.security.DigestInputStream
-import java.security.MessageDigest
 import java.util.Base64
 import java.util.Locale
 import java.util.regex.Pattern
 import java.util.stream.Collectors
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 
 plugins {
-    alias(libs.plugins.android.application)
+    id("com.android.application")
+    id("termux.android-sdk")
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.androidx.baselineprofile)
@@ -31,15 +18,15 @@ plugins {
 
 // The packageVariant defines the bootstrap variant that will be included in the app APK.
 // This must be supported by com.termux.shared.termux.TermuxBootstrap.PackageVariant or app will
-// crash at startup.
-// Bootstrap of a different variant must not be manually installed by the user after app installation
-// by replacing $PREFIX since app code is dependant on the variant used to build the APK.
-// Currently supported values are: [ "apt-android-7" "apt-android-5" ]
-val packageVariant = System.getenv("TERMUX_PACKAGE_VARIANT") ?: "apt-android-7" // Default: "apt-android-7"
-val bootstrapMinSdk = if (packageVariant == "apt-android-5") 21 else 24
-val bootstrapMinRelease = if (packageVariant == "apt-android-5") "5.0" else "7.0"
-val bootstrapMaxSdk = if (packageVariant == "apt-android-5") 23 else 0
-val bootstrapMaxRelease = if (packageVariant == "apt-android-5") "6.0" else ""
+// crash at startup. Only "apt-android-7" is supported since minSdk is 24.
+val packageVariant = System.getenv("TERMUX_PACKAGE_VARIANT") ?: "apt-android-7"
+if (packageVariant != "apt-android-7") {
+    throw GradleException("Unsupported TERMUX_PACKAGE_VARIANT \"$packageVariant\" (only \"apt-android-7\" is supported)")
+}
+val bootstrapMinSdk = providers.gradleProperty("minSdkVersion").get().toInt()
+val bootstrapMinRelease = "7.0"
+val bootstrapMaxSdk = 0
+val bootstrapMaxRelease = ""
 
 extra["packageVariant"] = packageVariant
 extra["bootstrapMinSdk"] = bootstrapMinSdk
@@ -56,20 +43,14 @@ val targetAbis = if (includeX64) listOf("arm64-v8a", "x86_64") else listOf("arm6
 android {
     namespace = "com.termux"
 
-    compileSdk {
-        version = release(providers.gradleProperty("compileSdkVersion").get().toInt()) {
-            minorApiLevel = providers.gradleProperty("compileSdkMinorVersion").get().toInt()
-        }
-    }
     ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: providers.gradleProperty("ndkVersion").get()
 
     defaultConfig {
         minSdk = providers.gradleProperty("minSdkVersion").get().toInt()
         targetSdk = providers.gradleProperty("targetSdkVersion").get().toInt()
-        versionCode = 211
-        versionName = "0.139.0"
+        versionCode = providers.gradleProperty("appVersionCode").get().toInt()
+        versionName = appVersionName.ifEmpty { providers.gradleProperty("appVersionName").get() }
 
-        if (appVersionName.isNotEmpty()) versionName = appVersionName
         validateVersionName(versionName!!)
 
         applicationId = "com.termux"
@@ -306,258 +287,6 @@ fun validateVersionName(versionName: String) {
     }
 }
 
-fun patchBootstrapMotd(appProjectDir: File, buildLogger: Logger, zipFile: File) {
-    val tempFile = File(zipFile.parentFile, "${zipFile.name}.motd.tmp")
-    val trSetupMicrophone = "#!/data/data/com.termux/files/usr/bin/bash\n\n" +
-        "if [ \"${'$'}#\" != \"0\" ]; then\n" +
-        "\techo 'kullanım: termux-setup-microphone'\n" +
-        "\techo 'Mikrofon izninin verildiğinden emin olmak için argümansız çalıştırın'\n" +
-        "\texit\n" +
-        "fi\n\n" +
-        "case \"${'$'}{TERMUX__USER_ID:-}\" in ''|*[!0-9]*|0[0-9]*) TERMUX__USER_ID=0;; esac\n\n" +
-        "am broadcast --user \"${'$'}TERMUX__USER_ID\" \\\n" +
-        "\t-a \"com.termux.app.request_microphone_permission\" \\\n" +
-        "\t \"com.termux\" > /dev/null\n"
-
-    val termuxX11Script = "#!/data/data/com.termux/files/usr/bin/bash\n" +
-        "if [ ! -e /system/bin/getprop ] || [ ! -e /system/bin/app_process ]; then\n" +
-        "  echo \"Headless system detected. Termux:X11 requires standard Android to work.\"\n" +
-        "  exit 1\n" +
-        "fi\n" +
-        "if [ \"${'$'}(getprop ro.build.version.sdk)\" -lt \"24\" ]; then\n" +
-        "  echo \"Termux:X11 requires at least Android 7 or newer.\"\n" +
-        "  exit 1\n" +
-        "fi\n" +
-        "[ -z \"${'$'}{LD_LIBRARY_PATH+x}\" ] || export XSTARTUP_LD_LIBRARY_PATH=\"${'$'}LD_LIBRARY_PATH\"\n" +
-        "[ -z \"${'$'}{LD_PRELOAD+x}\" ] || export XSTARTUP_LD_PRELOAD=\"${'$'}LD_PRELOAD\"\n" +
-        "[ -z \"${'$'}{CLASSPATH+x}\" ] || export XSTARTUP_CLASSPATH=\"${'$'}CLASSPATH\"\n" +
-        "APK_PATH=\"/data/data/com.termux/files/usr/libexec/termux-x11/base.apk\"\n" +
-        "if [ ! -e \"${'$'}APK_PATH\" ]; then\n" +
-        "  APK_PATH=\"${'$'}(env -u LD_LIBRARY_PATH -u LD_PRELOAD /system/bin/pm path com.termux 2>/dev/null | head -n 1 | cut -d: -f2)\"\n" +
-        "fi\n" +
-        "export CLASSPATH=\"${'$'}APK_PATH\"\n" +
-        "unset LD_LIBRARY_PATH LD_PRELOAD\n" +
-        "[ -n \"${'$'}(trap -p USR1)\" ] && export TERMUX_X11_NOTIFY_PARENT=1\n" +
-        "exec /system/bin/app_process -Xnoimage-dex2oat / --nice-name=\"termux-x11 com.termux ${'$'}*\" com.termux.x11.CmdEntryPoint \"${'$'}@\"\n"
-
-    val termuxX11PrefScript = "#!/data/data/com.termux/files/usr/bin/bash\n" +
-        "if [ ! -e /system/bin/getprop ] || [ ! -e /system/bin/app_process ]; then\n" +
-        "  echo \"Headless system detected. Termux:X11 requires standard Android to work.\"\n" +
-        "  exit 1\n" +
-        "fi\n" +
-        "if [ \"${'$'}(getprop ro.build.version.sdk)\" -lt \"24\" ]; then\n" +
-        "  echo \"Termux:X11 requires at least Android 7 or newer.\"\n" +
-        "  exit 1\n" +
-        "fi\n" +
-        "if [ \"${'$'}(getprop ro.build.version.sdk)\" -ge \"34\" ]; then\n" +
-        "  unset LD_LIBRARY_PATH LD_PRELOAD\n" +
-        "  APK_PATH=\"/data/data/com.termux/files/usr/libexec/termux-x11/base.apk\"\n" +
-        "  if [ ! -e \"${'$'}APK_PATH\" ]; then\n" +
-        "    APK_PATH=\"${'$'}(/system/bin/pm path com.termux 2>/dev/null | head -n 1 | cut -d: -f2)\"\n" +
-        "  fi\n" +
-        "  export CLASSPATH=\"${'$'}APK_PATH\"\n" +
-        "  exec /system/bin/app_process -Xnoimage-dex2oat / com.termux.x11.LoriePreferences\\${'$'}Receiver \"${'$'}@\"\n" +
-        "fi\n\n" +
-        "COMMAND=(\"env\" \"-u\" \"LD_LIBRARY_PATH\" \"-u\" \"LD_PRELOAD\" \"am\" \"broadcast\" \"-a\" \"com.termux.x11.CHANGE_PREFERENCE\" \"-p\" \"com.termux\")\n" +
-        "help() {\n  echo \"${'$'}0 [list] {key:value} [{key2:value2}]...\"\n  exit 1\n}\n" +
-        "if [ ${'$'}# -eq 0 ]; then help; fi\n" +
-        "if [ \"${'$'}1\" = \"list\" ]; then\n" +
-        "  \"${'$'}{COMMAND[@]}\" -e list null\n" +
-        "  exit ${'$'}?\n" +
-        "fi\n" +
-        "for arg in \"${'$'}@\"; do\n" +
-        "  COMMAND+=(\"-e\" \"${'$'}{arg%%:*}\" \"${'$'}{arg#*:}\")\n" +
-        "done\n" +
-        "\"${'$'}{COMMAND[@]}\"\n"
-
-    val trMotd = "\u001B[1;34m╔════════════════════════════════════════════════════════╗\n" +
-        "║              MODERN TERMUX'A HOŞ GELDİN!               ║\n" +
-        "╚════════════════════════════════════════════════════════╝\u001B[0m\n\n" +
-        " Paket aramak için:          \u001B[1;32mpkg search <sorgu>\u001B[0m\n" +
-        " Paket kurmak için:          \u001B[1;32mpkg install <paket>\u001B[0m\n" +
-        " Paketleri güncellemek için: \u001B[1;32mpkg upgrade\u001B[0m\n" +
-        " Sistem bilgisi:             \u001B[1;32mtermux-info\u001B[0m\n\n" +
-        " Topluluk & Destek: https://github.com/Furkan00487/modern-termux-advanced\n\n"
-
-    val trSetupStorage = "#!/data/data/com.termux/files/usr/bin/bash\n\n" +
-        "if [ \"${'$'}#\" != \"0\" ]; then\n" +
-        "\techo 'kullanım: termux-setup-storage'\n" +
-        "\techo 'Depolama izninin verildiğinden ve ${'$'}HOME/storage altında sembolik'\n" +
-        "\techo 'bağlantıların hazır olduğundan emin olmak için argümansız çalıştırın'\n" +
-        "\texit\n" +
-        "fi\n\n" +
-        "if [ -d \"/data/data/com.termux/files/home/storage\" ]; then\n" +
-        "\tcat <<- EOF\n\n" +
-        "\t'~/storage' dizini zaten mevcut görünüyor.\n" +
-        "\tBu betik, yapısını sıfırdan yeniden oluşturacak ve\n" +
-        "\tbağlantısı kopmuş tüm geçersiz dosyaları temizleyecektir.\n" +
-        "\tGerçek depolama içeriğiniz KESİNLİKLE SİLİNMEYECEKTİR.\n\n" +
-        "\tEOF\n" +
-        "\tread -re -p \"Devam etmek istiyor musunuz? (e/h) \" CHOICE\n\n" +
-        "\tif ! [[ \"${'$'}{CHOICE}\" =~ ^[eEyY] ]]; then\n" +
-        "\t\techo \"Yapılandırma iptal edildi ve '~/storage' dizinine dokunulmadı.\"\n" +
-        "\t\texit 1\n" +
-        "\tfi\n" +
-        "fi\n\n" +
-        "case \"${'$'}{TERMUX__USER_ID:-}\" in ''|*[!0-9]*|0[0-9]*) TERMUX__USER_ID=0;; esac\n\n" +
-        "am broadcast --user \"${'$'}TERMUX__USER_ID\" \\\n" +
-        "\t-a \"com.termux.app.reload_style\" \\\n" +
-        "\t--es \"com.termux.app.reload_style\" \"storage\" \\\n" +
-        "\t \"com.termux\" > /dev/null\n"
-
-    ZipFile(zipFile).use { zf ->
-        ZipOutputStream(BufferedOutputStream(FileOutputStream(tempFile))).use { zos ->
-            val entries = zf.entries()
-            val buf = ByteArray(8192)
-            var hasSetupMicrophone = false
-            var hasTermuxX11 = false
-            var hasTermuxX11Pref = false
-
-            while (entries.hasMoreElements()) {
-                val entry = entries.nextElement()
-                val baos = ByteArrayOutputStream()
-                zf.getInputStream(entry).use { input ->
-                    var n: Int
-                    while (input.read(buf).also { n = it } != -1) {
-                        baos.write(buf, 0, n)
-                    }
-                }
-                var data = baos.toByteArray()
-
-                if (!entry.isDirectory && entry.name.endsWith("etc/motd")) {
-                    data = trMotd.toByteArray(StandardCharsets.UTF_8)
-                } else if (!entry.isDirectory && entry.name.endsWith("bin/termux-setup-storage")) {
-                    data = trSetupStorage.toByteArray(StandardCharsets.UTF_8)
-                } else if (!entry.isDirectory && entry.name.endsWith("bin/termux-setup-microphone")) {
-                    hasSetupMicrophone = true
-                    data = trSetupMicrophone.toByteArray(StandardCharsets.UTF_8)
-                } else if (!entry.isDirectory && entry.name.endsWith("bin/termux-x11")) {
-                    hasTermuxX11 = true
-                    data = termuxX11Script.toByteArray(StandardCharsets.UTF_8)
-                } else if (!entry.isDirectory && entry.name.endsWith("bin/termux-x11-preference")) {
-                    hasTermuxX11Pref = true
-                    data = termuxX11PrefScript.toByteArray(StandardCharsets.UTF_8)
-                }
-
-                val newEntry = ZipEntry(entry.name)
-                newEntry.time = entry.time
-                zos.putNextEntry(newEntry)
-                zos.write(data)
-                zos.closeEntry()
-            }
-
-            if (!hasSetupMicrophone) {
-                zos.putNextEntry(ZipEntry("bin/termux-setup-microphone"))
-                zos.write(trSetupMicrophone.toByteArray(StandardCharsets.UTF_8))
-                zos.closeEntry()
-            }
-            if (!hasTermuxX11) {
-                zos.putNextEntry(ZipEntry("bin/termux-x11"))
-                zos.write(termuxX11Script.toByteArray(StandardCharsets.UTF_8))
-                zos.closeEntry()
-            }
-            if (!hasTermuxX11Pref) {
-                zos.putNextEntry(ZipEntry("bin/termux-x11-preference"))
-                zos.write(termuxX11PrefScript.toByteArray(StandardCharsets.UTF_8))
-                zos.closeEntry()
-            }
-
-            // Bundle XKB keyboard layout data (share/X11/xkb) directly from build host (/usr/share/X11/xkb) so X11 works offline without external packages
-            var hostXkbDir = File("/usr/share/X11/xkb")
-            if (!hostXkbDir.exists()) {
-                hostXkbDir = File("/data/data/com.termux/files/usr/share/X11/xkb")
-            }
-            if (hostXkbDir.exists() && hostXkbDir.isDirectory) {
-                val assetsDir = File(appProjectDir, "src/main/assets")
-                assetsDir.mkdirs()
-                val xkbAssetZip = File(assetsDir, "xkb.zip")
-                ZipOutputStream(BufferedOutputStream(FileOutputStream(xkbAssetZip))).use { xkbAssetZos ->
-                    val basePath = hostXkbDir.absolutePath
-                    val seenXkbEntries = HashSet<String>()
-                    hostXkbDir.walkTopDown().filter { it.isFile }.forEach { f ->
-                        val relSubPath = f.absolutePath.substring(basePath.length + 1).replace('\\', '/')
-                        val zipEntryPath = "share/X11/xkb/$relSubPath"
-                        if (seenXkbEntries.add(zipEntryPath)) {
-                            val fbytes = f.readBytes()
-
-                            zos.putNextEntry(ZipEntry(zipEntryPath))
-                            zos.write(fbytes)
-                            zos.closeEntry()
-
-                            xkbAssetZos.putNextEntry(ZipEntry(zipEntryPath))
-                            xkbAssetZos.write(fbytes)
-                            xkbAssetZos.closeEntry()
-                        }
-                    }
-                }
-            } else {
-                throw GradleException("Host XKB directory (/usr/share/X11/xkb) not found! Install xkb-data on the build host.")
-            }
-        }
-    }
-
-    zipFile.delete()
-    if (!tempFile.renameTo(zipFile)) {
-        throw GradleException("Failed to rename patched bootstrap zip file")
-    }
-    buildLogger.quiet("Patched bootstrap zip (${zipFile.name}) with custom Turkish MOTD banner, termux-setup-storage, termux-setup-microphone, termux-x11 and xkeyboard-config")
-}
-
-fun downloadBootstrap(appProjectDir: File, buildLogger: Logger, arch: String, expectedChecksum: String, version: String) {
-    val localUrl = "src/main/cpp/bootstrap-$arch.zip"
-    val file = File(appProjectDir, localUrl)
-    val patchedMarker = File(appProjectDir, "src/main/cpp/bootstrap-$arch.patched3")
-    if (file.exists() && patchedMarker.exists()) {
-        return
-    }
-
-    val digest = MessageDigest.getInstance("SHA-256")
-    if (file.exists()) {
-        val buffer = ByteArray(8192)
-        FileInputStream(file).use { input ->
-            while (true) {
-                val readBytes = input.read(buffer)
-                if (readBytes < 0) break
-                digest.update(buffer, 0, readBytes)
-            }
-        }
-        val checksum = BigInteger(1, digest.digest()).toString(16).padStart(64, '0')
-        if (checksum == expectedChecksum) {
-            patchBootstrapMotd(appProjectDir, buildLogger, file)
-            patchedMarker.writeText("patched")
-            return
-        } else {
-            buildLogger.quiet("Deleting old local file with wrong hash: $localUrl: expected: $expectedChecksum, actual: $checksum")
-            file.delete()
-            patchedMarker.delete()
-        }
-    }
-
-    val remoteUrl = "https://github.com/termux/termux-packages/releases/download/bootstrap-$version/bootstrap-$arch.zip"
-    buildLogger.quiet("Downloading $remoteUrl ...")
-
-    file.parentFile.mkdirs()
-    val connection = (URI(remoteUrl).toURL().openConnection() as HttpURLConnection).apply {
-        instanceFollowRedirects = true
-    }
-    digest.reset()
-    DigestInputStream(connection.getInputStream(), digest).use { digestStream ->
-        BufferedOutputStream(FileOutputStream(file)).use { out ->
-            digestStream.copyTo(out)
-        }
-    }
-
-    val checksum = BigInteger(1, digest.digest()).toString(16).padStart(64, '0')
-    if (checksum != expectedChecksum) {
-        file.delete()
-        throw GradleException("Wrong checksum for $remoteUrl: expected: $expectedChecksum, actual: $checksum")
-    }
-
-    patchBootstrapMotd(appProjectDir, buildLogger, file)
-    patchedMarker.writeText("patched")
-}
-
-val configuredPackageVariant = packageVariant
 val appProjectDir = projectDir
 
 tasks.named<Delete>("clean") {
@@ -568,26 +297,26 @@ tasks.named<Delete>("clean") {
     }
 }
 
-val downloadBootstraps = tasks.register("downloadBootstraps") {
-    val buildLogger = logger
-    doLast {
-        when (configuredPackageVariant) {
-            "apt-android-7" -> {
-                val version = "2026.02.12-r1%2Bapt.android-7"
-                downloadBootstrap(appProjectDir, buildLogger, "aarch64", "ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3", version)
-                if (includeX64) {
-                    downloadBootstrap(appProjectDir, buildLogger, "x86_64", "b7fd0f2e3a4de534be3144f9f91acc768630fc463eaf134ab2e64c545e834f7a", version)
-                }
-            }
-
-            "apt-android-5" -> {
-                val version = "2022.04.28-r6%2B$configuredPackageVariant"
-                downloadBootstrap(appProjectDir, buildLogger, "aarch64", "913609d439415c828c5640be1b0561467e539cb1c7080662decaaca2fb4820e7", version)
-            }
-
-            else -> throw GradleException("Unsupported TERMUX_PACKAGE_VARIANT \"$configuredPackageVariant\"")
-        }
+val bootstrapArchChecksums = buildMap {
+    put("aarch64", "ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3")
+    if (includeX64) {
+        put("x86_64", "b7fd0f2e3a4de534be3144f9f91acc768630fc463eaf134ab2e64c545e834f7a")
     }
+}
+
+val downloadBootstraps = tasks.register<DownloadBootstrapsTask>("downloadBootstraps") {
+    bootstrapVersion.set("2026.02.12-r1%2Bapt.android-7")
+    archChecksums.set(bootstrapArchChecksums)
+    overlayDir.set(layout.projectDirectory.dir("src/main/bootstrap"))
+    xkbAssetZip.set(layout.projectDirectory.file("src/main/assets/xkb.zip"))
+    bootstrapOutputs.from(
+        bootstrapArchChecksums.keys.flatMap { arch ->
+            listOf(
+                layout.projectDirectory.file("src/main/cpp/bootstrap-$arch.zip"),
+                layout.projectDirectory.file("src/main/cpp/bootstrap-$arch.patched3"),
+            )
+        },
+    )
 }
 
 afterEvaluate {

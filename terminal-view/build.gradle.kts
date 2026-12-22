@@ -1,15 +1,11 @@
 plugins {
-    alias(libs.plugins.android.library)
+    id("com.android.library")
+    id("termux.android-sdk")
     `maven-publish`
 }
 
 android {
     namespace = "com.termux.view"
-    compileSdk {
-        version = release(providers.gradleProperty("compileSdkVersion").get().toInt()) {
-            minorApiLevel = providers.gradleProperty("compileSdkMinorVersion").get().toInt()
-        }
-    }
 
     defaultConfig {
         minSdk = providers.gradleProperty("minSdkVersion").get().toInt()
@@ -63,7 +59,7 @@ afterEvaluate {
                 from(components["default"])
                 groupId = "com.termux"
                 artifactId = "terminal-view"
-                version = "0.139.0"
+                version = providers.gradleProperty("appVersionName").get()
                 artifact(sourceJar)
             }
         }

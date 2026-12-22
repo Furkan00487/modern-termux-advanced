@@ -77,12 +77,12 @@ jobs:
           fi
 
           # Set RELEASE_VERSION_NAME to "v<CURRENT_VERSION_NAME>"
-          CURRENT_VERSION_NAME_REGEX='\s+versionName = "([^"]+)"$'
-          CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./app/build.gradle.kts | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"
-          CURRENT_VERSION_CODE_REGEX='\s+versionCode = ([0-9]+)$'
-          CURRENT_VERSION_CODE="$(grep -m 1 -E "$CURRENT_VERSION_CODE_REGEX" ./app/build.gradle.kts | sed -r "s/$CURRENT_VERSION_CODE_REGEX/\1/")"
+          CURRENT_VERSION_NAME_REGEX='^appVersionName=(.+)$'
+          CURRENT_VERSION_NAME="$(grep -m 1 -E "$CURRENT_VERSION_NAME_REGEX" ./gradle.properties | sed -r "s/$CURRENT_VERSION_NAME_REGEX/\1/")"
+          CURRENT_VERSION_CODE_REGEX='^appVersionCode=([0-9]+)$'
+          CURRENT_VERSION_CODE="$(grep -m 1 -E "$CURRENT_VERSION_CODE_REGEX" ./gradle.properties | sed -r "s/$CURRENT_VERSION_CODE_REGEX/\1/")"
           if [ -z "$CURRENT_VERSION_CODE" ]; then
-            exit_on_error "Failed to parse versionCode from ./app/build.gradle.kts."
+            exit_on_error "Failed to parse appVersionCode from ./gradle.properties."
           fi
           RELEASE_VERSION_NAME="v$CURRENT_VERSION_NAME"
           if ! printf "%s" "${RELEASE_VERSION_NAME/v/}" | grep -qP '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'; then

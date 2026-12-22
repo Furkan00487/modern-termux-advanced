@@ -156,7 +156,7 @@ fun TermuxReportScreen(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showRawMarkdown by remember { mutableStateOf(false) }
-    val fallbackSectionTitle = stringResource(R.string.title_report_text)
+    val fallbackSectionTitle = stringResource(com.termux.shared.R.string.title_report_text)
     val sections = remember(previewMarkdown, fallbackSectionTitle) {
         parseReportSections(previewMarkdown, fallbackSectionTitle)
     }

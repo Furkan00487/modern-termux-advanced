@@ -1,0 +1,32 @@
+#!/data/data/com.termux/files/usr/bin/bash
+
+if [ "$#" != "0" ]; then
+	echo 'kullanım: termux-setup-storage'
+	echo 'Depolama izninin verildiğinden ve $HOME/storage altında sembolik'
+	echo 'bağlantıların hazır olduğundan emin olmak için argümansız çalıştırın'
+	exit
+fi
+
+if [ -d "/data/data/com.termux/files/home/storage" ]; then
+	cat <<- EOF
+
+	'~/storage' dizini zaten mevcut görünüyor.
+	Bu betik, yapısını sıfırdan yeniden oluşturacak ve
+	bağlantısı kopmuş tüm geçersiz dosyaları temizleyecektir.
+	Gerçek depolama içeriğiniz KESİNLİKLE SİLİNMEYECEKTİR.
+
+	EOF
+	read -re -p "Devam etmek istiyor musunuz? (e/h) " CHOICE
+
+	if ! [[ "${CHOICE}" =~ ^[eEyY] ]]; then
+		echo "Yapılandırma iptal edildi ve '~/storage' dizinine dokunulmadı."
+		exit 1
+	fi
+fi
+
+case "${TERMUX__USER_ID:-}" in ''|*[!0-9]*|0[0-9]*) TERMUX__USER_ID=0;; esac
+
+am broadcast --user "$TERMUX__USER_ID" \
+	-a "com.termux.app.reload_style" \
+	--es "com.termux.app.reload_style" "storage" \
+	 "com.termux" > /dev/null

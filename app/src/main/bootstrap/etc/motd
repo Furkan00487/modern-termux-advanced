@@ -1,0 +1,11 @@
+[1;34m╔════════════════════════════════════════════════════════╗
+║              MODERN TERMUX'A HOŞ GELDİN!               ║
+╚════════════════════════════════════════════════════════╝[0m
+
+ Paket aramak için:          [1;32mpkg search <sorgu>[0m
+ Paket kurmak için:          [1;32mpkg install <paket>[0m
+ Paketleri güncellemek için: [1;32mpkg upgrade[0m
+ Sistem bilgisi:             [1;32mtermux-info[0m
+
+ Topluluk & Destek: https://github.com/Furkan00487/modern-termux-advanced
+
