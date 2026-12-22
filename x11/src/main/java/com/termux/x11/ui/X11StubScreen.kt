@@ -1,8 +1,14 @@
 package com.termux.x11.ui
 
+import android.os.SystemClock
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +30,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.DesktopWindows
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
@@ -38,12 +42,21 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -51,15 +64,21 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.termux.x11.R
 import com.termux.x11.ui.theme.X11Theme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Compose host for the disconnected X11 screen in {@link com.termux.x11.MainActivity}.
@@ -136,7 +155,7 @@ fun X11StubScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 X11StubActionItem(
-                    icon = Icons.Rounded.Tune,
+                    icon = Icons.Rounded.Settings,
                     label = preferencesLabel,
                     tooltip = preferencesLabel,
                     containerColor = colorScheme.surfaceContainerHigh,
@@ -238,6 +257,10 @@ private fun X11ConnectionStatusBadge() {
     }
 }
 
+private val X11StubButtonDefaultCorner = 28.dp
+private val X11StubButtonPressedCorner = 12.dp
+private const val X11StubButtonMinPressedHoldMs = 100L
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun X11StubActionItem(
@@ -250,6 +273,15 @@ private fun X11StubActionItem(
     testTag: String,
     onClick: () -> Unit,
 ) {
+    var visuallyPressed by remember { mutableStateOf(false) }
+    val releaseSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    val cornerRadius by animateDpAsState(
+        targetValue = if (visuallyPressed) X11StubButtonPressedCorner else X11StubButtonDefaultCorner,
+        animationSpec = if (visuallyPressed) snap() else releaseSpec,
+        label = "x11_stub_button_corner",
+    )
+    val scope = rememberCoroutineScope()
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -268,22 +300,43 @@ private fun X11StubActionItem(
             },
             state = rememberTooltipState(),
         ) {
-            FilledTonalIconButton(
+            Surface(
                 onClick = onClick,
-                shapes = IconButtonDefaults.shapes(),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = containerColor,
-                    contentColor = contentColor,
-                ),
+                shape = RectangleShape,
+                color = containerColor,
+                contentColor = contentColor,
                 modifier = Modifier
                     .size(56.dp)
+                    .graphicsLayer {
+                        shape = RoundedCornerShape(cornerRadius)
+                        clip = true
+                    }
+                    .pointerInput(Unit) {
+                        var releaseJob: Job? = null
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            releaseJob?.cancel()
+                            val downTime = SystemClock.uptimeMillis()
+                            visuallyPressed = true
+                            waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                            releaseJob = scope.launch {
+                                val elapsed = SystemClock.uptimeMillis() - downTime
+                                val remaining = (X11StubButtonMinPressedHoldMs - elapsed).coerceAtLeast(0L)
+                                if (remaining > 0L) delay(remaining)
+                                visuallyPressed = false
+                            }
+                        }
+                    }
+                    .semantics { role = Role.Button }
                     .testTag(testTag),
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = tooltip,
-                    modifier = Modifier.size(24.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = tooltip,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         }
         Text(
