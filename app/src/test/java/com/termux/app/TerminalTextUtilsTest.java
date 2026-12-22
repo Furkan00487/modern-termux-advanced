@@ -63,4 +63,44 @@ public class TerminalTextUtilsTest {
         String escapedNewline = "x = \"hello \\\nworld\"";
         assertFalse(TerminalTextUtils.hasLineBreakInsideQuote(escapedNewline));
     }
+
+    @Test
+    public void hasLineBreakInsideQuoteIgnoresIntentionalMultiLineInlineScripts() {
+        String pythonScript = "python3 -c '\n"
+            + "print(\"Selam\")\n"
+            + "for i in range(3):\n"
+            + "    print(i)\n"
+            + "'";
+        assertFalse(TerminalTextUtils.hasLineBreakInsideQuote(pythonScript));
+
+        String nodeScript = "node -e '\nconsole.log(\"hi\");\n'";
+        assertFalse(TerminalTextUtils.hasLineBreakInsideQuote(nodeScript));
+
+        String shellScript = "sh -c '\necho a\necho b\n'";
+        assertFalse(TerminalTextUtils.hasLineBreakInsideQuote(shellScript));
+
+        String awkScript = "awk '\n{ print $1 }\n'";
+        assertFalse(TerminalTextUtils.hasLineBreakInsideQuote(awkScript));
+
+        String pythonTripleQuoted = "python3 -c 'print(\"\"\"\nline 1\nline 2\n\"\"\")'";
+        assertFalse(TerminalTextUtils.hasLineBreakInsideQuote(pythonTripleQuoted));
+    }
+
+    @Test
+    public void hasLineBreakInsideQuoteStillDetectsWrappedStringInsideInlineScriptAndEcho() {
+        String wrappedInnerDouble = "python3 -c 'x = \"a\nb\"'";
+        assertTrue(TerminalTextUtils.hasLineBreakInsideQuote(wrappedInnerDouble));
+
+        String wrappedEchoSingle = "echo 'merhaba\ndünya'";
+        assertTrue(TerminalTextUtils.hasLineBreakInsideQuote(wrappedEchoSingle));
+
+        String wrappedEchoFlagSingle = "echo -e 'merhaba\ndünya'";
+        assertTrue(TerminalTextUtils.hasLineBreakInsideQuote(wrappedEchoFlagSingle));
+    }
+
+    @Test
+    public void hasLineBreakInsideQuoteIgnoresWordInternalApostrophes() {
+        assertFalse(TerminalTextUtils.hasLineBreakInsideQuote("Türkiye'nin\nbaşkenti Ankara'dır"));
+        assertFalse(TerminalTextUtils.hasLineBreakInsideQuote("I don't\nknow what happened"));
+    }
 }
