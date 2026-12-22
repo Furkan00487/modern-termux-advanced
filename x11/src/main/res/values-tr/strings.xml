@@ -8,7 +8,6 @@
 
     <string name="not_connected">Bağlı değil</string>
     <string name="x11_stub_logo_content_description">Termux:X11 logosu</string>
-    <string name="no_server_signal">X sunucusu yanıt vermiyor</string>
     <string name="preferences_button_text">Tercihler</string>
     <string name="help_button_text">Yardım</string>
     <string name="help_button_upstream_content_description">Yardım (Upstream Termux:X11)</string>

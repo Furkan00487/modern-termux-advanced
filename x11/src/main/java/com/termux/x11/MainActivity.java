@@ -529,18 +529,9 @@ public class MainActivity extends AppCompatActivity {
         return result;
     }
 
-    private void positionNoServerSignal() {
-        final View parent = (View) frm.getParent();
-        final RectF rect = getVisibleFrmRect();
-        final View overlay = findViewById(R.id.no_server_signal);
-        overlay.setTranslationX(rect.centerX() - parent.getWidth() / 2f);
-        overlay.setTranslationY(rect.bottom - parent.getHeight() - 12 * getResources().getDisplayMetrics().density);
-    }
-
     private void makeSureHelpersAreVisibleAndInScreenBounds() {
         final ViewPager pager = getTerminalToolbarViewPager();
         final RectF frmRect = getVisibleFrmRect();
-        positionNoServerSignal();
         View mouseAuxButtons = findViewById(R.id.mouse_buttons);
         View stylusAuxButtons = findViewById(R.id.mouse_helper_visibility);
 
@@ -1463,7 +1454,6 @@ public class MainActivity extends AppCompatActivity {
             setTerminalToolbarView();
             findViewById(R.id.mouse_buttons).setVisibility(prefs.showMouseHelper.get() && "1".equals(prefs.touchMode.get()) && connected ? View.VISIBLE : View.GONE);
             findViewById(R.id.x11_stub_compose_view).setVisibility(connected ? View.GONE : View.VISIBLE);
-            findViewById(R.id.no_server_signal).setVisibility(View.GONE);
             getLorieView().setVisibility(connected?View.VISIBLE:View.INVISIBLE);
 
             // We should recover connection in the case if file descriptor for some reason was broken...

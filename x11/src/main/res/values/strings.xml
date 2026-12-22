@@ -8,7 +8,6 @@
 
     <string name="not_connected">Not connected</string>
     <string name="x11_stub_logo_content_description">Termux:X11 logo</string>
-    <string name="no_server_signal">X server does not respond</string>
     <string name="preferences_button_text">Preferences</string>
     <string name="help_button_text">Help</string>
     <string name="help_button_upstream_content_description">Help (Upstream Termux:X11)</string>
