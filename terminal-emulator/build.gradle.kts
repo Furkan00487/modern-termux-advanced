@@ -81,7 +81,7 @@ afterEvaluate {
                 from(components["default"])
                 groupId = "com.termux"
                 artifactId = "terminal-emulator"
-                version = "0.138.0"
+                version = "0.139.0"
                 artifact(sourceJar)
             }
         }
