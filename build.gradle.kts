@@ -14,8 +14,8 @@ buildscript {
         classpath("io.netty:netty-handler-proxy:4.2.22.Final")
         classpath("org.bitbucket.b_c:jose4j:0.9.7")
         classpath("org.jdom:jdom2:2.0.6.1")
-        classpath("com.google.protobuf:protobuf-java:4.37.0")
-        classpath("com.google.protobuf:protobuf-kotlin:4.37.0")
+        classpath("com.google.protobuf:protobuf-java:4.37.1")
+        classpath("com.google.protobuf:protobuf-kotlin:4.37.1")
         classpath("org.apache.commons:commons-compress:1.28.0")
         classpath("org.apache.commons:commons-lang3:3.22.0")
         classpath("org.tukaani:xz:1.13")
@@ -36,8 +36,8 @@ buildscript {
                 "io.netty:netty-handler-proxy:4.2.22.Final",
                 "org.bitbucket.b_c:jose4j:0.9.7",
                 "org.jdom:jdom2:2.0.6.1",
-                "com.google.protobuf:protobuf-java:4.37.0",
-                "com.google.protobuf:protobuf-kotlin:4.37.0",
+                "com.google.protobuf:protobuf-java:4.37.1",
+                "com.google.protobuf:protobuf-kotlin:4.37.1",
                 "org.apache.commons:commons-compress:1.28.0",
                 "org.apache.commons:commons-lang3:3.22.0",
                 "com.google.guava:guava:33.8.0-jre",
