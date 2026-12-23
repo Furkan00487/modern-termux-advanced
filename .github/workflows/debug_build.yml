@@ -2,6 +2,12 @@ name: Debug Build
 
 on:
   workflow_dispatch:
+    inputs:
+      include_ndk_stack_symbols:
+        description: "Collect and upload unstripped native libraries for ndk-stack"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,6 +39,19 @@ jobs:
           key: ${{ runner.os }}-submodules-${{ hashFiles('.gitmodules') }}
           restore-keys: |
             ${{ runner.os }}-submodules-
+
+      - name: Compute bootstrap cache key
+        id: bootstrap_key
+        run: |
+          echo "hash=$(grep -E 'bootstrapVersion|put\("aarch64"|put\("x86_64"' app/build.gradle.kts | sha256sum | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore bootstrap cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            app/src/main/cpp/bootstrap-*
+            app/src/main/assets/xkb.zip
+          key: ${{ runner.os }}-bootstrap-${{ matrix.package_variant }}-${{ steps.bootstrap_key.outputs.hash }}-${{ hashFiles('app/src/main/bootstrap/**', 'buildSrc/src/main/kotlin/DownloadBootstrapsTask.kt') }}
 
       - name: Fetch submodules
         run: |
@@ -144,6 +163,7 @@ jobs:
             ${{ env.APK_DIR_PATH }}/output-metadata.json
 
       - name: Collect unstripped native libraries for ndk-stack
+        if: ${{ inputs.include_ndk_stack_symbols }}
         shell: bash
         run: |
           set -euo pipefail
@@ -171,6 +191,7 @@ jobs:
           find ./ndk-stack-symbols -type f | sort
 
       - name: Attach unstripped libraries for ndk-stack
+        if: ${{ inputs.include_ndk_stack_symbols }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.APK_BASENAME_PREFIX }}_ndk-stack-symbols

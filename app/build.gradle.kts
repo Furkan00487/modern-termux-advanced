@@ -187,12 +187,15 @@ listOf("debug", "release", "nonMinifiedRelease", "benchmarkRelease").forEach { v
     val outBaseDir = layout.buildDirectory.dir("generated/modernApiJniLibs/$variantName")
     val cxxVariantDir = if (variantName == "debug") "Debug" else "RelWithDebInfo"
     val cxxDir = layout.buildDirectory.dir("intermediates/cxx/$cxxVariantDir")
+    val abisToPackage = targetAbis.toList()
     val copyTask = tasks.register("package${variantCap}ModernApiExecutable") {
         dependsOn("externalNativeBuild$variantCap")
         outputs.dir(outBaseDir)
+        val taskCxxDir = cxxDir
+        val taskOutBaseDir = outBaseDir
         doLast {
-            val cxxRoot = cxxDir.get().asFile
-            for (abi in targetAbis) {
+            val cxxRoot = taskCxxDir.get().asFile
+            for (abi in abisToPackage) {
                 var found: Path? = null
                 if (cxxRoot.exists()) {
                     Files.walk(cxxRoot.toPath()).use { stream ->
@@ -208,7 +211,7 @@ listOf("debug", "release", "nonMinifiedRelease", "benchmarkRelease").forEach { v
                 }
                 val matchedPath = found
                     ?: throw GradleException("Built modern-termux-api executable for $abi not found under $cxxRoot")
-                val destDir = File(outBaseDir.get().asFile, abi)
+                val destDir = File(taskOutBaseDir.get().asFile, abi)
                 destDir.mkdirs()
                 val destFile = File(destDir, "libmodern-termux-api.so")
                 Files.copy(
