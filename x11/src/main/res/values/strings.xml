@@ -144,6 +144,7 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="lorie_cli_no_response">Did not receive any response from app.</string>
     <string name="lorie_extra_keys_load_error">Could not load \"extra-keys\" from configuration file: %1$s</string>
     <string name="lorie_extra_keys_default_error">Could not create default extra keys</string>
+    <string name="lorie_action_send_text_input">Send text input</string>
     <string name="lorie_fatal_already_connected">Termux:X11 already has an active X server connection.</string>
     <string name="lorie_native_library_load_failed">Failed to load native library. Did you install the right APK? Try the universal build.</string>
 </resources>

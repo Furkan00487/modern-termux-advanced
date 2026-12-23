@@ -56,7 +56,6 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
@@ -68,7 +67,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.compose.ui.platform.ComposeView;
 import androidx.core.math.MathUtils;
 import androidx.core.view.ViewCompat;
-import androidx.viewpager.widget.ViewPager;
 
 import com.termux.x11.extrakeys.ExtraKeysInfo;
 import com.termux.x11.input.InputEventSender;
@@ -77,9 +75,12 @@ import com.termux.x11.input.TouchInputHandler;
 import com.termux.x11.ui.X11DisplayEntry;
 import com.termux.x11.ui.X11DisplaysDialogHost;
 import com.termux.x11.ui.X11StubHost;
+import com.termux.x11.ui.X11TerminalToolbarKt;
+import com.termux.x11.ui.X11ToolbarDockPosition;
+import com.termux.x11.ui.X11ToolbarHost;
+import com.termux.x11.ui.X11ToolbarStateHolder;
 import com.termux.x11.utils.ImeHeightProvider;
 import com.termux.x11.utils.TermuxX11ExtraKeys;
-import com.termux.x11.utils.X11ToolbarViewPager;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -100,6 +101,8 @@ public class MainActivity extends AppCompatActivity {
     TouchInputHandler mInputHandler;
     protected ICmdEntryInterface service = null;
     public TermuxX11ExtraKeys mExtraKeys;
+    private final X11ToolbarStateHolder mToolbarStateHolder = new X11ToolbarStateHolder();
+    private boolean mToolbarBound = false;
     private DisplayManager displayManager;
     private boolean showIMEWhileExternalConnected = true;
     private boolean externalKeyboardConnected = false;
@@ -290,6 +293,8 @@ public class MainActivity extends AppCompatActivity {
                 () -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/termux/termux-x11/blob/master/README.md#running-graphical-applications"))),
                 this::finish
         );
+        mExtraKeys = new TermuxX11ExtraKeys(this, mToolbarStateHolder);
+        initTerminalToolbarComposeView();
 
         LorieView lorieView = findViewById(R.id.lorieView);
         View lorieParent = (View) lorieView.getParent();
@@ -394,7 +399,6 @@ public class MainActivity extends AppCompatActivity {
     //Register the needed events to handle stylus as left, middle and right click
     @SuppressLint("ClickableViewAccessibility")
     private void initStylusAuxButtons() {
-        final ViewPager pager = getTerminalToolbarViewPager();
         boolean stylusMenuEnabled = prefs.showStylusClickOverride.get() && getLorieView().connected();
         final float menuUnselectedTrasparency = 0.66f;
         final float menuSelectedTrasparency = 1.0f;
@@ -504,7 +508,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private RectF getVisibleFrmRect() {
-        final ViewPager pager = getTerminalToolbarViewPager();
+        final ComposeView toolbar = getTerminalToolbarComposeView();
         final LorieView lorieView = getLorieView();
         final View sharedParent = (View) frm.getParent(); // also mouse/stylus aux buttons' parent
 
@@ -516,21 +520,24 @@ public class MainActivity extends AppCompatActivity {
         result.bottom = Math.min(result.bottom, sharedParent.getHeight() - imeHeight);
 
         // With adjustHeightForEK on, availableRect already excludes the bar's own space.
-        if (pager.getVisibility() == View.VISIBLE && !prefs.adjustHeightForEK.get()) {
+        if (toolbar.getVisibility() == View.VISIBLE && !prefs.adjustHeightForEK.get()) {
             // getLayoutParams() is up to date immediately; getWidth()/getHeight() lag until the next layout pass.
-            int barThickness = ((FrameLayout.LayoutParams) pager.getLayoutParams()).height;
-            switch (getPagerPosition()) {
-                case PAGER_POSITION_TOP:    result.top    = Math.max(result.top, barThickness); break;
-                case PAGER_POSITION_BOTTOM: result.bottom = Math.min(result.bottom, sharedParent.getHeight() - imeHeight - barThickness); break;
-                case PAGER_POSITION_LEFT:   result.left   = Math.max(result.left, barThickness); break;
-                case PAGER_POSITION_RIGHT:  result.right  = Math.min(result.right, sharedParent.getWidth() - barThickness); break;
+            FrameLayout.LayoutParams toolbarParams = (FrameLayout.LayoutParams) toolbar.getLayoutParams();
+            if (mToolbarStateHolder.isExpandedTextInput()) {
+                result.bottom = Math.min(result.bottom, sharedParent.getHeight() - imeHeight - toolbarParams.height);
+            } else {
+                switch (getPagerPosition()) {
+                    case PAGER_POSITION_TOP:    result.top    = Math.max(result.top, toolbarParams.height); break;
+                    case PAGER_POSITION_BOTTOM: result.bottom = Math.min(result.bottom, sharedParent.getHeight() - imeHeight - toolbarParams.height); break;
+                    case PAGER_POSITION_LEFT:   result.left   = Math.max(result.left, toolbarParams.width); break;
+                    case PAGER_POSITION_RIGHT:  result.right  = Math.min(result.right, sharedParent.getWidth() - toolbarParams.width); break;
+                }
             }
         }
         return result;
     }
 
     private void makeSureHelpersAreVisibleAndInScreenBounds() {
-        final ViewPager pager = getTerminalToolbarViewPager();
         final RectF frmRect = getVisibleFrmRect();
         View mouseAuxButtons = findViewById(R.id.mouse_buttons);
         View stylusAuxButtons = findViewById(R.id.mouse_helper_visibility);
@@ -575,7 +582,6 @@ public class MainActivity extends AppCompatActivity {
 
     @SuppressLint("ClickableViewAccessibility")
     void initMouseAuxButtons() {
-        final ViewPager pager = getTerminalToolbarViewPager();
         Button left = findViewById(R.id.mouse_button_left_click);
         Button right = findViewById(R.id.mouse_button_right_click);
         Button middle = findViewById(R.id.mouse_button_middle_click);
@@ -807,12 +813,13 @@ public class MainActivity extends AppCompatActivity {
 
         useTermuxEKBarBehaviour = prefs.useTermuxEKBarBehaviour.get();
         showIMEWhileExternalConnected = prefs.showIMEWhileExternalConnected.get();
+        mToolbarStateHolder.setShowImeWhileExternalConnected(showIMEWhileExternalConnected);
 
         findViewById(R.id.mouse_buttons).setVisibility(prefs.showMouseHelper.get() && "1".equals(prefs.touchMode.get()) && getLorieView().connected() ? View.VISIBLE : View.GONE);
         showMouseAuxButtons(prefs.showMouseHelper.get());
         showStylusAuxButtons(prefs.showStylusClickOverride.get());
 
-        getTerminalToolbarViewPager().setAlpha(isInPictureInPictureMode ? 0.f : prefs.adjustHeightForEK.get() ? 1.f : ((float) prefs.opacityEKBar.get())/100);
+        updateToolbarAlpha();
 
         lorieView.requestLayout();
         lorieView.invalidate();
@@ -854,38 +861,59 @@ public class MainActivity extends AppCompatActivity {
         return findViewById(R.id.lorieView);
     }
 
-    public ViewPager getTerminalToolbarViewPager() {
-        return findViewById(R.id.terminal_toolbar_view_pager);
+    public ComposeView getTerminalToolbarComposeView() {
+        return findViewById(R.id.terminal_toolbar_compose_view);
     }
 
-    // We can not define function-static variables in Java, so we are defining them outside a function
-    private final X11ToolbarViewPager.PageAdapter mPageAdapter =
-            new X11ToolbarViewPager.PageAdapter(this, (v, k, e) -> mInputHandler.sendKeyEvent(e));
-    private final X11ToolbarViewPager.OnPageChangeListener mOnPageListener = new X11ToolbarViewPager.OnPageChangeListener(this);
+    private void initTerminalToolbarComposeView() {
+        final ComposeView toolbar = getTerminalToolbarComposeView();
+        toolbar.setOnHoverListener((v, e) -> true);
+        toolbar.setOnGenericMotionListener((v, e) -> true);
+        if (SDK_INT >= VERSION_CODES.O) {
+            toolbar.setOnCapturedPointerListener((v, e) -> {
+                setCapturingEnabled(false);
+                return true;
+            });
+        }
+        if (!mToolbarBound) {
+            X11ToolbarHost.bind(toolbar, mToolbarStateHolder, mExtraKeys);
+            mToolbarBound = true;
+        }
+    }
+
+    private void updateToolbarAlpha() {
+        float alpha = isInPictureInPictureMode ? 0.f : prefs.adjustHeightForEK.get() ? 1.f : ((float) prefs.opacityEKBar.get()) / 100f;
+        mToolbarStateHolder.setToolbarAlpha(alpha);
+    }
+
+    public void onToolbarPageChanged() {
+        setTerminalToolbarViewLayout();
+    }
+
     private void setTerminalToolbarView() {
-        final ViewPager pager = getTerminalToolbarViewPager();
-        ViewGroup parent = (ViewGroup) pager.getParent();
+        final ComposeView toolbar = getTerminalToolbarComposeView();
+        ViewGroup parent = (ViewGroup) toolbar.getParent();
 
         boolean connected = getLorieView().connected();
         String mode = prefs.additionalKbdMode.get();
         boolean showNow = !isInPictureInPictureMode && connected && "on".equals(mode) && prefs.additionalKbdVisible.get();
         boolean showFloatingKeyboard = !isInPictureInPictureMode && connected && "floating".equals(mode);
 
-        pager.setVisibility(showNow ? View.VISIBLE : View.INVISIBLE);
+        toolbar.setVisibility(showNow ? View.VISIBLE : View.INVISIBLE);
 
         if (showNow) {
-            if (pager.getAdapter() != mPageAdapter)
-                pager.setAdapter(mPageAdapter);
-            pager.clearOnPageChangeListeners();
-            pager.addOnPageChangeListener(mOnPageListener);
-            pager.bringToFront();
+            if (mExtraKeys != null && mToolbarStateHolder.getExtraKeysInfo() == null)
+                mExtraKeys.reload();
+            toolbar.bringToFront();
         } else {
-            if (parent.indexOfChild(pager) != 0) {
-                parent.removeView(pager);
-                parent.addView(pager, 0);
+            if (parent.indexOfChild(toolbar) != 0) {
+                parent.removeView(toolbar);
+                parent.addView(toolbar, 0);
             }
             if (mExtraKeys != null)
-                mExtraKeys.unsetSpecialKeys();
+                mExtraKeys.releaseAllSpecialKeys();
+            if (!connected)
+                mToolbarStateHolder.restorePage(X11TerminalToolbarKt.X11_TOOLBAR_PAGE_EXTRA_KEYS);
         }
 
         View floatingKeyboardButton = findViewById(R.id.floating_keyboard_button);
@@ -913,42 +941,49 @@ public class MainActivity extends AppCompatActivity {
         return pos;
     }
 
+    private static X11ToolbarDockPosition toDockPosition(int pos) {
+        switch (pos) {
+            case PAGER_POSITION_TOP: return X11ToolbarDockPosition.TOP;
+            case PAGER_POSITION_LEFT: return X11ToolbarDockPosition.LEFT;
+            case PAGER_POSITION_RIGHT: return X11ToolbarDockPosition.RIGHT;
+            default: return X11ToolbarDockPosition.BOTTOM;
+        }
+    }
+
     @SuppressLint("RtlHardcoded")
     private void setTerminalToolbarViewLayout() {
         handler.post(() -> {
-            final ViewPager pager = getTerminalToolbarViewPager();
-            boolean showNow = pager.getVisibility() == View.VISIBLE;
+            final ComposeView toolbar = getTerminalToolbarComposeView();
+            boolean showNow = toolbar.getVisibility() == View.VISIBLE;
             ExtraKeysInfo extraKeysInfo = mExtraKeys == null ? null : mExtraKeys.getExtraKeysInfo();
-            FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) pager.getLayoutParams();
+            int rowCount = extraKeysInfo == null ? 0 : extraKeysInfo.getMatrix().length;
+            float density = getResources().getDisplayMetrics().density;
+            FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) toolbar.getLayoutParams();
             int pos = getPagerPosition();
+            mToolbarStateHolder.setDockPosition(toDockPosition(pos));
 
-            // The window is not resized for the keyboard, so a bar along a side has to end above it.
-            layoutParams.width = (pos == PAGER_POSITION_LEFT || pos == PAGER_POSITION_RIGHT) ? frm.getHeight() - imeHeight : frm.getWidth();
-            layoutParams.height = Math.round(37.5f * getResources().getDisplayMetrics().density *
-                    (extraKeysInfo == null ? 0 : extraKeysInfo.getMatrix().length));
-
-            switch (pos) {
-                case PAGER_POSITION_TOP:
-                case PAGER_POSITION_BOTTOM:
-                    layoutParams.gravity = (pos == PAGER_POSITION_TOP ? Gravity.TOP : Gravity.BOTTOM) | Gravity.LEFT;
-                    // reset everything we set for "left" and "right"
-                    pager.setPivotX(layoutParams.width / 2f);
-                    pager.setPivotY(layoutParams.width / 2f);
-                    pager.setRotation(0f);
-                    pager.setTranslationX(0);
-                    break;
-                case PAGER_POSITION_LEFT:
-                case PAGER_POSITION_RIGHT:
-                    layoutParams.gravity = (pos == PAGER_POSITION_LEFT ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP;
-                    pager.setPivotX(pos == PAGER_POSITION_LEFT ? 0 : layoutParams.width);
-                    pager.setPivotY(0f);
-                    pager.setRotation(90f * (pos == PAGER_POSITION_LEFT ? 1 : -1));
-                    pager.setTranslationX(layoutParams.height * (pos == PAGER_POSITION_LEFT ? 1 : -1));
-                    break;
+            boolean expandedTextInput = mToolbarStateHolder.isExpandedTextInput();
+            if (expandedTextInput) {
+                layoutParams.width = frm.getWidth();
+                layoutParams.height = Math.round(X11TerminalToolbarKt.X11_TOOLBAR_TEXT_INPUT_MIN_HEIGHT_DP * density);
+                layoutParams.gravity = Gravity.BOTTOM | Gravity.LEFT;
+                ekbarContentInset = 0;
+            } else if (pos == PAGER_POSITION_LEFT || pos == PAGER_POSITION_RIGHT) {
+                layoutParams.width = Math.round(X11TerminalToolbarKt.X11_TOOLBAR_VERTICAL_COL_WIDTH_DP * density * rowCount);
+                layoutParams.height = Math.max(0, frm.getHeight() - imeHeight);
+                layoutParams.gravity = (pos == PAGER_POSITION_LEFT ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP;
+                ekbarContentInset = prefs.adjustHeightForEK.get() && showNow ? layoutParams.width : 0;
+            } else {
+                int minHeight = mToolbarStateHolder.getCurrentPage() == X11TerminalToolbarKt.X11_TOOLBAR_PAGE_TEXT_INPUT
+                        ? Math.round(X11TerminalToolbarKt.X11_TOOLBAR_TEXT_INPUT_MIN_HEIGHT_DP * density)
+                        : 0;
+                layoutParams.width = frm.getWidth();
+                layoutParams.height = Math.max(Math.round(X11TerminalToolbarKt.X11_TOOLBAR_HORIZONTAL_ROW_HEIGHT_DP * density * rowCount), minHeight);
+                layoutParams.gravity = (pos == PAGER_POSITION_TOP ? Gravity.TOP : Gravity.BOTTOM) | Gravity.LEFT;
+                ekbarContentInset = prefs.adjustHeightForEK.get() && showNow ? layoutParams.height : 0;
             }
-            pager.setLayoutParams(layoutParams);
+            toolbar.setLayoutParams(layoutParams);
 
-            ekbarContentInset = prefs.adjustHeightForEK.get() && showNow ? layoutParams.height : 0;
             applyContentInsets();
             makeSureHelpersAreVisibleAndInScreenBounds();
         });
@@ -959,8 +994,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void applyContentInsets() {
         int pos = getPagerPosition();
-        // Only a bar at the bottom has to step aside for the keyboard.
-        int bottomMargin = pos == PAGER_POSITION_BOTTOM ? imeHeight : 0;
+        boolean expandedTextInput = mToolbarStateHolder.isExpandedTextInput();
+        // Only a bar at the bottom (or expanded text input) has to step aside for the keyboard.
+        int bottomMargin = (pos == PAGER_POSITION_BOTTOM || expandedTextInput) ? imeHeight : 0;
 
         // A bottom bar reserving its own space always sits right above the keyboard via bottomMargin,
         // so content must stop there too, regardless of Reseed.
@@ -973,11 +1009,11 @@ public class MainActivity extends AppCompatActivity {
                 imeContentInset + (pos == PAGER_POSITION_BOTTOM ? ekbarContentInset : 0));
         getLorieView().setObscuredBottom(imeHeight - imeContentInset);
 
-        ViewPager pager = getTerminalToolbarViewPager();
-        ViewGroup.MarginLayoutParams pagerParams = (ViewGroup.MarginLayoutParams) pager.getLayoutParams();
-        if (pagerParams.bottomMargin != bottomMargin) {
-            pagerParams.bottomMargin = bottomMargin;
-            pager.setLayoutParams(pagerParams);
+        ComposeView toolbar = getTerminalToolbarComposeView();
+        ViewGroup.MarginLayoutParams toolbarParams = (ViewGroup.MarginLayoutParams) toolbar.getLayoutParams();
+        if (toolbarParams.bottomMargin != bottomMargin) {
+            toolbarParams.bottomMargin = bottomMargin;
+            toolbar.setLayoutParams(toolbarParams);
         }
     }
 
@@ -1154,7 +1190,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void toggleExtraKeys() {
-        toggleExtraKeys(getTerminalToolbarViewPager().getVisibility() != View.VISIBLE, true);
+        toggleExtraKeys(getTerminalToolbarComposeView().getVisibility() != View.VISIBLE, true);
     }
 
     public boolean handleKey(KeyEvent e) {
@@ -1407,8 +1443,7 @@ public class MainActivity extends AppCompatActivity {
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, @NonNull Configuration newConfig) {
         this.isInPictureInPictureMode = isInPictureInPictureMode;
         getLorieView().onPictureInPictureModeChanged(isInPictureInPictureMode);
-        final ViewPager pager = getTerminalToolbarViewPager();
-        pager.setAlpha(isInPictureInPictureMode ? 0.f : prefs.adjustHeightForEK.get() ? 1.f : ((float) prefs.opacityEKBar.get())/100);
+        updateToolbarAlpha();
         findViewById(R.id.mouse_buttons).setAlpha(isInPictureInPictureMode ? 0.f : 0.88f);
         findViewById(R.id.mouse_helper_visibility).setAlpha(isInPictureInPictureMode ? 0.f : 1.f);
         View floatingKeyboardButton = findViewById(R.id.floating_keyboard_button);
@@ -1441,7 +1476,7 @@ public class MainActivity extends AppCompatActivity {
                 x11SleepInhibited = false;
                 setCapturingEnabled(false);
             } else if (mExtraKeys != null) {
-                mExtraKeys.unsetSpecialKeys();
+                mExtraKeys.releaseAllSpecialKeys();
             }
 
             // A picture-in-picture window has nothing to show without a client, and there is no way
@@ -1478,9 +1513,7 @@ public class MainActivity extends AppCompatActivity {
 
     public void setExternalKeyboardConnected(boolean connected) {
         externalKeyboardConnected = connected;
-        EditText textInput = findViewById(R.id.terminal_toolbar_text_input);
-        if (textInput != null)
-            textInput.setShowSoftInputOnFocus(!connected || showIMEWhileExternalConnected);
+        mToolbarStateHolder.setExternalKeyboardConnected(connected);
         if (connected && !showIMEWhileExternalConnected)
             getLorieView().setKeyboardVisible(false);
         getLorieView().requestFocus();

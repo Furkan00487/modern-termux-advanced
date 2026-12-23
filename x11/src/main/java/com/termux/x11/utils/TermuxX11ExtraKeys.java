@@ -12,24 +12,28 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
-import com.termux.x11.extrakeys.*;
 import com.termux.x11.LoriePreferences;
 import com.termux.x11.MainActivity;
 import com.termux.x11.R;
+import com.termux.x11.extrakeys.ExtraKeyButton;
+import com.termux.x11.extrakeys.ExtraKeysConstants;
+import com.termux.x11.extrakeys.ExtraKeysInfo;
+import com.termux.x11.extrakeys.SpecialButton;
+import com.termux.x11.ui.X11SpecialKeyVisualState;
+import com.termux.x11.ui.X11ToolbarCallbacks;
+import com.termux.x11.ui.X11ToolbarStateHolder;
 
 import org.json.JSONException;
 
-public class TermuxX11ExtraKeys implements ExtraKeysView.IExtraKeysView {
+public class TermuxX11ExtraKeys implements X11ToolbarCallbacks {
     @SuppressWarnings("FieldCanBeLocal")
     private static final String LOG_TAG = "TermuxX11ExtraKeys";
-    private final View.OnKeyListener mEventListener;
     private final MainActivity mActivity;
-    private final ExtraKeysView mExtraKeysView;
+    private final X11ToolbarStateHolder mStateHolder;
     private final ClipboardManager mClipboardManager;
     private ExtraKeysInfo mExtraKeysInfo;
 
@@ -41,18 +45,16 @@ public class TermuxX11ExtraKeys implements ExtraKeysView.IExtraKeysView {
     /** Defines the key for extra keys */
     public static final String DEFAULT_IVALUE_EXTRA_KEYS = "[['ESC','/',{key: '-', popup: '|'},'HOME','UP',{key: 'END', popup: 'ZOOM_IN'},{key: 'PGUP', popup: 'ZOOM_OUT'},{key: 'KEYBOARD', popup: 'ZOOM_RESET'}], ['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN','PREFERENCES']]"; // Double row
 
-    public TermuxX11ExtraKeys(@NonNull View.OnKeyListener eventlistener, MainActivity activity, ExtraKeysView extrakeysview) {
-        mEventListener = eventlistener;
+    public TermuxX11ExtraKeys(@NonNull MainActivity activity, @NonNull X11ToolbarStateHolder stateHolder) {
         mActivity = activity;
-        mExtraKeysView = extrakeysview;
-        mExtraKeysView.setExtraKeysViewClient(this);
+        mStateHolder = stateHolder;
         mClipboardManager = (ClipboardManager) mActivity.getSystemService(Context.CLIPBOARD_SERVICE);
     }
 
     static final String ACTION_START_PREFERENCES_ACTIVITY = "com.termux.x11.start_preferences_activity";
 
     @Override
-    public void onExtraKeyButtonClick(View view, ExtraKeyButton buttonInfo, Button button) {
+    public void onExtraKeyClick(@NonNull ExtraKeyButton buttonInfo) {
         if (buttonInfo.macro) {
             String[] keys = buttonInfo.key.split(" ");
             boolean ctrlDown = false, altDown = false, shiftDown = false, metaDown = false, fnDown = false;
@@ -75,16 +77,49 @@ public class TermuxX11ExtraKeys implements ExtraKeysView.IExtraKeysView {
                         && !SpecialButton.SHIFT.getKey().equals(key)
                         && !SpecialButton.META.getKey().equals(key)
                         && !SpecialButton.FN.getKey().equals(key))
-                    onLorieExtraKeyButtonClick(view, key, ctrlDown, altDown, shiftDown, metaDown, fnDown);
+                    onLorieExtraKeyButtonClick(null, key, ctrlDown, altDown, shiftDown, metaDown, fnDown);
             }
 
             if (ctrlDown || altDown || shiftDown || metaDown || fnDown) {
-                onLorieExtraKeyButtonClick(view, null, false, false, false, false, false);
+                onLorieExtraKeyButtonClick(null, null, false, false, false, false, false);
                 unsetSpecialKeys();
             }
         } else {
-            onLorieExtraKeyButtonClick(view, buttonInfo.key, false, false, false, false, false);
+            onLorieExtraKeyButtonClick(null, buttonInfo.key, false, false, false, false, false);
         }
+    }
+
+    @Override
+    public void onSpecialButtonStateChanged(@NonNull SpecialButton button, boolean active) {
+        if (button == SpecialButton.CTRL) {
+            mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_CTRL_LEFT, active);
+        } else if (button == SpecialButton.ALT) {
+            mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_ALT_LEFT, active);
+        } else if (button == SpecialButton.SHIFT) {
+            mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_SHIFT_LEFT, active);
+        } else if (button == SpecialButton.META) {
+            mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_META_LEFT, active);
+        }
+    }
+
+    @Override
+    public boolean onSendText(@NonNull String text) {
+        String textToSend = text.isEmpty() ? "\n" : text;
+        mActivity.getLorieView().sendTextEvent(textToSend.getBytes(UTF_8));
+        return true;
+    }
+
+    @Override
+    public void onPageChanged(int page) {
+        if (page == 0) {
+            mActivity.getLorieView().requestFocus();
+        }
+        mActivity.onToolbarPageChanged();
+    }
+
+    @Override
+    public void onTextInputFocusChanged(boolean focused) {
+        // Focus is managed inside X11TextInputPage.
     }
 
     protected void onTerminalExtraKeyButtonClick(@SuppressWarnings("unused") View view, String key, boolean ctrlDown, boolean altDown, boolean shiftDown, boolean metaDown, @SuppressWarnings("unused") boolean fnDown) {
@@ -114,34 +149,44 @@ public class TermuxX11ExtraKeys implements ExtraKeysView.IExtraKeysView {
 
             mActivity.getLorieView().sendKeyEvent(0, keyCode, true);
             mActivity.getLorieView().sendKeyEvent(0, keyCode, false);
+            if (mActivity.prefs.useTermuxEKBarBehaviour.get())
+                unsetSpecialKeys();
         } else if (key != null) {
             // not a control char
             mActivity.getLorieView().sendTextEvent(key.getBytes(UTF_8));
+            if (mActivity.prefs.useTermuxEKBarBehaviour.get())
+                unsetSpecialKeys();
         }
     }
 
     public void reload() {
-        if (mExtraKeysView != null)
-            mExtraKeysView.reload();
+        setExtraKeys();
+        mStateHolder.updateMatrix(mExtraKeysInfo);
+    }
+
+    private void unsetIfActive(SpecialButton button, int keyCode) {
+        if (mStateHolder.getSpecialButtonState(button) == X11SpecialKeyVisualState.ACTIVE) {
+            mStateHolder.readSpecialButton(button, true);
+            mActivity.getLorieView().sendKeyEvent(0, keyCode, false);
+        }
     }
 
     public void unsetSpecialKeys() {
-        if (mExtraKeysView == null)
-            return;
+        unsetIfActive(SpecialButton.CTRL, KeyEvent.KEYCODE_CTRL_LEFT);
+        unsetIfActive(SpecialButton.ALT, KeyEvent.KEYCODE_ALT_LEFT);
+        unsetIfActive(SpecialButton.SHIFT, KeyEvent.KEYCODE_SHIFT_LEFT);
+        unsetIfActive(SpecialButton.META, KeyEvent.KEYCODE_META_LEFT);
+    }
 
-        if (Boolean.TRUE.equals(mExtraKeysView.readSpecialButton(SpecialButton.CTRL, true)))
-            mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_CTRL_LEFT, false);
-        if (Boolean.TRUE.equals(mExtraKeysView.readSpecialButton(SpecialButton.ALT, true)))
-            mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_ALT_LEFT, false);
-        if (Boolean.TRUE.equals(mExtraKeysView.readSpecialButton(SpecialButton.SHIFT, true)))
-            mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_SHIFT_LEFT, false);
-        if (Boolean.TRUE.equals(mExtraKeysView.readSpecialButton(SpecialButton.META, true)))
-            mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_META_LEFT, false);
+    public void releaseAllSpecialKeys() {
+        for (SpecialButton button : mStateHolder.releaseAllSpecialButtons()) {
+            onSpecialButtonStateChanged(button, false);
+        }
     }
 
     public void withoutCtrlAlt(Runnable keys) {
-        boolean ctrl = mExtraKeysView != null && Boolean.TRUE.equals(mExtraKeysView.readSpecialButton(SpecialButton.CTRL, false));
-        boolean alt = mExtraKeysView != null && Boolean.TRUE.equals(mExtraKeysView.readSpecialButton(SpecialButton.ALT, false));
+        boolean ctrl = Boolean.TRUE.equals(mStateHolder.readSpecialButton(SpecialButton.CTRL, false));
+        boolean alt = Boolean.TRUE.equals(mStateHolder.readSpecialButton(SpecialButton.ALT, false));
 
         if (ctrl)
             mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_CTRL_LEFT, false);
@@ -160,33 +205,6 @@ public class TermuxX11ExtraKeys implements ExtraKeysView.IExtraKeysView {
             mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_CTRL_LEFT, true);
         if (alt)
             mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_ALT_LEFT, true);
-    }
-
-    @Override
-    public boolean performExtraKeyButtonHapticFeedback(View view, ExtraKeyButton buttonInfo, Button button) {
-        MainActivity.handler.postDelayed(() -> {
-            boolean pressed;
-            switch (buttonInfo.key) {
-                case "CTRL":
-                    pressed = Boolean.TRUE.equals(mExtraKeysView.readSpecialButton(SpecialButton.CTRL, false));
-                    mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_CTRL_LEFT, pressed);
-                    break;
-                case "ALT":
-                    pressed = Boolean.TRUE.equals(mExtraKeysView.readSpecialButton(SpecialButton.ALT, false));
-                    mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_ALT_LEFT, pressed);
-                    break;
-                case "SHIFT":
-                    pressed = Boolean.TRUE.equals(mExtraKeysView.readSpecialButton(SpecialButton.SHIFT, false));
-                    mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_SHIFT_LEFT, pressed);
-                    break;
-                case "META":
-                    pressed = Boolean.TRUE.equals(mExtraKeysView.readSpecialButton(SpecialButton.META, false));
-                    mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_META_LEFT, pressed);
-                    break;
-            }
-        }, 100);
-
-        return false;
     }
 
     public void onLorieExtraKeyButtonClick(View view, String key, boolean ctrlDown, boolean altDown, boolean shiftDown, boolean metaDown, boolean fnDown) {
@@ -220,14 +238,10 @@ public class TermuxX11ExtraKeys implements ExtraKeysView.IExtraKeysView {
     /**
      * Set the terminal extra keys and style.
      */
-    @Override
     public void setExtraKeys() {
         mExtraKeysInfo = null;
 
         try {
-            // The mMap stores the extra key and style string values while loading properties
-            // Check {@link #getExtraKeysInternalPropertyValueFromValue(String)} and
-            // {@link #getExtraKeysStyleInternalPropertyValueFromValue(String)}
             String extrakeys = mActivity.prefs.extra_keys_config.get();
             mExtraKeysInfo = new ExtraKeysInfo(extrakeys, "extra-keys-style", ExtraKeysConstants.CONTROL_CHARS_ALIASES);
         } catch (JSONException e) {
@@ -244,7 +258,6 @@ public class TermuxX11ExtraKeys implements ExtraKeysView.IExtraKeysView {
         }
     }
 
-    @Override
     public ExtraKeysInfo getExtraKeysInfo() {
         if (mExtraKeysInfo == null)
             setExtraKeys();

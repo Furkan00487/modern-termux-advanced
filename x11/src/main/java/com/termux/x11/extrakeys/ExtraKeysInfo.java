@@ -1,7 +1,5 @@
 package com.termux.x11.extrakeys;
 
-import android.view.View;
-
 import androidx.annotation.NonNull;
 
 import com.termux.x11.extrakeys.ExtraKeysConstants.EXTRA_KEY_DISPLAY_MAPS;
@@ -11,8 +9,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * A {@link Class} that defines the info needed by {@link ExtraKeysView} to display the extra key
- * views.
+ * Defines the button matrix displayed by the X11 extra keys toolbar.
  *
  * The {@code propertiesInfo} passed to the constructors of this class must be json array of arrays.
  * Each array element of the json array will be considered a separate row of keys.
@@ -64,13 +61,10 @@ import org.json.JSONObject;
  * Aliases are also allowed for the keys that you can pass as {@code extraKeyAliasMap}. Check
  * {@link ExtraKeysConstants#CONTROL_CHARS_ALIASES}.
  * <p>
- * Its up to the {@link ExtraKeysView.IExtraKeysView} client on how to handle individual key values
- * of an {@link ExtraKeyButton}. They are sent as is via
- * {@link ExtraKeysView.IExtraKeysView#onExtraKeyButtonClick(View, ExtraKeyButton, Button)}. The
- * {@link com.termux.x11.utils.TermuxX11ExtraKeys} which is an implementation of the interface,
- * checks if the key is one of {@link ExtraKeysConstants#PRIMARY_KEY_CODES_FOR_STRINGS} and generates
- * a {@link android.view.KeyEvent} for it, and if its not, then converts the key to code points by
- * calling {@link CharSequence#codePoints()} and passes them to the terminal as literal strings.
+ * Individual key values of an {@link ExtraKeyButton} are handled by
+ * {@link com.termux.x11.utils.TermuxX11ExtraKeys}, which checks
+ * {@link ExtraKeysConstants#PRIMARY_KEY_CODES_FOR_STRINGS} to emit key events and otherwise sends
+ * UTF-8 text.
  * <p>
  * Examples:
  * {@code
@@ -86,7 +80,7 @@ import org.json.JSONObject;
 public class ExtraKeysInfo {
 
     /**
-     * Matrix of buttons to be displayed in {@link ExtraKeysView}.
+     * Matrix of buttons to be displayed in the X11 extra keys toolbar.
      */
     private final ExtraKeyButton[][] mButtons;
 

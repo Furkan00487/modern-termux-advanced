@@ -204,8 +204,8 @@
         app:tint="@color/lorie_overlay_accent"
         android:visibility="gone" />
 
-    <androidx.viewpager.widget.ViewPager
-        android:id="@+id/terminal_toolbar_view_pager"
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/terminal_toolbar_compose_view"
         android:visibility="gone"
         android:pointerIcon="arrow"
         android:layout_width="match_parent"

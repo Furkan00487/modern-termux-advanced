@@ -259,7 +259,7 @@ private fun X11ConnectionStatusBadge() {
 
 private val X11StubButtonDefaultCorner = 28.dp
 private val X11StubButtonPressedCorner = 12.dp
-private const val X11StubButtonMinPressedHoldMs = 100L
+private const val X11_STUB_BUTTON_MIN_PRESSED_HOLD_MS = 100L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -321,7 +321,7 @@ private fun X11StubActionItem(
                             waitForUpOrCancellation(pass = PointerEventPass.Initial)
                             releaseJob = scope.launch {
                                 val elapsed = SystemClock.uptimeMillis() - downTime
-                                val remaining = (X11StubButtonMinPressedHoldMs - elapsed).coerceAtLeast(0L)
+                                val remaining = (X11_STUB_BUTTON_MIN_PRESSED_HOLD_MS - elapsed).coerceAtLeast(0L)
                                 if (remaining > 0L) delay(remaining)
                                 visuallyPressed = false
                             }
