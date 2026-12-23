@@ -411,6 +411,11 @@ public class TermuxX11IntegrationTest {
         assertTrue(lorieViewSrc.contains("class HoleSurfaceView extends SurfaceView"));
         assertTrue(lorieViewSrc.contains("cursorPlacer"));
         assertTrue(lorieViewSrc.contains("void placeCursor()"));
+        assertTrue(lorieViewSrc.contains("void moveCursorSurface(int w, int h)"));
+        assertTrue(lorieViewSrc.contains("Build.VERSION.SDK_INT == Build.VERSION_CODES.R"));
+        assertTrue(lorieViewSrc.contains("Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU"));
+        assertTrue(lorieViewSrc.contains("pictureView.invalidate()"));
+        assertTrue(lorieViewSrc.contains("applyLegacyCursorGeometry(surface)"));
         assertTrue(lorieViewSrc.contains("getCursorState(long ptr, int[] state)"));
         assertTrue(lorieViewSrc.contains("activity.cursorWindowChanged("));
 
