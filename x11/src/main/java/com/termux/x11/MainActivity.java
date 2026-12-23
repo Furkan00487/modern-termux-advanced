@@ -10,7 +10,6 @@ import android.annotation.SuppressLint;
 import android.app.ActivityOptions;
 import android.app.AppOpsManager;
 import android.app.PictureInPictureParams;
-import android.content.ClipData;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
@@ -18,7 +17,6 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.content.res.Resources;
-import android.graphics.Canvas;
 import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -39,7 +37,6 @@ import android.util.Log;
 import android.util.Rational;
 import android.util.TypedValue;
 import android.view.Display;
-import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -55,10 +52,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.ImageButton;
-import android.widget.LinearLayout;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
@@ -74,6 +68,9 @@ import com.termux.x11.input.InputStub;
 import com.termux.x11.input.TouchInputHandler;
 import com.termux.x11.ui.X11DisplayEntry;
 import com.termux.x11.ui.X11DisplaysDialogHost;
+import com.termux.x11.ui.X11OverlayCallbacks;
+import com.termux.x11.ui.X11OverlayHost;
+import com.termux.x11.ui.X11OverlayStateHolder;
 import com.termux.x11.ui.X11StubHost;
 import com.termux.x11.ui.X11TerminalToolbarKt;
 import com.termux.x11.ui.X11ToolbarDockPosition;
@@ -103,6 +100,8 @@ public class MainActivity extends AppCompatActivity {
     public TermuxX11ExtraKeys mExtraKeys;
     private final X11ToolbarStateHolder mToolbarStateHolder = new X11ToolbarStateHolder();
     private boolean mToolbarBound = false;
+    private final X11OverlayStateHolder mOverlayStateHolder = new X11OverlayStateHolder();
+    private boolean mOverlayBound = false;
     private DisplayManager displayManager;
     private boolean showIMEWhileExternalConnected = true;
     private boolean externalKeyboardConnected = false;
@@ -115,7 +114,6 @@ public class MainActivity extends AppCompatActivity {
     private boolean x11SleepInhibited = false;
     private final Runnable screenIdleTimeoutCheck = this::checkScreenIdleTimeout;
     private final Runnable preferencesChangedRunnable = this::onPreferencesChangedCallback;
-    private boolean floatingKeyboardDragging = false;
     @Keep private long lastServerHeartbeat; // Kept for JNI activity.cpp compatibility
     private boolean surfacePending;
     /** Aspect ratios outside of the range the device is configured with are rejected by the system. */
@@ -366,9 +364,7 @@ public class MainActivity extends AppCompatActivity {
 
         toggleExtraKeys(false, false);
 
-        initStylusAuxButtons();
-        initMouseAuxButtons();
-        initFloatingKeyboardButton();
+        initOverlayComposeView();
 
         if (SDK_INT >= VERSION_CODES.TIRAMISU
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PERMISSION_GRANTED
@@ -396,114 +392,71 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    //Register the needed events to handle stylus as left, middle and right click
-    @SuppressLint("ClickableViewAccessibility")
-    private void initStylusAuxButtons() {
-        boolean stylusMenuEnabled = prefs.showStylusClickOverride.get() && getLorieView().connected();
-        final float menuUnselectedTrasparency = 0.66f;
-        final float menuSelectedTrasparency = 1.0f;
-        Button left = findViewById(R.id.button_left_click);
-        Button right = findViewById(R.id.button_right_click);
-        Button middle = findViewById(R.id.button_middle_click);
-        Button visibility = findViewById(R.id.button_visibility);
-        LinearLayout overlay = findViewById(R.id.mouse_helper_visibility);
-        LinearLayout buttons = findViewById(R.id.mouse_helper_secondary_layer);
-        overlay.setOnTouchListener((v, e) -> true);
-        overlay.setOnHoverListener((v, e) -> true);
-        overlay.setOnGenericMotionListener((v, e) -> true);
-        if (SDK_INT >= VERSION_CODES.O)
-            overlay.setOnCapturedPointerListener((v, e) -> true);
-        overlay.setVisibility(stylusMenuEnabled ? View.VISIBLE : View.GONE);
-        View.OnClickListener listener = view -> {
-            mInputHandler.mStylusInputHelperMode = (view.equals(left) ? 1 : (view.equals(middle) ? 2 : (view.equals(right) ? 4 : 0)));
-            left.setAlpha((mInputHandler.mStylusInputHelperMode == 1) ? menuSelectedTrasparency : menuUnselectedTrasparency);
-            middle.setAlpha((mInputHandler.mStylusInputHelperMode == 2) ? menuSelectedTrasparency : menuUnselectedTrasparency);
-            right.setAlpha((mInputHandler.mStylusInputHelperMode == 4) ? menuSelectedTrasparency : menuUnselectedTrasparency);
-            visibility.setAlpha(menuUnselectedTrasparency);
-        };
+    // Bind Compose overlay controls (stylus, mouse helper buttons, floating keyboard)
+    private void initOverlayComposeView() {
+        ComposeView overlay = findViewById(R.id.x11_overlay_compose_view);
+        if (overlay == null)
+            return;
 
-        left.setOnClickListener(listener);
-        middle.setOnClickListener(listener);
-        right.setOnClickListener(listener);
+        overlay.setOnHoverListener((v, e) -> mOverlayStateHolder.isPointInsideOverlay(e.getX(), e.getY()));
+        overlay.setOnGenericMotionListener((v, e) -> mOverlayStateHolder.isPointInsideOverlay(e.getX(), e.getY()));
 
-        visibility.setOnClickListener(view -> {
-            if (buttons.getVisibility() == View.VISIBLE) {
-                buttons.setVisibility(View.GONE);
-                visibility.setAlpha(menuUnselectedTrasparency);
-                int m = mInputHandler.mStylusInputHelperMode;
-                visibility.setText(m == 1 ? "L" : (m == 2 ? "M" : (m == 3 ? "R" : "U")));
-            } else {
-                RectF frmRect = getVisibleFrmRect();
-                buttons.setVisibility(View.VISIBLE);
-                visibility.setAlpha(menuUnselectedTrasparency);
-                visibility.setText("X");
+        SharedPreferences sp = prefs != null ? prefs.preferences : null;
+        if (sp != null) {
+            mOverlayStateHolder.setFloatingKeyboardRatios(
+                    sp.getFloat(PREF_FLOATING_KBD_POS_X_RATIO, -1f),
+                    sp.getFloat(PREF_FLOATING_KBD_POS_Y_RATIO, -1f));
+        }
 
-                //Calculate screen border making sure btn is fully inside the view
-                float maxX = frmRect.right - 4 * left.getWidth();
-                float maxY = frmRect.bottom - 4 * left.getHeight();
-
-                //Make sure the Stylus menu is fully inside the screen
-                overlay.setX(MathUtils.clamp(overlay.getX(), frmRect.left, maxX));
-                overlay.setY(MathUtils.clamp(overlay.getY(), frmRect.top, maxY));
-
-                int m = mInputHandler.mStylusInputHelperMode;
-                listener.onClick(m == 1 ? left : (m == 2 ? middle : (m == 3 ? right : left)));
-            }
-        });
-        //Simulated mouse click 1 = left , 2 = middle , 3 = right
-        mInputHandler.mStylusInputHelperMode = 1;
-        listener.onClick(left);
-
-        visibility.setOnLongClickListener(v -> {
-            v.startDragAndDrop(ClipData.newPlainText("", ""), new View.DragShadowBuilder(visibility) {
-                public void onDrawShadow(@NonNull Canvas canvas) {}
-            }, null, View.DRAG_FLAG_GLOBAL);
-
-            frm.setOnDragListener((v2, event) -> {
-                RectF frmRect = getVisibleFrmRect();
-
-                //Calculate screen border making sure btn is fully inside the view
-                float minX = frmRect.left, minY = frmRect.top;
-                float maxX = frmRect.right;
-                float maxY = frmRect.bottom;
-
-                switch (event.getAction()) {
-                    case DragEvent.ACTION_DRAG_LOCATION:
-                        //Center touch location with btn icon
-                        float dX = event.getX() - visibility.getWidth() / 2.0f;
-                        float dY = event.getY() + visibility.getHeight() / 2.0f;
-
-                        //Make sure the dragged btn is inside the view with clamp
-                        overlay.setX(MathUtils.clamp(dX, frmRect.left, frmRect.right));
-                        overlay.setY(MathUtils.clamp(dY, frmRect.top, frmRect.bottom));
-                        break;
-                    case DragEvent.ACTION_DRAG_ENDED:
-                        overlay.setX(MathUtils.clamp(overlay.getX(), frmRect.left, frmRect.right));
-                        overlay.setY(MathUtils.clamp(overlay.getY(), frmRect.top, frmRect.bottom));
-                        break;
+        if (!mOverlayBound) {
+            X11OverlayHost.bind(overlay, mOverlayStateHolder, new X11OverlayCallbacks() {
+                @Override
+                public void onStylusModeChanged(int mask) {
+                    if (mInputHandler != null)
+                        mInputHandler.mStylusInputHelperMode = mask;
                 }
-                return true;
-            });
 
-            return true;
-        });
+                @Override
+                public void onMouseButtonEvent(int button, boolean pressed) {
+                    getLorieView().sendMouseEvent(0, 0, button, pressed, true);
+                }
+
+                @Override
+                public void onToggleKeyboardVisibility() {
+                    toggleKeyboardVisibility();
+                }
+
+                @Override
+                public void onSaveFloatingKeyboardRatio(float ratioX, float ratioY) {
+                    SharedPreferences prefsStore = prefs != null ? prefs.preferences : null;
+                    if (prefsStore == null)
+                        return;
+                    prefsStore.edit()
+                            .putFloat(PREF_FLOATING_KBD_POS_X_RATIO, ratioX)
+                            .putFloat(PREF_FLOATING_KBD_POS_Y_RATIO, ratioY)
+                            .apply();
+                }
+            });
+            mOverlayBound = true;
+        }
+
+        if (mInputHandler != null)
+            mInputHandler.mStylusInputHelperMode = 1;
+        mOverlayStateHolder.resetStylusState();
+        showMouseAuxButtons(prefs.showMouseHelper.get());
+        showStylusAuxButtons(prefs.showStylusClickOverride.get());
+        makeSureHelpersAreVisibleAndInScreenBounds();
     }
 
     private void showStylusAuxButtons(boolean show) {
-        LinearLayout buttons = findViewById(R.id.mouse_helper_visibility);
         if (getLorieView().connected() && show) {
-            buttons.setVisibility(View.VISIBLE);
-            buttons.setAlpha(isInPictureInPictureMode ? 0.f : 1.f);
+            mOverlayStateHolder.setStylusVisible(true);
+            mOverlayStateHolder.setInPictureInPictureMode(isInPictureInPictureMode);
         } else {
-            //Reset default input back to normal
-            mInputHandler.mStylusInputHelperMode = 1;
-            final float menuUnselectedTrasparency = 0.66f;
-            final float menuSelectedTrasparency = 1.0f;
-            findViewById(R.id.button_left_click).setAlpha(menuSelectedTrasparency);
-            findViewById(R.id.button_right_click).setAlpha(menuUnselectedTrasparency);
-            findViewById(R.id.button_middle_click).setAlpha(menuUnselectedTrasparency);
-            findViewById(R.id.button_visibility).setAlpha(menuUnselectedTrasparency);
-            buttons.setVisibility(View.GONE);
+            if (mInputHandler != null)
+                mInputHandler.mStylusInputHelperMode = 1;
+            mOverlayStateHolder.resetStylusState();
+            mOverlayStateHolder.setStylusVisible(false);
         }
     }
 
@@ -539,142 +492,22 @@ public class MainActivity extends AppCompatActivity {
 
     private void makeSureHelpersAreVisibleAndInScreenBounds() {
         final RectF frmRect = getVisibleFrmRect();
-        View mouseAuxButtons = findViewById(R.id.mouse_buttons);
-        View stylusAuxButtons = findViewById(R.id.mouse_helper_visibility);
-
-        mouseAuxButtons.setX(MathUtils.clamp(mouseAuxButtons.getX(), frmRect.left, frmRect.right - mouseAuxButtons.getWidth()));
-        mouseAuxButtons.setY(MathUtils.clamp(mouseAuxButtons.getY(), frmRect.top, frmRect.bottom - mouseAuxButtons.getHeight()));
-        stylusAuxButtons.setX(MathUtils.clamp(stylusAuxButtons.getX(), frmRect.left, frmRect.right - stylusAuxButtons.getWidth()));
-        stylusAuxButtons.setY(MathUtils.clamp(stylusAuxButtons.getY(), frmRect.top, frmRect.bottom - stylusAuxButtons.getHeight()));
-
-        View floatingKeyboardButton = findViewById(R.id.floating_keyboard_button);
-        if (floatingKeyboardButton != null && floatingKeyboardButton.getVisibility() == View.VISIBLE && floatingKeyboardButton.getWidth() > 0) {
-            if (imeHeight == 0)
-                lastRestingFrmBottom = frmRect.bottom;
-            applyFloatingKeyboardPosition(floatingKeyboardButton, frmRect);
-        }
+        mOverlayStateHolder.updateVisibleBounds(frmRect.left, frmRect.top, frmRect.right, frmRect.bottom, imeHeight);
     }
 
     public void toggleStylusAuxButtons() {
-        showStylusAuxButtons(findViewById(R.id.mouse_helper_visibility).getVisibility() != View.VISIBLE);
+        showStylusAuxButtons(!mOverlayStateHolder.getStylusVisible());
         makeSureHelpersAreVisibleAndInScreenBounds();
     }
 
     private void showMouseAuxButtons(boolean show) {
-        View v = findViewById(R.id.mouse_buttons);
-        v.setVisibility((getLorieView().connected() && show && "1".equals(prefs.touchMode.get())) ? View.VISIBLE : View.GONE);
-        v.setAlpha(isInPictureInPictureMode ? 0.f : 0.88f);
+        mOverlayStateHolder.setMouseVisible(getLorieView().connected() && show && "1".equals(prefs.touchMode.get()));
+        mOverlayStateHolder.setInPictureInPictureMode(isInPictureInPictureMode);
         makeSureHelpersAreVisibleAndInScreenBounds();
     }
 
     public void toggleMouseAuxButtons() {
-        showMouseAuxButtons(findViewById(R.id.mouse_buttons).getVisibility() != View.VISIBLE);
-    }
-
-    void setSize(View v, int width, int height) {
-        ViewGroup.LayoutParams p = v.getLayoutParams();
-        p.width = (int) (width * getResources().getDisplayMetrics().density);
-        p.height = (int) (height * getResources().getDisplayMetrics().density);
-        v.setLayoutParams(p);
-        v.setMinimumWidth((int) (width * getResources().getDisplayMetrics().density));
-        v.setMinimumHeight((int) (height * getResources().getDisplayMetrics().density));
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    void initMouseAuxButtons() {
-        Button left = findViewById(R.id.mouse_button_left_click);
-        Button right = findViewById(R.id.mouse_button_right_click);
-        Button middle = findViewById(R.id.mouse_button_middle_click);
-        ImageButton pos = findViewById(R.id.mouse_buttons_position);
-        LinearLayout primaryLayer = findViewById(R.id.mouse_buttons);
-        LinearLayout secondaryLayer = findViewById(R.id.mouse_buttons_secondary_layer);
-
-        primaryLayer.setOnHoverListener((v, e) -> true);
-        primaryLayer.setOnGenericMotionListener((v, e) -> true);
-        if (SDK_INT >= VERSION_CODES.O)
-            primaryLayer.setOnCapturedPointerListener((v, e) -> true);
-
-        boolean mouseHelperEnabled = prefs.showMouseHelper.get() && "1".equals(prefs.touchMode.get());
-        primaryLayer.setVisibility(mouseHelperEnabled ? View.VISIBLE : View.GONE);
-
-        pos.setOnClickListener((v) -> {
-            if (secondaryLayer.getOrientation() == LinearLayout.HORIZONTAL) {
-                setSize(left, 48, 96);
-                setSize(right, 48, 96);
-                secondaryLayer.setOrientation(LinearLayout.VERTICAL);
-            } else {
-                setSize(left, 96, 48);
-                setSize(right, 96, 48);
-                secondaryLayer.setOrientation(LinearLayout.HORIZONTAL);
-            }
-            handler.postDelayed(() -> {
-                final RectF frmRect = getVisibleFrmRect();
-                primaryLayer.setX(MathUtils.clamp(primaryLayer.getX(), frmRect.left, frmRect.right - primaryLayer.getWidth()));
-                primaryLayer.setY(MathUtils.clamp(primaryLayer.getY(), frmRect.top, frmRect.bottom - primaryLayer.getHeight()));
-            }, 10);
-        });
-
-        Map.of(left, InputStub.BUTTON_LEFT, middle, InputStub.BUTTON_MIDDLE, right, InputStub.BUTTON_RIGHT)
-                .forEach((v, b) -> v.setOnTouchListener((__, e) -> {
-            switch(e.getAction()) {
-                case MotionEvent.ACTION_DOWN:
-                case MotionEvent.ACTION_POINTER_DOWN:
-                    getLorieView().sendMouseEvent(0, 0, b, true, true);
-                    v.setPressed(true);
-                    break;
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_POINTER_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    getLorieView().sendMouseEvent(0, 0, b, false, true);
-                    v.setPressed(false);
-                    break;
-            }
-            return true;
-        }));
-
-        pos.setOnTouchListener(new View.OnTouchListener() {
-            final int touchSlop = (int) Math.pow(ViewConfiguration.get(MainActivity.this).getScaledTouchSlop(), 2);
-            final int tapTimeout = ViewConfiguration.getTapTimeout();
-            final float[] startRaw = new float[2];
-            final float[] startLayerPos = new float[2];
-            long startTime;
-            @Override
-            public boolean onTouch(View v, MotionEvent e) {
-                switch(e.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        startRaw[0] = e.getRawX();
-                        startRaw[1] = e.getRawY();
-                        startLayerPos[0] = primaryLayer.getX();
-                        startLayerPos[1] = primaryLayer.getY();
-                        startTime = SystemClock.uptimeMillis();
-                        pos.setPressed(true);
-                        break;
-                    case MotionEvent.ACTION_MOVE: {
-                        final RectF frmRect = getVisibleFrmRect();
-                        float newX = startLayerPos[0] + (e.getRawX() - startRaw[0]);
-                        float newY = startLayerPos[1] + (e.getRawY() - startRaw[1]);
-                        primaryLayer.setX(MathUtils.clamp(newX, frmRect.left, frmRect.right - primaryLayer.getWidth()));
-                        primaryLayer.setY(MathUtils.clamp(newY, frmRect.top, frmRect.bottom - primaryLayer.getHeight()));
-                        break;
-                    }
-                    case MotionEvent.ACTION_UP: {
-                        pos.setPressed(false);
-                        float deltaX = e.getRawX() - startRaw[0];
-                        float deltaY = e.getRawY() - startRaw[1];
-
-                        if (deltaX * deltaX + deltaY * deltaY < touchSlop && SystemClock.uptimeMillis() - startTime <= tapTimeout) {
-                            v.performClick();
-                            return true;
-                        }
-                        break;
-                    }
-                    case MotionEvent.ACTION_CANCEL:
-                        pos.setPressed(false);
-                        break;
-                }
-                return true;
-            }
-        });
+        showMouseAuxButtons(!mOverlayStateHolder.getMouseVisible());
     }
 
     void connectToService(IBinder ibinder) {
@@ -815,7 +648,6 @@ public class MainActivity extends AppCompatActivity {
         showIMEWhileExternalConnected = prefs.showIMEWhileExternalConnected.get();
         mToolbarStateHolder.setShowImeWhileExternalConnected(showIMEWhileExternalConnected);
 
-        findViewById(R.id.mouse_buttons).setVisibility(prefs.showMouseHelper.get() && "1".equals(prefs.touchMode.get()) && getLorieView().connected() ? View.VISIBLE : View.GONE);
         showMouseAuxButtons(prefs.showMouseHelper.get());
         showStylusAuxButtons(prefs.showStylusClickOverride.get());
 
@@ -916,13 +748,16 @@ public class MainActivity extends AppCompatActivity {
                 mToolbarStateHolder.restorePage(X11TerminalToolbarKt.X11_TOOLBAR_PAGE_EXTRA_KEYS);
         }
 
-        View floatingKeyboardButton = findViewById(R.id.floating_keyboard_button);
-        if (floatingKeyboardButton != null) {
-            floatingKeyboardButton.setVisibility(showFloatingKeyboard ? View.VISIBLE : View.GONE);
-            floatingKeyboardButton.setAlpha(isInPictureInPictureMode ? 0.f : 0.96f);
-            if (showFloatingKeyboard)
-                floatingKeyboardButton.bringToFront();
-        }
+        mOverlayStateHolder.setFloatingKeyboardVisible(showFloatingKeyboard);
+        mOverlayStateHolder.setInPictureInPictureMode(isInPictureInPictureMode);
+        View overlayView = findViewById(R.id.x11_overlay_compose_view);
+        if (overlayView != null && connected)
+            overlayView.bringToFront();
+        if (showNow)
+            toolbar.bringToFront();
+        View dialogView = findViewById(R.id.x11_dialog_compose_view);
+        if (dialogView != null && dialogView.getVisibility() == View.VISIBLE)
+            dialogView.bringToFront();
 
         setTerminalToolbarViewLayout();
         getLorieView().requestFocus();
@@ -1028,7 +863,6 @@ public class MainActivity extends AppCompatActivity {
 
     static final String PREF_FLOATING_KBD_POS_X_RATIO = "floatingKeyboardPosXRatio";
     static final String PREF_FLOATING_KBD_POS_Y_RATIO = "floatingKeyboardPosYRatio";
-    private float lastRestingFrmBottom = 0f;
 
     public static float computeNormalizedRatio(float pos, float min, float max) {
         float span = max - min;
@@ -1066,120 +900,6 @@ public class MainActivity extends AppCompatActivity {
                 MathUtils.clamp(targetY, minY, clampMaxY));
     }
 
-    private void applyFloatingKeyboardPosition(View floatingKeyboardButton, RectF frmRect) {
-        SharedPreferences sp = prefs != null ? prefs.preferences : null;
-        float ratioX = sp != null ? sp.getFloat(PREF_FLOATING_KBD_POS_X_RATIO, -1f) : -1f;
-        float ratioY = sp != null ? sp.getFloat(PREF_FLOATING_KBD_POS_Y_RATIO, -1f) : -1f;
-        float clampMaxX = Math.max(frmRect.left, frmRect.right - floatingKeyboardButton.getWidth());
-        float clampMaxY = Math.max(frmRect.top, frmRect.bottom - floatingKeyboardButton.getHeight());
-        float restingBottom = (imeHeight == 0 || lastRestingFrmBottom <= frmRect.top) ? frmRect.bottom : lastRestingFrmBottom;
-        float restMaxY = Math.max(frmRect.top, restingBottom - floatingKeyboardButton.getHeight());
-
-        if (!floatingKeyboardDragging && (ratioX < 0f || ratioY < 0f)) {
-            floatingKeyboardButton.setTranslationX(0f);
-            floatingKeyboardButton.setTranslationY(0f);
-        }
-
-        PointF pos = resolveFloatingKeyboardPosition(
-                floatingKeyboardDragging,
-                floatingKeyboardButton.getX(),
-                floatingKeyboardButton.getY(),
-                ratioX,
-                ratioY,
-                frmRect.left,
-                clampMaxX,
-                frmRect.top,
-                restMaxY,
-                clampMaxY);
-        floatingKeyboardButton.setX(pos.x);
-        floatingKeyboardButton.setY(pos.y);
-    }
-
-    private void saveFloatingKeyboardPositionRatio(View floatingKeyboardButton) {
-        SharedPreferences sp = prefs != null ? prefs.preferences : null;
-        if (sp == null || floatingKeyboardButton.getWidth() <= 0 || floatingKeyboardButton.getHeight() <= 0)
-            return;
-
-        final RectF frmRect = getVisibleFrmRect();
-        float restingBottom = (imeHeight == 0 || lastRestingFrmBottom <= frmRect.top) ? frmRect.bottom : lastRestingFrmBottom;
-        float maxX = Math.max(frmRect.left, frmRect.right - floatingKeyboardButton.getWidth());
-        float maxY = Math.max(frmRect.top, restingBottom - floatingKeyboardButton.getHeight());
-        float ratioX = computeNormalizedRatio(floatingKeyboardButton.getX(), frmRect.left, maxX);
-        float ratioY = computeNormalizedRatio(floatingKeyboardButton.getY(), frmRect.top, maxY);
-        sp.edit()
-                .putFloat(PREF_FLOATING_KBD_POS_X_RATIO, ratioX)
-                .putFloat(PREF_FLOATING_KBD_POS_Y_RATIO, ratioY)
-                .apply();
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private void initFloatingKeyboardButton() {
-        ImageButton floatingKeyboardButton = findViewById(R.id.floating_keyboard_button);
-        if (floatingKeyboardButton == null)
-            return;
-
-        floatingKeyboardButton.setOnHoverListener((v, e) -> true);
-        floatingKeyboardButton.setOnGenericMotionListener((v, e) -> true);
-        if (SDK_INT >= VERSION_CODES.O)
-            floatingKeyboardButton.setOnCapturedPointerListener((v, e) -> true);
-
-        floatingKeyboardButton.setOnClickListener((v) -> toggleKeyboardVisibility());
-        floatingKeyboardButton.setOnTouchListener(new View.OnTouchListener() {
-            final int touchSlop = (int) Math.pow(ViewConfiguration.get(MainActivity.this).getScaledTouchSlop(), 2);
-            final float[] startRaw = new float[2];
-            final float[] startPos = new float[2];
-            boolean dragging = false;
-
-            @Override
-            public boolean onTouch(View v, MotionEvent e) {
-                switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                        startRaw[0] = e.getRawX();
-                        startRaw[1] = e.getRawY();
-                        startPos[0] = v.getX();
-                        startPos[1] = v.getY();
-                        dragging = false;
-                        floatingKeyboardDragging = false;
-                        v.setPressed(true);
-                        break;
-                    case MotionEvent.ACTION_MOVE: {
-                        float dx = e.getRawX() - startRaw[0];
-                        float dy = e.getRawY() - startRaw[1];
-                        if (!dragging && dx * dx + dy * dy >= touchSlop) {
-                            dragging = true;
-                            floatingKeyboardDragging = true;
-                        }
-                        if (dragging) {
-                            final RectF frmRect = getVisibleFrmRect();
-                            float maxX = Math.max(frmRect.left, frmRect.right - v.getWidth());
-                            float maxY = Math.max(frmRect.top, frmRect.bottom - v.getHeight());
-                            v.setX(MathUtils.clamp(startPos[0] + dx, frmRect.left, maxX));
-                            v.setY(MathUtils.clamp(startPos[1] + dy, frmRect.top, maxY));
-                        }
-                        break;
-                    }
-                    case MotionEvent.ACTION_UP:
-                        v.setPressed(false);
-                        if (dragging)
-                            saveFloatingKeyboardPositionRatio(v);
-                        else
-                            v.performClick();
-                        dragging = false;
-                        floatingKeyboardDragging = false;
-                        break;
-                    case MotionEvent.ACTION_CANCEL:
-                        v.setPressed(false);
-                        if (dragging)
-                            saveFloatingKeyboardPositionRatio(v);
-                        dragging = false;
-                        floatingKeyboardDragging = false;
-                        break;
-                }
-                return true;
-            }
-        });
-    }
-
     public void toggleExtraKeys(boolean visible, boolean saveState) {
         boolean enabled = "on".equals(prefs.additionalKbdMode.get());
 
@@ -1213,7 +933,7 @@ public class MainActivity extends AppCompatActivity {
 
         orientation = newConfig.orientation;
         densityDpi = newConfig.densityDpi;
-        lastRestingFrmBottom = 0f;
+        mOverlayStateHolder.resetRestingBottom();
         applyWindowSettings();
         setTerminalToolbarView();
     }
@@ -1444,11 +1164,7 @@ public class MainActivity extends AppCompatActivity {
         this.isInPictureInPictureMode = isInPictureInPictureMode;
         getLorieView().onPictureInPictureModeChanged(isInPictureInPictureMode);
         updateToolbarAlpha();
-        findViewById(R.id.mouse_buttons).setAlpha(isInPictureInPictureMode ? 0.f : 0.88f);
-        findViewById(R.id.mouse_helper_visibility).setAlpha(isInPictureInPictureMode ? 0.f : 1.f);
-        View floatingKeyboardButton = findViewById(R.id.floating_keyboard_button);
-        if (floatingKeyboardButton != null)
-            floatingKeyboardButton.setAlpha(isInPictureInPictureMode ? 0.f : 0.96f);
+        mOverlayStateHolder.setInPictureInPictureMode(isInPictureInPictureMode);
         setTerminalToolbarView();
         if (!isInPictureInPictureMode)
             applyWindowSettings();
@@ -1487,7 +1203,16 @@ public class MainActivity extends AppCompatActivity {
             }
 
             setTerminalToolbarView();
-            findViewById(R.id.mouse_buttons).setVisibility(prefs.showMouseHelper.get() && "1".equals(prefs.touchMode.get()) && connected ? View.VISIBLE : View.GONE);
+            mOverlayStateHolder.setMouseVisible(prefs.showMouseHelper.get() && "1".equals(prefs.touchMode.get()) && connected);
+            if (!connected) {
+                if (mInputHandler != null)
+                    mInputHandler.mStylusInputHelperMode = 1;
+                mOverlayStateHolder.resetStylusState();
+                mOverlayStateHolder.setStylusVisible(false);
+            } else {
+                mOverlayStateHolder.setStylusVisible(prefs.showStylusClickOverride.get());
+            }
+            findViewById(R.id.x11_overlay_compose_view).setVisibility(connected ? View.VISIBLE : View.GONE);
             findViewById(R.id.x11_stub_compose_view).setVisibility(connected ? View.GONE : View.VISIBLE);
             getLorieView().setVisibility(connected?View.VISIBLE:View.INVISIBLE);
 

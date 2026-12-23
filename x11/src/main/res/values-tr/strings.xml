@@ -85,6 +85,11 @@
 
     <string name="lorie_pref_showAdditionalKbd">Ek tuş çubuğu</string>
     <string name="lorie_floating_keyboard_content_description">Ekran klavyesini aç/kapat</string>
+    <string name="lorie_mouse_buttons_move_rotate_description">Taşımak için sürükle, döndürmek için dokun</string>
+    <string name="lorie_mouse_left_click">Sol tık</string>
+    <string name="lorie_mouse_middle_click">Orta tık</string>
+    <string name="lorie_mouse_right_click">Sağ tık</string>
+    <string name="lorie_stylus_toggle_description">Kalem düğme çubuğunu aç/kapat</string>
     <string name="lorie_pref_additionalKbdVisible">Ek tuş çubuğunu açık tut</string>
     <string name="lorie_pref_showIMEWhileExternalConnected">Harici klavye bağlıyken ekran klavyesini göster</string>
     <string name="lorie_pref_showIMEWhileExternalConnected_summary">Donanım klavyesi bağlıyken yazılım klavyesini göster.</string>

@@ -15,6 +15,10 @@ android {
         externalNativeBuild {
             cmake {
                 arguments.add("-DANDROID_STL=c++_static")
+                abiFilters.add("arm64-v8a")
+                if (System.getenv("TERMUX_BASELINE_PROFILE_X86_64") == "1") {
+                    abiFilters.add("x86_64")
+                }
             }
         }
     }

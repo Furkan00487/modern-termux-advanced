@@ -45,6 +45,19 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-submodules-
 
+      - name: Compute bootstrap cache key
+        id: bootstrap_key
+        run: |
+          echo "hash=$(grep -E 'bootstrapVersion|put\("aarch64"|put\("x86_64"' app/build.gradle.kts | sha256sum | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore bootstrap cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            app/src/main/cpp/bootstrap-*
+            app/src/main/assets/xkb.zip
+          key: ${{ runner.os }}-bootstrap-${{ matrix.package_variant }}-${{ steps.bootstrap_key.outputs.hash }}-${{ hashFiles('app/src/main/bootstrap/**', 'buildSrc/src/main/kotlin/DownloadBootstrapsTask.kt') }}
+
       - name: Fetch submodules
         run: |
           git submodule update --init --recursive --jobs 8 --depth 1 ||

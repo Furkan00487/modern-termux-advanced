@@ -85,6 +85,11 @@ E.g. <b>META</b> for <i>META key</i>, \n
 
     <string name="lorie_pref_showAdditionalKbd">Additional key bar</string>
     <string name="lorie_floating_keyboard_content_description">Toggle soft keyboard</string>
+    <string name="lorie_mouse_buttons_move_rotate_description">Drag to move, tap to rotate</string>
+    <string name="lorie_mouse_left_click">Left click</string>
+    <string name="lorie_mouse_middle_click">Middle click</string>
+    <string name="lorie_mouse_right_click">Right click</string>
+    <string name="lorie_stylus_toggle_description">Toggle stylus button bar</string>
     <string name="lorie_pref_additionalKbdVisible">Keep additional key bar expanded</string>
     <string name="lorie_pref_showIMEWhileExternalConnected">Show soft keyboard when external is connected</string>
     <string name="lorie_pref_showIMEWhileExternalConnected_summary">Keep showing software keyboard while a hardware keyboard is connected.</string>
