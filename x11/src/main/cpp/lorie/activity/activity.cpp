@@ -106,8 +106,8 @@ static jmethodID FindMethodOrDie(JNIEnv *env, jclass clazz, const char* name, co
     return method;
 }
 
-// @CriticalNative: no implicit JNIEnv*/jclass, unlike the @FastNative entries below.
-static jboolean requestConnection(__unused jlong ptr) {
+// Regular JNI: performs socket/poll I/O that must allow GC thread suspension.
+static jboolean requestConnection(__unused JNIEnv* env, __unused jclass clazz, __unused jlong ptr) {
 #define check(cond, fmt, ...) if ((cond)) do { __android_log_print(ANDROID_LOG_ERROR, "requestConnection", fmt, ## __VA_ARGS__); goto end; } while (0)
     bool sent = JNI_FALSE;
     // We do not want to block GUI thread for a long time so we will set timeout to 20 msec.
@@ -576,10 +576,10 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, __unused void *reserved) {
             {"sendTextEvent", "(J[B)V", (void *)&sendTextEvent},
             {"requestConnection", "(J)Z", (void *)&requestConnection},
             // @CriticalNative without parameters: do not add any or they will break on Android < 8.
-            {"getLastInputTimestamp", "()J", (void *) +[](__unused JNIEnv* env, __unused jclass clazz) -> jlong {
+            {"getLastInputTimestamp", "()J", (void *) +[]() -> jlong {
                 return (jlong) lastInputTimestampMs;
             }},
-            {"markUserActivity", "()V", (void *) +[](__unused JNIEnv* env, __unused jclass clazz) {
+            {"markUserActivity", "()V", (void *) +[]() {
                 lastInputTimestampMs = nowMs();
             }},
             {"getCursorState", "(J[I)Z", (void *) +[](JNIEnv *env, __unused jobject thiz, jlong ptr, jintArray out) -> jboolean {
@@ -605,16 +605,12 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, __unused void *reserved) {
     env->RegisterNatives(cls, methods, sizeof(methods)/sizeof(methods[0]));
 
     // Runtimes ignoring @CriticalNative pass JNIEnv* and jclass to such natives too, so they get regular JNI adapters.
-    // Indices of the @CriticalNative methods taking parameters in methods[]: update them along with the adapters here.
-    static_assert(!__builtin_strcmp(methods[11].name, "connected") && !__builtin_strcmp(methods[11].signature, "(J)Z") &&
-                  !__builtin_strcmp(methods[24].name, "requestConnection") && !__builtin_strcmp(methods[24].signature, "(J)Z"));
+    // Index of the @CriticalNative method taking parameters in methods[]: update it along with the adapter here.
+    static_assert(!__builtin_strcmp(methods[11].name, "connected") && !__builtin_strcmp(methods[11].signature, "(J)Z"));
     if (!criticalNativeSupported) {
         JNINativeMethod adapters[] = {
                 {methods[11].name, methods[11].signature, (void *) +[](__unused JNIEnv* env, __unused jclass clazz, jlong ptr) -> jboolean {
                     return ((jboolean (*)(jlong)) methods[11].fnPtr)(ptr);
-                }},
-                {methods[24].name, methods[24].signature, (void *) +[](__unused JNIEnv* env, __unused jclass clazz, jlong ptr) -> jboolean {
-                    return ((jboolean (*)(jlong)) methods[24].fnPtr)(ptr);
                 }},
         };
         env->RegisterNatives(cls, adapters, sizeof(adapters)/sizeof(adapters[0]));

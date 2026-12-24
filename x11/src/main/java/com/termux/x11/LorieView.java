@@ -843,7 +843,7 @@ public class LorieView extends FrameLayout implements InputStub {
     @FastNative private native void setFiltering(long ptr, int filtering);
     @FastNative private native void setClipboardSyncEnabled(long ptr, boolean enabled, boolean ignored);
     @FastNative private native void sendClipboardAnnounce(long ptr);
-    @FastNative private native void sendClipboardEvent(long ptr, byte[] text);
+    private native void sendClipboardEvent(long ptr, byte[] text);
     @FastNative private native void sendWindowChange(long ptr, int width, int height, int framerate, String name);
     @FastNative private native void setViewport(long ptr, int x, int y, int width, int height, int expectedWidth, int expectedHeight, int hiddenBottom);
     @FastNative private native void setRendererZoom(long ptr, int percent);
@@ -966,10 +966,10 @@ public class LorieView extends FrameLayout implements InputStub {
     @FastNative private native boolean sendKeyEvent(long ptr, int scanCode, int keyCode, boolean keyDown);
 
     public void sendTextEvent(byte[] text) { sendTextEvent(mNativeContext, text); }
-    @FastNative private native void sendTextEvent(long ptr, byte[] text);
+    private native void sendTextEvent(long ptr, byte[] text);
 
     public boolean requestConnection() { return requestConnection(mNativeContext); }
-    @CriticalNative private static native boolean requestConnection(long ptr);
+    private static native boolean requestConnection(long ptr);
 
     @CriticalNative public static native long getLastInputTimestamp();
     @CriticalNative public static native void markUserActivity();
