@@ -260,7 +260,7 @@ int LorieViewResources::xcallback(int fd, int events) {
                         return xcallback(fd, ALOOPER_EVENT_HANGUP);
                     }
                     clipboard[e.clipboardSend.count] = 0;
-                    log(DEBUG, "Clipboard content (%zu symbols) is %s", strlen(clipboard), clipboard);
+                    log(DEBUG, "Clipboard content (%zu bytes)", strlen(clipboard));
                     jmethodID id = env->GetMethodID(env->GetObjectClass(thiz), "setClipboardText","(Ljava/lang/String;)V");
                     jobject bb = env->NewDirectByteBuffer(clipboard, strlen(clipboard));
                     jobject charset = env->CallStaticObjectMethod(Charset.self, Charset.forName, env->NewStringUTF("UTF-8"));
@@ -389,7 +389,7 @@ static void sendTextEvent(JNIEnv *env, __unused jobject thiz, jlong ptr, jbyteAr
     size_t remaining = (size_t) length;
     mbstate_t mbstate = { 0 };
 
-    log(DEBUG, "Parsing text: %.*s", length, str);
+    log(DEBUG, "Parsing text (%d bytes)", length);
 
     while (remaining > 0) {
         wchar_t wc;
@@ -407,7 +407,6 @@ static void sendTextEvent(JNIEnv *env, __unused jobject thiz, jlong ptr, jbyteAr
             sendEvent(r, .key = { .t = EVENT_KEY, .key = KEY_ENTER + 8, .state = 1 });
             sendEvent(r, .key = { .t = EVENT_KEY, .key = KEY_ENTER + 8, .state = 0 });
         } else if (wc != L'\r') {
-            log(DEBUG, "Sending unicode event: %lc (U+%X)", wc, wc);
             sendEvent(r, .unicode = { .t = EVENT_UNICODE, .code = (uint32_t) wc });
         }
         p += len;

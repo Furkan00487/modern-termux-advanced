@@ -242,7 +242,7 @@ public final class InputEventSender {
             syncLockKeysState(e.getMetaState());
 
         if ((e.getFlags() & KeyEvent.FLAG_CANCELED) == KeyEvent.FLAG_CANCELED) {
-            android.util.Log.d("KeyEvent", "We've got key event with FLAG_CANCELED, it will not be consumed. Details: " + e);
+            android.util.Log.d("KeyEvent", "We've got key event with FLAG_CANCELED, it will not be consumed.");
             return true;
         }
 
