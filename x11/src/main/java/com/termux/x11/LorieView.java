@@ -782,7 +782,15 @@ public class LorieView extends FrameLayout implements InputStub {
 
     // It is used in native code
     void setClipboardText(String text) {
-        clipboard.setPrimaryClip(ClipData.newPlainText("X11 clipboard", text));
+        try {
+            clipboard.setPrimaryClip(ClipData.newPlainText("X11 clipboard", text));
+        } catch (RuntimeException e) {
+            if (e.getCause() instanceof android.os.TransactionTooLargeException) {
+                Log.w("CLIP", "Clipboard too large for Android (" + text.length() + " chars)");
+                return;
+            }
+            throw e;
+        }
 
         // Android does not send PrimaryClipChanged event to the window which posted event
         // But in the case we are owning focus and clipboard is unchanged it will be replaced by the same value on X server side.

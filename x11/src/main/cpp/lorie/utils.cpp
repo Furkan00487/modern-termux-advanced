@@ -1,4 +1,5 @@
 #include <elf.h>
+#include <errno.h>
 #include <poll.h>
 #include <stdio.h>
 #include <string.h>
@@ -247,4 +248,38 @@ bool SurfaceQueue::cancel(void *buffer) {
     if (status)
         fprintf(stderr, "SurfaceQueue: android::Surface::cancelBuffer failed: %s\n", strerror(-status));
     return !status;
+}
+
+extern "C" bool lorieReadAll(int fd, void* buf, size_t count) {
+    char* p = (char*) buf;
+    while (count > 0) {
+        ssize_t n = read(fd, p, count);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            return false;
+        }
+        if (n == 0)
+            return false;
+        p += n;
+        count -= (size_t) n;
+    }
+    return true;
+}
+
+extern "C" bool lorieWriteAll(int fd, const void* buf, size_t count) {
+    const char* p = (const char*) buf;
+    while (count > 0) {
+        ssize_t n = write(fd, p, count);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            return false;
+        }
+        if (n == 0)
+            return false;
+        p += n;
+        count -= (size_t) n;
+    }
+    return true;
 }

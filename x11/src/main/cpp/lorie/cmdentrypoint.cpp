@@ -437,8 +437,29 @@ void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
                 lorieWakeServer();
                 break;
             case EVENT_CLIPBOARD_SEND: {
-                char *data = (char*) calloc(1, e.clipboardSend.count + 1);
-                read(conn_fd, data, e.clipboardSend.count);
+                if (e.clipboardSend.count > LORIE_MAX_CLIPBOARD_BYTES) {
+                    log(ERROR, "Clipboard payload too large (%u bytes)", e.clipboardSend.count);
+                    handleLorieEvents(fd, X_NOTIFY_ERROR, nullptr);
+                    return;
+                }
+                size_t capacity;
+                if (__builtin_add_overflow((size_t) e.clipboardSend.count, (size_t) 1, &capacity)) {
+                    log(ERROR, "Clipboard payload size overflow (%u bytes)", e.clipboardSend.count);
+                    handleLorieEvents(fd, X_NOTIFY_ERROR, nullptr);
+                    return;
+                }
+                char *data = (char*) calloc(capacity, 1);
+                if (!data) {
+                    log(ERROR, "Could not allocate clipboard buffer (%zu bytes)", capacity);
+                    handleLorieEvents(fd, X_NOTIFY_ERROR, nullptr);
+                    return;
+                }
+                if (e.clipboardSend.count > 0 && !lorieReadAll(conn_fd, data, e.clipboardSend.count)) {
+                    log(ERROR, "Failed to read clipboard payload (%u bytes): %s", e.clipboardSend.count, strerror(errno));
+                    free(data);
+                    handleLorieEvents(fd, X_NOTIFY_ERROR, nullptr);
+                    return;
+                }
                 data[e.clipboardSend.count] = 0;
                 QueueWorkProc(+[](__unused ClientPtr pClient, void *closure) -> Bool {
                     // This must be done only on X server thread.
@@ -489,9 +510,15 @@ void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
 void lorieSendClipboardData(const char* data) {
     if (data && conn_fd != -1) {
         size_t len = strlen(data);
+        if (len > LORIE_MAX_CLIPBOARD_BYTES) {
+            log(ERROR, "Clipboard payload too large (%zu bytes), dropping", len);
+            return;
+        }
         lorieEvent e = { .clipboardSend = { .t = EVENT_CLIPBOARD_SEND, .count = (uint32_t) len } };
-        write(conn_fd, &e, sizeof(e));
-        write(conn_fd, data, len);
+        if (!lorieWriteAll(conn_fd, &e, sizeof(e)) || (len > 0 && !lorieWriteAll(conn_fd, data, len))) {
+            log(ERROR, "Failed to write clipboard payload (%zu bytes): %s", len, strerror(errno));
+            shutdown(conn_fd, SHUT_RDWR);
+        }
     }
 }
 

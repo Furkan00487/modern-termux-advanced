@@ -242,6 +242,10 @@ int LorieViewResources::xcallback(int fd, int events) {
                 case EVENT_CLIPBOARD_SEND: {
                     if (!e.clipboardSend.count)
                         break;
+                    if (e.clipboardSend.count > LORIE_MAX_CLIPBOARD_BYTES) {
+                        log(ERROR, "Clipboard payload too large (%u bytes)", e.clipboardSend.count);
+                        return xcallback(fd, ALOOPER_EVENT_HANGUP);
+                    }
                     size_t capacity;
                     if (__builtin_add_overflow((size_t) e.clipboardSend.count, (size_t) 1, &capacity))
                         return xcallback(fd, ALOOPER_EVENT_HANGUP);
@@ -250,7 +254,11 @@ int LorieViewResources::xcallback(int fd, int events) {
                         log(ERROR, "Could not allocate clipboard buffer");
                         return xcallback(fd, ALOOPER_EVENT_HANGUP);
                     }
-                    read(connFd, clipboard, e.clipboardSend.count);
+                    if (!lorieReadAll(connFd, clipboard, e.clipboardSend.count)) {
+                        log(ERROR, "Failed to read clipboard payload (%u bytes): %s", e.clipboardSend.count, strerror(errno));
+                        free(clipboard);
+                        return xcallback(fd, ALOOPER_EVENT_HANGUP);
+                    }
                     clipboard[e.clipboardSend.count] = 0;
                     log(DEBUG, "Clipboard content (%zu symbols) is %s", strlen(clipboard), clipboard);
                     jmethodID id = env->GetMethodID(env->GetObjectClass(thiz), "setClipboardText","(Ljava/lang/String;)V");
@@ -520,10 +528,28 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, __unused void *reserved) {
                 auto* r = (LorieViewResources*) ptr;
                 if (r && r->connFd != -1 && text) {
                     jsize length = env->GetArrayLength(text);
-                    jbyte* str = env->GetByteArrayElements(text, nullptr);
-                    sendEvent(r, .clipboardSend = { .t = EVENT_CLIPBOARD_SEND, .count = (uint32_t) length });
-                    write(r->connFd, str, length);
-                    env->ReleaseByteArrayElements(text, str, JNI_ABORT);
+                    if (length < 0)
+                        return;
+                    if ((size_t) length > LORIE_MAX_CLIPBOARD_BYTES) {
+                        log(ERROR, "sendClipboardEvent: payload too large (%d bytes), sending empty reply", length);
+                        length = 0;
+                    }
+                    jbyte* str = length > 0 ? env->GetByteArrayElements(text, nullptr) : nullptr;
+                    if (length > 0 && !str)
+                        return;
+                    bool ok = true;
+                    {
+                        lorieEvent e = { .clipboardSend = { .t = EVENT_CLIPBOARD_SEND, .count = (uint32_t) length } };
+                        ok = lorieWriteAll(r->connFd, &e, sizeof(e));
+                    }
+                    if (ok && length > 0)
+                        ok = lorieWriteAll(r->connFd, str, (size_t) length);
+                    if (str)
+                        env->ReleaseByteArrayElements(text, str, JNI_ABORT);
+                    if (!ok) {
+                        log(ERROR, "sendClipboardEvent: write failed (%d bytes): %s", length, strerror(errno));
+                        r->xcallback(r->connFd, ALOOPER_EVENT_HANGUP);
+                    }
                 }
             }},
             {"sendWindowChange", "(JIIILjava/lang/String;)V", (void *) +[](__unused JNIEnv* env, __unused jobject cls, jlong ptr, jint width, jint height, jint framerate, jstring jname) {

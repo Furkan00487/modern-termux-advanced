@@ -18,6 +18,7 @@
 #define PORT 7892
 #define DOCUMENT_PORT_BASE 7900
 #define MAGIC "0xDEADBEEF"
+#define LORIE_MAX_CLIPBOARD_BYTES (16 * 1024 * 1024)
 
 #ifdef __cplusplus
 extern "C" {
@@ -44,6 +45,8 @@ void lorieSendSharedServerState(int memfd);
 void lorieRegisterBuffer(LorieBuffer* buffer);
 void lorieUnregisterBuffer(LorieBuffer* buffer);
 bool lorieConnectionAlive(int fd);
+bool lorieReadAll(int fd, void* buf, size_t count);
+bool lorieWriteAll(int fd, const void* buf, size_t count);
 extern bool lorieDebugEnabled; // Set in activity.cpp's startLogcat, only called when TERMUX_X11_DEBUG=1.
 bool lorieStartRenderer(struct lorie_shared_server_state* shared, struct lorie_renderer_state** state, int* gpu_present_disabled);
 void lorieWakeRenderer(void);
