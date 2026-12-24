@@ -52,6 +52,8 @@ import androidx.core.math.MathUtils;
 import com.termux.x11.input.InputStub;
 import com.termux.x11.utils.SamsungDexUtils;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Set;
 import java.util.regex.PatternSyntaxException;
 
@@ -72,6 +74,35 @@ public class LorieView extends FrameLayout implements InputStub {
 
     private ClipboardManager clipboard;
     private long lastClipboardTimestamp = System.currentTimeMillis();
+    private static final long TEXT_EVENT_INTERVAL_MS = 3L;
+    private static final class PendingInput {
+        final byte[] text;
+        final int scanCode;
+        final int keyCode;
+        final boolean keyDown;
+
+        private PendingInput(byte[] text, int scanCode, int keyCode, boolean keyDown) {
+            this.text = text;
+            this.scanCode = scanCode;
+            this.keyCode = keyCode;
+            this.keyDown = keyDown;
+        }
+
+        static PendingInput text(byte[] text) {
+            return new PendingInput(text, 0, 0, false);
+        }
+
+        static PendingInput key(int scanCode, int keyCode, boolean keyDown) {
+            return new PendingInput(null, scanCode, keyCode, keyDown);
+        }
+    }
+    private final ArrayDeque<PendingInput> pendingInputs = new ArrayDeque<>();
+    private boolean inputDrainScheduled = false;
+    private boolean liveCtrlPressed = false;
+    private final Runnable inputEventDrainer = () -> {
+        inputDrainScheduled = false;
+        drainPendingInputs();
+    };
     private long mNativeContext;
     private boolean clipboardSyncEnabled = false;
     private boolean hardwareKbdScancodesWorkaround = false;
@@ -418,6 +449,8 @@ public class LorieView extends FrameLayout implements InputStub {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         Choreographer.getInstance().removeFrameCallback(cursorPlacer);
+        clearPendingInputs();
+        liveCtrlPressed = false;
         nativeDestroy(mNativeContext);
         mNativeContext = 0;
     }
@@ -855,7 +888,13 @@ public class LorieView extends FrameLayout implements InputStub {
     @FastNative private native void sendSync(long ptr, int serial);
 
     // Public API stays free of the native pointer; it's threaded through to an overload below.
-    public void connect(int fd) { connect(mNativeContext, fd); }
+    public void connect(int fd) {
+        if (fd == -1) {
+            clearPendingInputs();
+            liveCtrlPressed = false;
+        }
+        connect(mNativeContext, fd);
+    }
     @FastNative private static native void connect(long ptr, int fd);
 
     public boolean connected() { return connected(mNativeContext); }
@@ -962,10 +1001,101 @@ public class LorieView extends FrameLayout implements InputStub {
     public void sendLockKeysState(int state) { sendLockKeysState(mNativeContext, state); }
     @FastNative private native void sendLockKeysState(long ptr, int state);
 
-    public boolean sendKeyEvent(int scanCode, int keyCode, boolean keyDown) { return sendKeyEvent(mNativeContext, scanCode, keyCode, keyDown); }
+    public boolean sendKeyEvent(int scanCode, int keyCode, boolean keyDown) {
+        if (mNativeContext == 0)
+            return false;
+        if (keyCode == KeyEvent.KEYCODE_CTRL_LEFT || keyCode == KeyEvent.KEYCODE_CTRL_RIGHT)
+            liveCtrlPressed = keyDown;
+        if (pendingInputs.isEmpty() && !inputDrainScheduled)
+            return sendKeyEvent(mNativeContext, scanCode, keyCode, keyDown);
+        boolean isCancelKey = keyDown && (keyCode == KeyEvent.KEYCODE_ESCAPE ||
+                (keyCode == KeyEvent.KEYCODE_C && liveCtrlPressed));
+        if (isCancelKey) {
+            boolean isCtrlC = keyCode == KeyEvent.KEYCODE_C;
+            PendingInput pendingCtrl = null;
+            ArrayList<PendingInput> pendingReleases = new ArrayList<>();
+            for (PendingInput item : pendingInputs) {
+                if (item.text != null)
+                    continue;
+                boolean isCtrl = item.keyCode == KeyEvent.KEYCODE_CTRL_LEFT || item.keyCode == KeyEvent.KEYCODE_CTRL_RIGHT;
+                if (item.keyDown) {
+                    if (isCtrlC && isCtrl)
+                        pendingCtrl = item;
+                } else {
+                    if (isCtrlC && isCtrl && pendingCtrl != null && pendingCtrl.keyCode == item.keyCode)
+                        pendingCtrl = null;
+                    pendingReleases.add(item);
+                }
+            }
+            clearPendingInputs();
+            for (PendingInput release : pendingReleases)
+                sendKeyEvent(mNativeContext, release.scanCode, release.keyCode, false);
+            if (isCtrlC && pendingCtrl != null)
+                sendKeyEvent(mNativeContext, pendingCtrl.scanCode, pendingCtrl.keyCode, true);
+            return sendKeyEvent(mNativeContext, scanCode, keyCode, keyDown);
+        }
+        pendingInputs.addLast(PendingInput.key(scanCode, keyCode, keyDown));
+        if (!inputDrainScheduled)
+            drainPendingInputs();
+        return true;
+    }
     @FastNative private native boolean sendKeyEvent(long ptr, int scanCode, int keyCode, boolean keyDown);
 
-    public void sendTextEvent(byte[] text) { sendTextEvent(mNativeContext, text); }
+    private void clearPendingInputs() {
+        removeCallbacks(inputEventDrainer);
+        inputDrainScheduled = false;
+        pendingInputs.clear();
+    }
+
+    private void enqueueTextCodePoints(String decoded) {
+        for (int offset = 0; offset < decoded.length(); ) {
+            int cp = decoded.codePointAt(offset);
+            int charCount = Character.charCount(cp);
+            pendingInputs.addLast(PendingInput.text(decoded.substring(offset, offset + charCount).getBytes(UTF_8)));
+            offset += charCount;
+        }
+    }
+
+    private void drainPendingInputs() {
+        if (mNativeContext == 0 || !connected(mNativeContext) || pendingInputs.isEmpty()) {
+            pendingInputs.clear();
+            return;
+        }
+        while (!pendingInputs.isEmpty()) {
+            PendingInput next = pendingInputs.removeFirst();
+            if (next.text != null) {
+                sendTextEvent(mNativeContext, next.text);
+                if (!pendingInputs.isEmpty()) {
+                    inputDrainScheduled = true;
+                    postDelayed(inputEventDrainer, TEXT_EVENT_INTERVAL_MS);
+                }
+                return;
+            }
+            sendKeyEvent(mNativeContext, next.scanCode, next.keyCode, next.keyDown);
+        }
+    }
+
+    public void sendTextEvent(byte[] text) {
+        if (text == null || text.length == 0 || mNativeContext == 0)
+            return;
+        if (pendingInputs.isEmpty() && !inputDrainScheduled) {
+            if (text.length == 1 && (text[0] & 0x80) == 0) {
+                sendTextEvent(mNativeContext, text);
+                return;
+            }
+            String decoded = new String(text, UTF_8);
+            if (decoded.codePointCount(0, decoded.length()) <= 1) {
+                sendTextEvent(mNativeContext, text);
+                return;
+            }
+            enqueueTextCodePoints(decoded);
+            drainPendingInputs();
+            return;
+        }
+        enqueueTextCodePoints(new String(text, UTF_8));
+        if (!inputDrainScheduled)
+            drainPendingInputs();
+    }
     private native void sendTextEvent(long ptr, byte[] text);
 
     public boolean requestConnection() { return requestConnection(mNativeContext); }

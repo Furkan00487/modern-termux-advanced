@@ -366,43 +366,47 @@ static void startLogcat(JNIEnv *env, __unused jclass clazz, __unused jlong ptr, 
 static void sendTextEvent(JNIEnv *env, __unused jobject thiz, jlong ptr, jbyteArray text) {
     lastInputTimestampMs = nowMs();
     auto* r = (LorieViewResources*) ptr;
-    if (r && r->connFd != -1 && text) {
-        jsize length = env->GetArrayLength(text);
-        jbyte *str = env->GetByteArrayElements(text, nullptr);
-        char *p = (char*) str;
-        mbstate_t mbstate = { 0 };
-        if (!length)
-            return;
+    if (!r || r->connFd == -1 || !text)
+        return;
 
-        log(DEBUG, "Parsing text: %.*s", length, str);
+    jsize length = env->GetArrayLength(text);
+    if (length <= 0)
+        return;
 
-        while (*p) {
-            wchar_t wc;
-            size_t len = mbrtowc(&wc, p, MB_CUR_MAX, &mbstate);
+    jbyte *str = env->GetByteArrayElements(text, nullptr);
+    if (!str)
+        return;
 
-            if (len == (size_t)-1 || len == (size_t)-2) {
-                log(ERROR, "Invalid UTF-8 sequence encountered");
-                break;
-            }
+    const char *p = (const char*) str;
+    size_t remaining = (size_t) length;
+    mbstate_t mbstate = { 0 };
 
-            if (len == 0)
-                break;
+    log(DEBUG, "Parsing text: %.*s", length, str);
 
-            if (wc == L'\n') {
-                sendEvent(r, .key = { .t = EVENT_KEY, .key = KEY_ENTER + 8, .state = 1 });
-                sendEvent(r, .key = { .t = EVENT_KEY, .key = KEY_ENTER + 8, .state = 0 });
-            } else if (wc != L'\r') {
-                log(DEBUG, "Sending unicode event: %lc (U+%X)", wc, wc);
-                sendEvent(r, .unicode = { .t = EVENT_UNICODE, .code = (uint32_t) wc });
-            }
-            p += len;
-            if (p - (char*) str >= length)
-                break;
-            usleep(2500);
+    while (remaining > 0) {
+        wchar_t wc;
+        size_t len = mbrtowc(&wc, p, remaining, &mbstate);
+
+        if (len == (size_t)-1 || len == (size_t)-2) {
+            log(ERROR, "Invalid UTF-8 sequence encountered");
+            break;
         }
 
-        env->ReleaseByteArrayElements(text, str, JNI_ABORT);
+        if (len == 0)
+            break;
+
+        if (wc == L'\n') {
+            sendEvent(r, .key = { .t = EVENT_KEY, .key = KEY_ENTER + 8, .state = 1 });
+            sendEvent(r, .key = { .t = EVENT_KEY, .key = KEY_ENTER + 8, .state = 0 });
+        } else if (wc != L'\r') {
+            log(DEBUG, "Sending unicode event: %lc (U+%X)", wc, wc);
+            sendEvent(r, .unicode = { .t = EVENT_UNICODE, .code = (uint32_t) wc });
+        }
+        p += len;
+        remaining -= len;
     }
+
+    env->ReleaseByteArrayElements(text, str, JNI_ABORT);
 }
 
 extern char* __progname;
