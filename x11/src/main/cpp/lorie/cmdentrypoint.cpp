@@ -277,12 +277,14 @@ static Bool handleTouchEvent(__unused ClientPtr pClient, void *closure) {
 void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
     ValuatorMask mask;
     lorieEvent e = {0};
-    valuator_mask_zero(&mask);
 
     if (ready & X_NOTIFY_ERROR) {
         InputThreadUnregisterDev(fd);
         close(fd);
-        conn_fd = -1;
+        // A connection which was replaced by a new one has nothing left to clean up.
+        if (!__sync_bool_compare_and_swap(&conn_fd, fd, -1))
+            return;
+
         lorieEnableClipboardSync(FALSE);
         QueueWorkProc(+[](__unused ClientPtr pClient, __unused void *closure) -> Bool {
             lorieReleaseAllKeys();
@@ -295,6 +297,7 @@ void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
 
     again:
     if (read(fd, &e, sizeof(e)) == sizeof(e)) {
+        valuator_mask_zero(&mask);
         switch(e.type) {
             case EVENT_SCREEN_SIZE: {
                 auto *copy = (lorieEvent*) calloc(1, sizeof(lorieEvent) + e.screenSize.name_size + 1);
@@ -456,7 +459,7 @@ void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
                     handleLorieEvents(fd, X_NOTIFY_ERROR, nullptr);
                     return;
                 }
-                if (e.clipboardSend.count > 0 && !lorieReadAll(conn_fd, data, e.clipboardSend.count)) {
+                if (e.clipboardSend.count > 0 && !lorieReadAll(fd, data, e.clipboardSend.count)) {
                     log(ERROR, "Failed to read clipboard payload (%u bytes): %s", e.clipboardSend.count, strerror(errno));
                     free(data);
                     handleLorieEvents(fd, X_NOTIFY_ERROR, nullptr);
@@ -648,8 +651,14 @@ int lorieCreateXConnection(void) {
     int client[2];
     socketpair(AF_UNIX, SOCK_STREAM, 0, client);
     QueueWorkProc(+[](__unused ClientPtr pClient, void *closure) -> Bool {
+        int old = conn_fd;
         InputThreadRegisterDev((int) (int64_t) closure, handleLorieEvents, nullptr);
         conn_fd = (int) (int64_t) closure;
+        if (old != -1) {
+            lorieReleaseAllKeys();
+            // The input thread owns the descriptor, it closes it on the hangup caused by this.
+            shutdown(old, SHUT_RDWR);
+        }
         lorieActivityConnected();
         return TRUE;
     }, nullptr, (void*) (int64_t) client[1]);

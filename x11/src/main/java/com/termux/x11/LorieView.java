@@ -27,6 +27,7 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.util.Rational;
 import android.view.Choreographer;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.Display;
 import android.view.Surface;
@@ -442,6 +443,8 @@ public class LorieView extends FrameLayout implements InputStub {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            requestUnbufferedDispatch(InputDevice.SOURCE_CLASS_POINTER | InputDevice.SOURCE_CLASS_TRACKBALL);
         Choreographer.getInstance().postFrameCallback(cursorPlacer);
     }
 
@@ -467,6 +470,12 @@ public class LorieView extends FrameLayout implements InputStub {
         activity.windowChanged(surface != null && surface.isValid() ? surface : null);
         activity.cursorWindowChanged(cursorSurface != null && cursorSurface.isValid() ? cursorSurface : null);
         updateViewport();
+    }
+
+    /** Drops the layers a dead X server has left under the cursor surface. */
+    void recreateCursorSurface() {
+        removeView(cursorView);
+        addView(cursorView);
     }
 
     private void placeCursor() {
@@ -742,6 +751,8 @@ public class LorieView extends FrameLayout implements InputStub {
     @Override
     public boolean dispatchKeyEventPreIme(KeyEvent event) {
         if (imeBuggyKeys.contains(event.getKeyCode())) {
+            keyReleaseHandler.removeMessages(event.getKeyCode());
+
             // IME does not handle/send events for some keys correctly correctly.
             // So we should send key release manually in the case if IME will not send it...
             // I.e. in the case of CTRL+Backspace IME does not send Backspace release event.

@@ -311,7 +311,7 @@ public class MainActivity extends AppCompatActivity {
         lorieParent.setOnTouchListener((v, e) -> {
             // Avoid batched MotionEvent objects and reduce potential latency.
             // For reference: https://developer.android.com/develop/ui/views/touch-and-input/stylus-input/advanced-stylus-features#rendering.
-            if (e.getAction() == MotionEvent.ACTION_DOWN)
+            if (SDK_INT < VERSION_CODES.R && e.getAction() == MotionEvent.ACTION_DOWN)
                 lorieParent.requestUnbufferedDispatch(e);
 
             return mInputHandler.handleTouchEvent(lorieParent, lorieView, e);
@@ -1191,6 +1191,7 @@ public class MainActivity extends AppCompatActivity {
             if (!connected) {
                 x11SleepInhibited = false;
                 setCapturingEnabled(false);
+                getLorieView().setKeyboardVisible(false);
             } else if (mExtraKeys != null) {
                 mExtraKeys.releaseAllSpecialKeys();
             }
@@ -1217,9 +1218,10 @@ public class MainActivity extends AppCompatActivity {
             getLorieView().setVisibility(connected?View.VISIBLE:View.INVISIBLE);
 
             // We should recover connection in the case if file descriptor for some reason was broken...
-            if (!connected)
+            if (!connected) {
+                getLorieView().recreateCursorSurface();
                 tryConnect();
-            else
+            } else
                 getLorieView().setPointerIcon(PointerIcon.getSystemIcon(this, PointerIcon.TYPE_NULL));
 
             applyWindowSettings();
