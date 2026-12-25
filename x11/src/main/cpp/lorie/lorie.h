@@ -209,7 +209,7 @@ struct lorie_renderer_state {
     volatile uint8_t drawRequested;
 
     /* Rows of the fd-backed root window changed since the renderer uploaded them, one bit per row */
-    uint64_t damagedRows[32768 / 64];
+    uint64_t damagedRows[32768 / 64] __attribute__((aligned(8)));
 
     /* Renderer is waiting for `lock`, the X server hands it over when the current request is done */
     volatile uint32_t rendererWaiting;

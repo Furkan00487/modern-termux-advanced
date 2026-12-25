@@ -355,7 +355,7 @@ public class TermuxX11IntegrationTest {
 
         assertTrue(rendererStateBlock.contains("pthread_mutex_t lock;"));
         assertTrue(rendererStateBlock.contains("gpuCopyQueue;"));
-        assertTrue(rendererStateBlock.contains("damagedRows[32768 / 64];"));
+        assertTrue(rendererStateBlock.contains("damagedRows[32768 / 64] __attribute__((aligned(8)));"));
         assertTrue(rendererStateBlock.contains("bits[512*512];"));
 
         assertFalse(sharedStateBlock.contains("pthread_mutex_t"));
