@@ -211,7 +211,7 @@ fun X11OutputScreen(
                             } else {
                                 null
                             },
-                            checked = state.adjustResolution,
+                            checked = state.effectiveAdjustResolution,
                             enabled = state.isDisplayStretchEnabled,
                             onCheckedChange = { onSetBoolean("adjustResolution", it) },
                             icon = Icons.Rounded.ScreenRotation,
@@ -225,7 +225,7 @@ fun X11OutputScreen(
                             } else {
                                 null
                             },
-                            checked = state.displayStretch,
+                            checked = state.effectiveDisplayStretch,
                             enabled = state.isDisplayStretchEnabled,
                             onCheckedChange = { onSetBoolean("displayStretch", it) },
                             icon = Icons.Rounded.AspectRatio,
@@ -413,7 +413,7 @@ fun X11PointerScreen(
                             } else {
                                 null
                             },
-                            checked = state.scaleTouchpad,
+                            checked = state.effectiveScaleTouchpad,
                             enabled = state.isScaleTouchpadEnabled,
                             onCheckedChange = { onSetBoolean("scaleTouchpad", it) },
                             icon = Icons.Rounded.AspectRatio,
@@ -452,7 +452,7 @@ fun X11PointerScreen(
                         ExpressiveSwitchRow(
                             title = stringResource(X11R.string.lorie_pref_showMouseHelper),
                             summary = stringResource(X11R.string.lorie_pref_showMouseHelper_summary),
-                            checked = state.showMouseHelper,
+                            checked = state.effectiveShowMouseHelper,
                             enabled = state.isMouseHelperEnabled,
                             onCheckedChange = { onSetBoolean("showMouseHelper", it) },
                             icon = Icons.Rounded.Mouse,
@@ -678,7 +678,7 @@ fun X11KeyboardScreen(
                                 } else {
                                     null
                                 },
-                                checked = state.pauseKeyInterceptingWithEsc,
+                                checked = state.effectivePauseKeyInterceptingWithEsc,
                                 enabled = state.isPauseEscEnabled,
                                 onCheckedChange = { onSetBoolean("pauseKeyInterceptingWithEsc", it) },
                                 icon = Icons.Rounded.Keyboard,
@@ -746,30 +746,49 @@ fun X11ExtraKeysBarScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsGroupHeader(stringResource(R.string.settings_group_x11_ekbar_layout))
                     SettingsSegmentedGroup {
+                        val layoutCount = if (state.hideEKBarWithoutImeAvailable) 6 else 5
+                        var idx = 0
                         ExpressiveSwitchRow(
                             title = stringResource(X11R.string.lorie_pref_adjustHeightForEK),
-                            checked = state.adjustHeightForEK,
+                            summary = if (!state.isAdjustHeightForEkEnabled) {
+                                stringResource(X11R.string.lorie_pref_summary_followsReseed)
+                            } else {
+                                null
+                            },
+                            checked = state.effectiveAdjustHeightForEK,
+                            enabled = state.isAdjustHeightForEkEnabled,
                             onCheckedChange = { onSetBoolean("adjustHeightForEK", it) },
                             icon = Icons.Rounded.AspectRatio,
-                            index = 0,
-                            count = 5,
+                            index = idx++,
+                            count = layoutCount,
                         )
+                        if (state.hideEKBarWithoutImeAvailable) {
+                            ExpressiveSwitchRow(
+                                title = stringResource(X11R.string.lorie_pref_hideEKBarWithoutIme),
+                                summary = stringResource(X11R.string.lorie_pref_hideEKBarWithoutIme_summary),
+                                checked = state.hideEKBarWithoutIme,
+                                onCheckedChange = { onSetBoolean("hideEKBarWithoutIme", it) },
+                                icon = Icons.Rounded.Keyboard,
+                                index = idx++,
+                                count = layoutCount,
+                            )
+                        }
                         ExpressiveSwitchRow(
                             title = stringResource(X11R.string.lorie_pref_useTermuxEKBarBehaviour),
                             summary = stringResource(X11R.string.lorie_pref_useTermuxEKBarBehaviour_summary),
                             checked = state.useTermuxEKBarBehaviour,
                             onCheckedChange = { onSetBoolean("useTermuxEKBarBehaviour", it) },
                             icon = Icons.Rounded.TouchApp,
-                            index = 1,
-                            count = 5,
+                            index = idx++,
+                            count = layoutCount,
                         )
                         val posTitle = stringResource(X11R.string.lorie_pref_ekbarPosition)
                         ExpressiveChoiceRow(
                             title = posTitle,
                             currentLabel = state.labelForChoice("ekbarPosition", state.ekbarPosition),
                             icon = Icons.Rounded.Tune,
-                            index = 2,
-                            count = 5,
+                            index = idx++,
+                            count = layoutCount,
                             onClick = {
                                 activeChoice = ChoiceDialogState(
                                     key = "ekbarPosition",
@@ -783,8 +802,8 @@ fun X11ExtraKeysBarScreen(
                             checked = state.ekbarPositionIgnoreOrientation,
                             onCheckedChange = { onSetBoolean("ekbarPositionIgnoreOrientation", it) },
                             icon = Icons.Rounded.ScreenRotation,
-                            index = 3,
-                            count = 5,
+                            index = idx++,
+                            count = layoutCount,
                         )
                         ExpressiveSliderRow(
                             title = stringResource(X11R.string.lorie_pref_opacityEKBar),
@@ -792,8 +811,8 @@ fun X11ExtraKeysBarScreen(
                             valueRange = X11SettingsRules.EKBAR_OPACITY_MIN..X11SettingsRules.EKBAR_OPACITY_MAX,
                             step = 1,
                             onValueCommitted = { onSetInt("opacityEKBar", it) },
-                            index = 4,
-                            count = 5,
+                            index = idx,
+                            count = layoutCount,
                         )
                     }
                 }

@@ -59,6 +59,7 @@
     </PreferenceScreen>
     <PreferenceScreen app:key="ekbar">
         <SwitchPreferenceCompat app:key="adjustHeightForEK" app:defaultValue="true" />
+        <SwitchPreferenceCompat app:key="hideEKBarWithoutIme" app:defaultValue="false" />
         <SwitchPreferenceCompat app:key="useTermuxEKBarBehaviour" app:defaultValue="true" />
         <ListPreference app:key="ekbarPosition" app:defaultValue="bottom" app:entries="@array/ekbarPositionEntries" app:entryValues="@array/ekbarPositionValues" />
         <SwitchPreferenceCompat app:key="ekbarPositionIgnoreOrientation" app:defaultValue="false" />

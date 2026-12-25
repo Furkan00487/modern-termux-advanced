@@ -111,6 +111,8 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="lorie_pref_storeSecondaryDisplayPreferencesSeparately_summary">Open settings on the target display you want to configure</string>
 
     <string name="lorie_pref_adjustHeightForEK">Prevent additional key bar from covering screen</string>
+    <string name="lorie_pref_hideEKBarWithoutIme">Hide extra keys bar with the soft keyboard</string>
+    <string name="lorie_pref_hideEKBarWithoutIme_summary">Show it only while the soft keyboard is shown</string>
     <string name="lorie_pref_useTermuxEKBarBehaviour">Release modifier keys after press</string>
     <string name="lorie_pref_useTermuxEKBarBehaviour_summary">Long-press modifier keys to lock them</string>
     <string name="lorie_pref_ekbarPosition">Position</string>
@@ -131,6 +133,7 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="lorie_pref_summary_requiresExactOrCustom">Requires \"Display resolution mode\" set to \"Exact\" or \"Custom\"</string>
     <string name="lorie_pref_summary_requiresIntercepting">Requires \"Capture system shortcuts\" enabled in DeX mode</string>
     <string name="lorie_pref_summary_requiresTrackpadAndNative">Requires \"Touchscreen input mode\" set to \"Trackpad\" and resolution mode not \"Native\"</string>
+    <string name="lorie_pref_summary_followsReseed">Follows \"Reseed screen while soft keyboard is open\" while the bar is shown with the soft keyboard</string>
     <string name="lorie_pref_hardware_acceleration">Hardware acceleration (GPU)</string>
     <string name="lorie_pref_hardware_acceleration_summary">Accelerate X11 apps using the device GPU (Vulkan/Zink)</string>
     <string name="lorie_pref_summary_screenIdleTimeoutConflict">System screen timeout (%s) is longer and will take precedence</string>

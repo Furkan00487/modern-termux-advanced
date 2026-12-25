@@ -234,4 +234,49 @@ class X11SettingsRulesTest {
         assertTrue(prefs.fullscreen.get())
         assertFalse(prefs.hideCutout.get())
     }
+
+    @Test
+    fun lockedSwitchesShowEffectiveStateWithoutOverwritingStoredValues() {
+        val state = X11SettingsUiState(
+            displayResolutionMode = "native",
+            adjustResolution = true,
+            displayStretch = true,
+            touchMode = "2",
+            scaleTouchpad = true,
+            showMouseHelper = true,
+            dexMetaKeyCapture = false,
+            pauseKeyInterceptingWithEsc = true,
+            hideEKBarWithoutIme = true,
+            adjustHeightForEK = false,
+        )
+
+        assertFalse(state.isDisplayStretchEnabled)
+        assertFalse(state.effectiveAdjustResolution)
+        assertFalse(state.effectiveDisplayStretch)
+        assertTrue(state.adjustResolution)
+        assertTrue(state.displayStretch)
+
+        assertFalse(state.isScaleTouchpadEnabled)
+        assertFalse(state.effectiveScaleTouchpad)
+        assertTrue(state.scaleTouchpad)
+
+        assertFalse(state.isMouseHelperEnabled)
+        assertFalse(state.effectiveShowMouseHelper)
+        assertTrue(state.showMouseHelper)
+
+        assertFalse(state.isPauseEscEnabled)
+        assertFalse(state.effectivePauseKeyInterceptingWithEsc)
+        assertTrue(state.pauseKeyInterceptingWithEsc)
+
+        assertFalse(state.isAdjustHeightForEkEnabled)
+        assertTrue(state.effectiveAdjustHeightForEK)
+        assertFalse(state.adjustHeightForEK)
+
+        val repo = X11SettingsRepository(context)
+        repo.setBoolean("adjustHeightForEK", false)
+        repo.setBoolean("hideEKBarWithoutIme", true)
+        assertFalse(repo.state.value.adjustHeightForEK)
+        assertFalse(repo.state.value.isAdjustHeightForEkEnabled)
+        assertTrue(repo.state.value.effectiveAdjustHeightForEK)
+    }
 }

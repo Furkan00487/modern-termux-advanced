@@ -341,7 +341,7 @@ object SettingsSearchIndex {
                 categoryTitle = outCat,
                 targetRoute = SettingsRoute.X11Output,
                 controlType = SearchControlType.SWITCH,
-                currentBoolean = x11.adjustResolution,
+                currentBoolean = x11.effectiveAdjustResolution,
                 enabled = x11.isDisplayStretchEnabled,
                 keywords = "orientation rotate yön",
             ),
@@ -355,7 +355,7 @@ object SettingsSearchIndex {
                 categoryTitle = outCat,
                 targetRoute = SettingsRoute.X11Output,
                 controlType = SearchControlType.SWITCH,
-                currentBoolean = x11.displayStretch,
+                currentBoolean = x11.effectiveDisplayStretch,
                 enabled = x11.isDisplayStretchEnabled,
                 keywords = "stretch aspect ratio genişlet",
             ),
@@ -462,7 +462,7 @@ object SettingsSearchIndex {
                 categoryTitle = pointerCat,
                 targetRoute = SettingsRoute.X11Pointer,
                 controlType = SearchControlType.SWITCH,
-                currentBoolean = x11.scaleTouchpad,
+                currentBoolean = x11.effectiveScaleTouchpad,
                 enabled = x11.isScaleTouchpadEnabled,
                 keywords = "touchpad scale ölçek",
             ),
@@ -517,7 +517,7 @@ object SettingsSearchIndex {
                 categoryTitle = pointerCat,
                 targetRoute = SettingsRoute.X11Pointer,
                 controlType = SearchControlType.SWITCH,
-                currentBoolean = x11.showMouseHelper,
+                currentBoolean = x11.effectiveShowMouseHelper,
                 enabled = x11.isMouseHelperEnabled,
                 keywords = "mouse helper overlay fare yardımcısı",
             ),
@@ -691,7 +691,7 @@ object SettingsSearchIndex {
                     categoryTitle = kbdCat,
                     targetRoute = SettingsRoute.X11Keyboard,
                     controlType = SearchControlType.SWITCH,
-                    currentBoolean = x11.pauseKeyInterceptingWithEsc,
+                    currentBoolean = x11.effectivePauseKeyInterceptingWithEsc,
                     enabled = x11.isPauseEscEnabled,
                     keywords = "esc pause intercept",
                 ),
@@ -722,6 +722,21 @@ object SettingsSearchIndex {
                 keywords = "extra keys bar ek tuş opacity position",
             ),
         )
+        if (x11.hideEKBarWithoutImeAvailable) {
+            add(
+                SettingsSearchEntry(
+                    key = "hideEKBarWithoutIme",
+                    title = context.getString(X11R.string.lorie_pref_hideEKBarWithoutIme),
+                    summary = context.getString(X11R.string.lorie_pref_hideEKBarWithoutIme_summary),
+                    section = SettingsSection.X11,
+                    categoryTitle = ekCat,
+                    targetRoute = SettingsRoute.X11ExtraKeysBar,
+                    controlType = SearchControlType.SWITCH,
+                    currentBoolean = x11.hideEKBarWithoutIme,
+                    keywords = "extra keys hide keyboard ime sanal klavye gizle",
+                ),
+            )
+        }
         add(
             SettingsSearchEntry(
                 key = "extra_keys_config",

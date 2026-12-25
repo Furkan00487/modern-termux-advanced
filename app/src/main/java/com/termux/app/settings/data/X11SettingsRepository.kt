@@ -45,6 +45,8 @@ object X11SettingsRules {
 
     fun isPauseEscEnabled(dexMetaKeyCapture: Boolean): Boolean = dexMetaKeyCapture
 
+    fun isAdjustHeightForEkEnabled(hideEKBarWithoutIme: Boolean): Boolean = !hideEKBarWithoutIme
+
     fun hasScreenIdleTimeoutConflict(mode: String, systemTimeoutMs: Long): Boolean {
         if (mode == "never" || mode == "system") return false
         val minutes = mode.toLongOrNull() ?: return false
@@ -117,7 +119,9 @@ data class X11SettingsUiState(
     val storeSecondaryDisplayPreferencesSeparately: Boolean = false,
 
     // EkBar
+    val hideEKBarWithoutImeAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
     val adjustHeightForEK: Boolean = true,
+    val hideEKBarWithoutIme: Boolean = false,
     val useTermuxEKBarBehaviour: Boolean = true,
     val ekbarPosition: String = "bottom",
     val ekbarPositionIgnoreOrientation: Boolean = false,
@@ -145,6 +149,13 @@ data class X11SettingsUiState(
     val isScaleTouchpadEnabled: Boolean get() = X11SettingsRules.isScaleTouchpadEnabled(touchMode, displayResolutionMode)
     val isMouseHelperEnabled: Boolean get() = X11SettingsRules.isMouseHelperEnabled(touchMode)
     val isPauseEscEnabled: Boolean get() = X11SettingsRules.isPauseEscEnabled(dexMetaKeyCapture)
+    val isAdjustHeightForEkEnabled: Boolean get() = X11SettingsRules.isAdjustHeightForEkEnabled(hideEKBarWithoutIme)
+    val effectiveAdjustResolution: Boolean get() = if (isDisplayStretchEnabled) adjustResolution else false
+    val effectiveDisplayStretch: Boolean get() = if (isDisplayStretchEnabled) displayStretch else false
+    val effectiveScaleTouchpad: Boolean get() = if (isScaleTouchpadEnabled) scaleTouchpad else false
+    val effectiveShowMouseHelper: Boolean get() = if (isMouseHelperEnabled) showMouseHelper else false
+    val effectivePauseKeyInterceptingWithEsc: Boolean get() = if (isPauseEscEnabled) pauseKeyInterceptingWithEsc else false
+    val effectiveAdjustHeightForEK: Boolean get() = if (isAdjustHeightForEkEnabled) adjustHeightForEK else true
     val hasScreenIdleConflict: Boolean get() =
         X11SettingsRules.hasScreenIdleTimeoutConflict(screenIdleTimeout, systemTimeoutMs)
 
@@ -289,6 +300,7 @@ class X11SettingsRepository(
             clipboardEnable = prefs.clipboardEnable.get(),
             storeSecondaryDisplayPreferencesSeparately = prefs.storeSecondaryDisplayPreferencesSeparately.get(),
             adjustHeightForEK = prefs.adjustHeightForEK.get(),
+            hideEKBarWithoutIme = prefs.hideEKBarWithoutIme.get(),
             useTermuxEKBarBehaviour = prefs.useTermuxEKBarBehaviour.get(),
             ekbarPosition = prefs.ekbarPosition.get(),
             ekbarPositionIgnoreOrientation = prefs.ekbarPositionIgnoreOrientation.get(),

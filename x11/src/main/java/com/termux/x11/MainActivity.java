@@ -472,8 +472,8 @@ public class MainActivity extends AppCompatActivity {
         // availableRect only excludes the IME when Reseed is on, so clamp against it unconditionally too.
         result.bottom = Math.min(result.bottom, sharedParent.getHeight() - imeHeight);
 
-        // With adjustHeightForEK on, availableRect already excludes the bar's own space.
-        if (toolbar.getVisibility() == View.VISIBLE && !prefs.adjustHeightForEK.get()) {
+        // A bar reserving its own space is already excluded from availableRect.
+        if (toolbar.getVisibility() == View.VISIBLE && !isToolbarReservingSpace()) {
             // getLayoutParams() is up to date immediately; getWidth()/getHeight() lag until the next layout pass.
             FrameLayout.LayoutParams toolbarParams = (FrameLayout.LayoutParams) toolbar.getLayoutParams();
             if (mToolbarStateHolder.isExpandedTextInput()) {
@@ -713,9 +713,18 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    // A bar tied to the keyboard follows the screen reseeding of the keyboard itself, so that
+    // the screen either keeps its size or is never covered by the bar.
+    private boolean isToolbarReservingSpace() {
+        return prefs.hideEKBarWithoutIme.get() ? prefs.Reseed.get() : prefs.adjustHeightForEK.get();
+    }
+
+    private float getToolbarAlpha() {
+        return isInPictureInPictureMode ? 0.f : isToolbarReservingSpace() ? 1.f : ((float) prefs.opacityEKBar.get()) / 100f;
+    }
+
     private void updateToolbarAlpha() {
-        float alpha = isInPictureInPictureMode ? 0.f : prefs.adjustHeightForEK.get() ? 1.f : ((float) prefs.opacityEKBar.get()) / 100f;
-        mToolbarStateHolder.setToolbarAlpha(alpha);
+        mToolbarStateHolder.setToolbarAlpha(getToolbarAlpha());
     }
 
     public void onToolbarPageChanged() {
@@ -728,7 +737,8 @@ public class MainActivity extends AppCompatActivity {
 
         boolean connected = getLorieView().connected();
         String mode = prefs.additionalKbdMode.get();
-        boolean showNow = !isInPictureInPictureMode && connected && "on".equals(mode) && prefs.additionalKbdVisible.get();
+        boolean showNow = !isInPictureInPictureMode && connected && "on".equals(mode) && prefs.additionalKbdVisible.get()
+                && (imeShown || imeAnimating || !prefs.hideEKBarWithoutIme.get());
         boolean showFloatingKeyboard = !isInPictureInPictureMode && connected && "floating".equals(mode);
 
         toolbar.setVisibility(showNow ? View.VISIBLE : View.INVISIBLE);
@@ -798,6 +808,7 @@ public class MainActivity extends AppCompatActivity {
             mToolbarStateHolder.setDockPosition(toDockPosition(pos));
 
             boolean expandedTextInput = mToolbarStateHolder.isExpandedTextInput();
+            boolean leaving = prefs.hideEKBarWithoutIme.get() && !imeShown;
             if (expandedTextInput) {
                 layoutParams.width = frm.getWidth();
                 layoutParams.height = Math.round(X11TerminalToolbarKt.X11_TOOLBAR_TEXT_INPUT_MIN_HEIGHT_DP * density);
@@ -807,7 +818,7 @@ public class MainActivity extends AppCompatActivity {
                 layoutParams.width = Math.round(X11TerminalToolbarKt.X11_TOOLBAR_VERTICAL_COL_WIDTH_DP * density * rowCount);
                 layoutParams.height = Math.max(0, frm.getHeight() - imeHeight);
                 layoutParams.gravity = (pos == PAGER_POSITION_LEFT ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP;
-                ekbarContentInset = prefs.adjustHeightForEK.get() && showNow ? layoutParams.width : 0;
+                ekbarContentInset = showNow && !leaving && isToolbarReservingSpace() ? layoutParams.width : 0;
             } else {
                 int minHeight = mToolbarStateHolder.getCurrentPage() == X11TerminalToolbarKt.X11_TOOLBAR_PAGE_TEXT_INPUT
                         ? Math.round(X11TerminalToolbarKt.X11_TOOLBAR_TEXT_INPUT_MIN_HEIGHT_DP * density)
@@ -815,7 +826,7 @@ public class MainActivity extends AppCompatActivity {
                 layoutParams.width = frm.getWidth();
                 layoutParams.height = Math.max(Math.round(X11TerminalToolbarKt.X11_TOOLBAR_HORIZONTAL_ROW_HEIGHT_DP * density * rowCount), minHeight);
                 layoutParams.gravity = (pos == PAGER_POSITION_TOP ? Gravity.TOP : Gravity.BOTTOM) | Gravity.LEFT;
-                ekbarContentInset = prefs.adjustHeightForEK.get() && showNow ? layoutParams.height : 0;
+                ekbarContentInset = showNow && !leaving && isToolbarReservingSpace() ? layoutParams.height : 0;
             }
             toolbar.setLayoutParams(layoutParams);
 
@@ -826,6 +837,9 @@ public class MainActivity extends AppCompatActivity {
 
     private int ekbarContentInset = 0;
     private int imeHeight = 0;
+    private boolean imeShown = false;
+    private boolean imeAnimating = false;
+    private boolean imeToggled = false;
 
     private void applyContentInsets() {
         int pos = getPagerPosition();
@@ -852,13 +866,46 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    public void setImeHeight(int height) {
+    public void setIme(int height, boolean shown) {
+        boolean affectsExtraKeys = imeShown != shown && prefs.hideEKBarWithoutIme.get();
         // Reported on every insets dispatch, but relaying out the bar for it must not become a loop.
-        if (imeHeight == height)
+        if (imeHeight == height && imeShown == shown)
             return;
 
+        imeToggled |= imeShown != shown;
         imeHeight = height;
-        setTerminalToolbarViewLayout();
+        imeShown = shown;
+        // The animation offsets the bar from its final place, so it has to be there already.
+        applyContentInsets();
+        if (affectsExtraKeys)
+            setTerminalToolbarView();
+        else
+            setTerminalToolbarViewLayout();
+    }
+
+    public void startImeAnimation() {
+        imeAnimating = true;
+        imeToggled = false;
+    }
+
+    public void animateIme(int height, float fraction) {
+        ComposeView toolbar = getTerminalToolbarComposeView();
+        float offset = imeHeight - height;
+        // A bar which comes and goes with the keyboard also has to travel its own height.
+        if (imeToggled && prefs.hideEKBarWithoutIme.get()) {
+            float visibility = imeShown ? fraction : 1 - fraction;
+            offset += (1 - visibility) * toolbar.getLayoutParams().height;
+            mToolbarStateHolder.setToolbarAlpha(getToolbarAlpha() * visibility);
+        }
+        toolbar.setTranslationY(getPagerPosition() == PAGER_POSITION_BOTTOM ? offset : 0);
+    }
+
+    public void endImeAnimation() {
+        imeAnimating = false;
+        getTerminalToolbarComposeView().setTranslationY(0);
+        if (!imeShown && prefs.hideEKBarWithoutIme.get())
+            setTerminalToolbarView();
+        updateToolbarAlpha();
     }
 
     static final String PREF_FLOATING_KBD_POS_X_RATIO = "floatingKeyboardPosXRatio";

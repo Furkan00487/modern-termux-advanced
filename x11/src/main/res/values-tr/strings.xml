@@ -111,6 +111,8 @@
     <string name="lorie_pref_storeSecondaryDisplayPreferencesSeparately_summary">Yapılandırmak istediğiniz ekranda bu menüyü açın</string>
 
     <string name="lorie_pref_adjustHeightForEK">Ek tuş çubuğunun ekranı kapatmasını engelle</string>
+    <string name="lorie_pref_hideEKBarWithoutIme">Ek tuş çubuğunu sanal klavyeyle gizle</string>
+    <string name="lorie_pref_hideEKBarWithoutIme_summary">Sadece sanal klavye açıkken göster</string>
     <string name="lorie_pref_useTermuxEKBarBehaviour">Ek tuş çubuğundaki özel tuşları her basıştan sonra devre dışı bırak</string>
     <string name="lorie_pref_useTermuxEKBarBehaviour_summary">Özel tuşları kilitlemek için uzun basın</string>
     <string name="lorie_pref_ekbarPosition">Konum</string>
@@ -131,6 +133,7 @@
     <string name="lorie_pref_summary_requiresExactOrCustom">&quot;Ekran çözünürlük modu&quot;nun &quot;Tam (Exact)&quot; veya &quot;Özel (Custom)&quot; olmasını gerektirir</string>
     <string name="lorie_pref_summary_requiresIntercepting">DeX modunda &quot;Sistem kısayollarını yakala&quot;nın etkin olmasını gerektirir</string>
     <string name="lorie_pref_summary_requiresTrackpadAndNative">&quot;Dokunmatik ekran giriş modu&quot;nun &quot;Dokunmatik yüzey (Trackpad)&quot; olmasını ve &quot;Ekran çözünürlük modu&quot;nun &quot;Doğal (Native)&quot; olmamasını gerektirir</string>
+    <string name="lorie_pref_summary_followsReseed">Çubuk sanal klavyeyle birlikte gösterildiğinde &quot;Sanal klavye açıkken ekranı yeniden boyutlandır&quot; ayarını izler</string>
     <string name="lorie_pref_hardware_acceleration">Donanım Hızlandırma (GPU)</string>
     <string name="lorie_pref_hardware_acceleration_summary">X11 uygulamalarını cihazın yerel GPU\'sunu (Vulkan/Zink) kullanarak hızlandır</string>
     <string name="lorie_pref_summary_screenIdleTimeoutConflict">Sistem ekran zaman aşımı (%s) daha uzun olduğu için önceliklidir</string>
