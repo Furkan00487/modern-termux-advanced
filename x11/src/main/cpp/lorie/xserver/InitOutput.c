@@ -1195,7 +1195,7 @@ Bool loriePresentFlip(__unused RRCrtcPtr crtc, __unused uint64_t event_id, __unu
         return FALSE;
     char *forceFlip = getenv("TERMUX_X11_FORCE_FLIP");
     if (!lorieCanFlipBuffer(true, priv->buffer != NULL, priv->mem != NULL, priv->gpuOnly, true,
-                            desc->type, desc->format, priv->imported,
+                            desc->type, desc->format, priv->imported && !LorieBuffer_canImport(priv->buffer),
                             forceFlip && strcmp(forceFlip, "1") == 0))
         return FALSE;
 
@@ -1367,6 +1367,10 @@ static Bool lorieMapPixmap(PixmapPtr pPix, int index, Bool allowFallback) {
             pthread_mutex_unlock(&pvfb->state->lock);
         return FALSE;
     }
+
+    if (priv->imported && !priv->mem && !priv->gpuOnly)
+        LorieBuffer_waitFence(priv->buffer);
+
     return TRUE;
 }
 
@@ -1694,6 +1698,7 @@ static PixmapPtr loriePixmapFromFds(ScreenPtr screen, CARD8 num_fds, const int *
         if (!priv->gpuOnly)
             LorieBuffer_unlock(priv->buffer);
 
+        check(desc.width < width || desc.height < height, "DRI3: AHardwareBuffer %ux%u is smaller than pixmap %ux%u", desc.width, desc.height, width, height);
         screen->ModifyPixmapHeader(pixmap, width, height, 0, 0, desc.stride * 4, NULL);
         if (lorieServerDebugEnabled)
             log(INFO, "DRI3: imported AHardwareBuffer, modifier %llu, %ux%u stride %u%s", (unsigned long long) modifier, desc.width, desc.height, desc.stride, priv->gpuOnly ? ", not lockable" : "");

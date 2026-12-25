@@ -307,6 +307,7 @@ bool Renderer::initGl() {
     glActiveTexture(GL_TEXTURE0);
     glGenTextures(1, &cursorTexture);
     glGenFramebuffers(1, &cursorFbo);
+    LorieBuffer_detectFdImport();
     ImageWriter::load(rendererEnv);
 
     return true;
@@ -1324,7 +1325,10 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
 
     LorieBuffer_bindTexture(buffer);
     if (desc->type == LORIEBUFFER_FD) {
-        uploadDamagedRows(buffer);
+        if (LorieBuffer_needsUpload(buffer))
+            uploadDamagedRows(buffer);
+        else
+            LorieBuffer_waitFence(buffer);
         xfactor = (float) desc->width/(float) desc->stride;
     }
     drawRegion(0, -1.f, -1.f, 1.f, 1.f,
@@ -1334,7 +1338,7 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
                lorieShouldSwizzleScreenDraw(desc->type, desc->format, LorieBuffer_isRgba(buffer)));
     // glTexSubImage2D reads the pixels before it returns, so an fd-backed root (when no GPU copies
     // are also in flight) is free for the X server right after the upload without a GPU fence wait.
-    fence = (desc->type == LORIEBUFFER_FD && !gpuCopySerial) ? EGL_NO_SYNC_KHR : eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
+    fence = (LorieBuffer_needsUpload(buffer) && !gpuCopySerial) ? EGL_NO_SYNC_KHR : eglCreateSyncKHR(egl_display, EGL_SYNC_FENCE_KHR, nullptr);
     glFlush();
 
     // Wait until root window drawing is finished before giving control back to X server
@@ -1372,6 +1376,7 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
 void Renderer::uploadDamagedRows(LorieBuffer* buffer) {
     const LorieBuffer_Desc *desc = LorieBuffer_description(buffer);
     bool all = uploadedBufferId != desc->id;
+    bool wait = true;
     int maxWords = (int) (sizeof(damagedRows) / sizeof(damagedRows[0]));
     int height = desc->height > 32768 ? 32768 : desc->height;
     int start = -1;
@@ -1381,9 +1386,13 @@ void Renderer::uploadDamagedRows(LorieBuffer* buffer) {
         uint64_t rows = __atomic_exchange_n(&damagedRows[word], 0, __ATOMIC_ACQUIRE) | (all ? ~0ULL : 0);
         for (int bit = 0, y = word * 64; bit < 64 && y < height; bit++, y++) {
             bool damaged = rows & (1ULL << bit);
-            if (damaged && start < 0)
+            if (damaged && start < 0) {
+                if (wait) {
+                    LorieBuffer_waitFence(buffer);
+                    wait = false;
+                }
                 start = y;
-            else if (!damaged && start >= 0) {
+            } else if (!damaged && start >= 0) {
                 LorieBuffer_uploadRows(buffer, start, y);
                 start = -1;
             }
