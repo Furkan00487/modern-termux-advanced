@@ -453,6 +453,10 @@ public class TermuxX11IntegrationTest {
 
         assertTrue(src.contains("android:name=\".LoriePreferences$Receiver\" android:exported=\"false\""));
         assertTrue(src.contains("android:name=\".LorieApp$Receiver\" android:exported=\"false\""));
+        assertTrue(src.contains("android:name=\".MainActivity\""));
+        assertTrue(src.contains("android:documentLaunchMode=\"intoExisting\""));
+        assertFalse(src.contains("android:launchMode=\"singleInstance\""));
+        assertTrue(src.contains("android:name=\".LoriePreferences\"\n            android:taskAffinity=\".LoriePreferences\"\n            android:launchMode=\"singleTask\""));
         assertFalse(src.contains("ExportedReceiver"));
         assertFalse(src.contains("WRITE_SECURE_SETTINGS"));
         assertFalse(src.contains("<queries>"));
