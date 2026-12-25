@@ -16,11 +16,21 @@ include(CheckSymbolExists)
 include(CheckFunctionExists)
 include(CheckTypeSize)
 
-find_package(Python3 REQUIRED)
+# The NDK ships its own Python, python3/bin/python3 or python3/python.exe on Windows; any other one is a fallback
+find_program(PYTHON NAMES python3 python PATHS "${ANDROID_TOOLCHAIN_ROOT}/python3/bin" "${ANDROID_TOOLCHAIN_ROOT}/python3" NO_DEFAULT_PATH)
+find_program(PYTHON NAMES python3 python REQUIRED)
 find_package(BISON REQUIRED)
 
+# On Windows it finds the patch of Git for Windows
+find_package(Patch REQUIRED)
+
+# Applies the patch unless it is applied already
 function(target_apply_patch patch_target d p)
-    execute_process(COMMAND "bash" "-c" "patch -p1 -d ${d} -i ${p} -R --dry-run > /dev/null 2>&1 || patch -p1 -N -d ${d} -i ${p} -r -")
+    execute_process(COMMAND "${Patch_EXECUTABLE}" -p1 -d "${d}" -i "${p}" -R -f --dry-run
+            RESULT_VARIABLE not_applied OUTPUT_QUIET ERROR_QUIET)
+    if (not_applied)
+        execute_process(COMMAND "${Patch_EXECUTABLE}" -p1 -N -d "${d}" -i "${p}" -r - COMMAND_ERROR_IS_FATAL ANY)
+    endif ()
 endfunction()
 
 set(test_compile_options
@@ -77,6 +87,6 @@ foreach (option ${test_compile_options})
 endforeach ()
 set(CMAKE_REQUIRED_QUIET ${CMAKE_REQUIRED_QUIET_OLD})
 
-foreach(project xorgproto fontenc md pixman tirpc xshmfence Xdmcp Xau Xfont2 xkbcomp xserver)
+foreach(project xorgproto fontenc md pixman xshmfence Xdmcp Xau Xfont2 xkbcomp xserver)
     include(recipes/${project}.cmake)
 endforeach()

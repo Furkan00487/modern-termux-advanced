@@ -1,7 +1,3 @@
-[submodule "x11/src/main/cpp/libtirpc"]
-	path = x11/src/main/cpp/libtirpc
-	url = https://github.com/alisw/libtirpc
-	ignore = dirty
 [submodule "x11/src/main/cpp/pixman"]
 	path = x11/src/main/cpp/pixman
 	url = https://gitlab.freedesktop.org/pixman/pixman.git

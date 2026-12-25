@@ -6,7 +6,7 @@ file(GENERATE
         CONTENT "
 #pragma once
 #define VENDOR_NAME \"The X.Org Foundation\"
-#define VENDOR_RELEASE 12101099
+#define VENDOR_RELEASE 12601000
 ")
 
 file(GENERATE
@@ -28,7 +28,7 @@ file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/xserver/GL")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/xserver/GL/glext.h" CONTENT "#include <GL/gl.h>")
 add_custom_command(
         OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/xserver/GL/gl.h"
-        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy/src/gen_dispatch.py"
+        COMMAND "${PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy/src/gen_dispatch.py"
         "--outputdir=${CMAKE_CURRENT_BINARY_DIR}/xserver/GL" "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy/registry/gl.xml"
         COMMENT "Generating source code (GL/gl.h)"
         VERBATIM)
@@ -40,6 +40,8 @@ set(inc "${CMAKE_CURRENT_BINARY_DIR}"
         "pixman/pixman"
         "xorgproto/include"
         "libxkbfile/include"
+        "libxdmcp/include"
+        "xserver"
         "xserver/Xext"
         "xserver/Xi"
         "xserver/composite"
@@ -120,15 +122,15 @@ target_compile_options(xserver_dri3 PRIVATE ${c_only_compile_options} ${compile_
 set(FB_SOURCES
         fballpriv.c fbarc.c fbbits.c fbblt.c fbbltone.c fbcmap_mi.c fbcopy.c fbfill.c fbfillrect.c
         fbfillsp.c fbgc.c fbgetsp.c fbglyph.c fbimage.c fbline.c fbpict.c fbpixmap.c fbpoint.c
-        fbpush.c fbscreen.c fbseg.c fbsetsp.c fbsolid.c fbtrap.c fbutil.c fbwindow.c)
+        fbpush.c fbscreen.c fbseg.c fbsetsp.c fbsolid.c fbtile.c fbtrap.c fbutil.c fbwindow.c)
 list(TRANSFORM FB_SOURCES PREPEND "xserver/fb/")
 add_library(xserver_fb STATIC ${FB_SOURCES})
 target_include_directories(xserver_fb PRIVATE ${inc})
 target_compile_options(xserver_fb PRIVATE ${c_only_compile_options} ${compile_options})
 
 set(MI_SOURCES
-        miarc.c mibitblt.c micmap.c micopy.c midash.c midispcur.c mieq.c miexpose.c mifillarc.c
-        mifillrct.c migc.c miglblt.c mioverlay.c mipointer.c mipoly.c mipolypnt.c mipolyrect.c
+        miarc.c micmap.c micopy.c midash.c midispcur.c mieq.c miexpose.c mifillarc.c
+        migc.c miglblt.c mioverlay.c mipointer.c mipoly.c mipolypnt.c mipolyrect.c
         mipolyseg.c mipolytext.c mipushpxl.c miscrinit.c misprite.c mivaltree.c miwideline.c
         miwindow.c mizerarc.c mizerclip.c mizerline.c)
 list(TRANSFORM MI_SOURCES PREPEND "xserver/mi/")
@@ -139,11 +141,11 @@ target_compile_options(xserver_mi PRIVATE ${c_only_compile_options} ${compile_op
 set(OS_SOURCES
         WaitFor.c access.c auth.c backtrace.c client.c connection.c inputthread.c io.c mitauth.c
         oscolor.c osinit.c ospoll.c utils.c xdmauth.c xsha1.c xstrans.c xprintf.c log.c strlcpy.c
-        busfault.c timingsafe_memcmp.c rpcauth.c xdmcp.c)
+        busfault.c timingsafe_memcmp.c xdmcp.c)
 list(TRANSFORM OS_SOURCES PREPEND "xserver/os/")
 add_library(xserver_os STATIC ${OS_SOURCES})
 target_include_directories(xserver_os PRIVATE ${inc})
-target_link_libraries(xserver_os PRIVATE md Xdmcp Xau tirpc)
+target_link_libraries(xserver_os PRIVATE md Xdmcp Xau)
 target_compile_options(xserver_os PRIVATE ${c_only_compile_options} ${compile_options} "-DCLIENTIDS")
 
 set(COMPOSITE_SOURCES compalloc.c compext.c compinit.c compoverlay.c compwindow.c)
@@ -272,7 +274,7 @@ add_library(xserver_glxvnd STATIC ${GLXVND_SOURCES})
 target_include_directories(xserver_glxvnd PRIVATE ${inc})
 target_compile_options(xserver_glxvnd PRIVATE ${c_only_compile_options} ${compile_options})
 
-set(XSERVER_LIBS tirpc Xdmcp Xau pixman Xfont2 fontenc GLESv2 xshmfence xkbcomp)
+set(XSERVER_LIBS Xdmcp Xau pixman Xfont2 fontenc GLESv2 xshmfence xkbcomp)
 foreach (part glx glxvnd fb mi dix composite damageext dbe randr miext_damage render present xext
          dri3 miext_sync xfixes xi xkb record xi_stubs xkb_stubs os exa)
     set(XSERVER_LIBS ${XSERVER_LIBS} xserver_${part})
@@ -302,7 +304,11 @@ target_link_options(Xlorie PRIVATE "-Wl,--as-needed" "-Wl,--no-undefined" "-fvis
 set_target_properties(Xlorie PROPERTIES LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/lorie/libXlorie.map")
 target_link_libraries(Xlorie "-Wl,--whole-archive" ${XSERVER_LIBS} "-Wl,--no-whole-archive" android mediandk log m z EGL GLESv2)
 target_compile_options(Xlorie PRIVATE ${compile_options} "$<$<COMPILE_LANGUAGE:C>:${c_only_compile_options}>" "$<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions;-fno-rtti>")
+if (DEFINED APPLICATION_ID)
+    target_compile_definitions(Xlorie PRIVATE "APPLICATION_ID=\"${APPLICATION_ID}\"")
+endif ()
 target_apply_patch(Xlorie "${CMAKE_CURRENT_SOURCE_DIR}/xserver" "${CMAKE_CURRENT_SOURCE_DIR}/patches/xserver.patch")
 target_apply_patch(Xlorie "${CMAKE_CURRENT_SOURCE_DIR}/libepoxy" "${CMAKE_CURRENT_SOURCE_DIR}/patches/libepoxy.patch")
-add_custom_command(TARGET Xlorie POST_BUILD COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/minidebuginfo.py"
-        $<TARGET_FILE:Xlorie> "${CMAKE_NM}" "${CMAKE_OBJCOPY}")
+add_custom_command(TARGET Xlorie POST_BUILD COMMAND "${CMAKE_COMMAND}" "-DLIBRARY=$<TARGET_FILE:Xlorie>"
+        "-DNM=${CMAKE_NM}" "-DOBJCOPY=${CMAKE_OBJCOPY}" -P "${CMAKE_CURRENT_LIST_DIR}/minidebuginfo.cmake"
+        VERBATIM)

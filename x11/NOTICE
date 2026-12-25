@@ -43,5 +43,4 @@ The `x11/` module includes and builds the following third-party components
     `libxfont`, `libfontenc`, `libxkbfile`, `libxshmfence`, `libxtrans`,
     `libxcvt`, `xorgproto`, `xkbcomp`, `pixman`
   - `libepoxy` (MIT): `https://github.com/anholt/libepoxy`
-  - `libtirpc` (BSD-3-Clause): `https://github.com/alisw/libtirpc`
   - `bzip2` (BSD-style bzip2 license): `https://gitlab.com/bzip2/bzip2.git`

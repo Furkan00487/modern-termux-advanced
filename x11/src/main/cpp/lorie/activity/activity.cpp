@@ -418,15 +418,19 @@ static void sendTextEvent(JNIEnv *env, __unused jobject thiz, jlong ptr, jbyteAr
 
 extern char* __progname;
 
+#ifndef APPLICATION_ID
+#define APPLICATION_ID "com.termux"
+#endif
+
 JNIEXPORT jint JNI_OnLoad(JavaVM *vm, __unused void *reserved) {
     JNIEnv* env;
 
-    if (!strcmp(__progname, "com.termux.x11")) {
+    if (!strcmp(__progname, APPLICATION_ID)) {
         // Redirects stderr to logcat.
         pthread_create([]{ static pthread_t t; return &t; }(), nullptr, +[](__unused void* cookie) -> void* {
             FILE *fp;
             int p[2];
-            size_t len;
+            size_t len = 0;
             char *line = nullptr;
             pipe(p);
 
