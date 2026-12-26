@@ -950,13 +950,8 @@ public class TermuxUtils {
         String androidRelease = !rawRelease.isEmpty() ? rawRelease : String.valueOf(Build.VERSION.SDK_INT);
         String androidVersion = "Android " + androidRelease + " (API " + Build.VERSION.SDK_INT + ")";
 
-        String securityPatch = null;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            String rawPatch = Build.VERSION.SECURITY_PATCH != null ? Build.VERSION.SECURITY_PATCH.trim() : "";
-            if (!rawPatch.isEmpty()) {
-                securityPatch = rawPatch;
-            }
-        }
+        String rawPatch = Build.VERSION.SECURITY_PATCH != null ? Build.VERSION.SECURITY_PATCH.trim() : "";
+        String securityPatch = !rawPatch.isEmpty() ? rawPatch : null;
 
         String filesDirWarning = null;
         try {

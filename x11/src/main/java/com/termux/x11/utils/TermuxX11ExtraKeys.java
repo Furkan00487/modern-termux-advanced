@@ -121,7 +121,7 @@ public class TermuxX11ExtraKeys implements X11ToolbarCallbacks {
         // Focus is managed inside X11TextInputPage.
     }
 
-    protected void onTerminalExtraKeyButtonClick(@SuppressWarnings("unused") View view, String key, boolean ctrlDown, boolean altDown, boolean shiftDown, boolean metaDown, @SuppressWarnings("unused") boolean fnDown) {
+    protected void onTerminalExtraKeyButtonClick(String key, boolean ctrlDown, boolean altDown, boolean shiftDown, boolean metaDown) {
         if (this.ctrlDown != ctrlDown) {
             this.ctrlDown = ctrlDown;
             mActivity.getLorieView().sendKeyEvent(0, KeyEvent.KEYCODE_CTRL_LEFT, ctrlDown);
@@ -231,7 +231,7 @@ public class TermuxX11ExtraKeys implements X11ToolbarCallbacks {
         else if ("ZOOM_RESET".equals(key))
             mActivity.getLorieView().resetRendererZoom();
         else
-            onTerminalExtraKeyButtonClick(view, key, ctrlDown, altDown, shiftDown, metaDown, fnDown);
+            onTerminalExtraKeyButtonClick(key, ctrlDown, altDown, shiftDown, metaDown);
     }
 
     /**

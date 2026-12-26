@@ -351,7 +351,7 @@ public class TouchInputHandler {
 
         if (event.getToolType(event.getActionIndex()) == MotionEvent.TOOL_TYPE_FINGER) {
             // Dex touchpad (in non-captured mode) sends events as finger, but it should be considered as a mouse.
-            if (isDexEvent(event) && mDexListener.onTouch(view, event))
+            if (isDexEvent(event) && mDexListener.onTouch(event))
                 return true;
 
             // Give the underlying input strategy a chance to observe the current motion event before
@@ -1200,7 +1200,7 @@ public class TouchInputHandler {
                     e.getClassification() == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE);
         }
 
-        boolean onTouch(@SuppressWarnings("unused") View v, MotionEvent e) {
+        boolean onTouch(MotionEvent e) {
             boolean isButtonHandled;
             switch(e.getActionMasked()) {
                 case MotionEvent.ACTION_BUTTON_PRESS:

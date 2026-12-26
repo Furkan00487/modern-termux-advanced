@@ -14,7 +14,9 @@ import android.os.Environment;
 import android.os.PowerManager;
 import android.provider.Settings;
 
+import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -302,6 +304,20 @@ public class PermissionUtils {
                                                                                  int requestCode,
                                                                                  boolean prioritizeManageExternalStoragePermission,
                                                                                  boolean showErrorMessage) {
+        return checkAndRequestLegacyOrManageExternalStoragePermission(
+            context, requestCode, prioritizeManageExternalStoragePermission, showErrorMessage, null);
+    }
+
+    /**
+     * Same as {@link #checkAndRequestLegacyOrManageExternalStoragePermission(Context, int, boolean, boolean)},
+     * but uses {@code activityResultLauncher} when requesting {@link Manifest.permission#MANAGE_EXTERNAL_STORAGE}
+     * if provided.
+     */
+    public static boolean checkAndRequestLegacyOrManageExternalStoragePermission(@NonNull Context context,
+                                                                                 int requestCode,
+                                                                                 boolean prioritizeManageExternalStoragePermission,
+                                                                                 boolean showErrorMessage,
+                                                                                 @Nullable ActivityResultLauncher<Intent> activityResultLauncher) {
         Logger.logVerbose(LOG_TAG, "Checking storage permission");
 
         String errmsg;
@@ -335,13 +351,15 @@ public class PermissionUtils {
         if (showErrorMessage)
             Logger.showToast(context, errmsg, false);
 
-        if (requestCode < 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.M)
+        if (requestCode < 0 && activityResultLauncher == null)
             return false;
 
         if (requestLegacyStoragePermission || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            if (requestCode < 0)
+                return false;
             requestLegacyStorageExternalPermission(context, requestCode);
         } else {
-            requestManageStorageExternalPermission(context, requestCode);
+            requestManageStorageExternalPermission(context, requestCode, activityResultLauncher);
         }
 
         return false;
@@ -403,20 +421,34 @@ public class PermissionUtils {
      */
     @RequiresApi(api = Build.VERSION_CODES.R)
     public static Error requestManageStorageExternalPermission(@NonNull Context context, int requestCode) {
+        return requestManageStorageExternalPermission(context, requestCode, null);
+    }
+
+    /**
+     * Request user to grant {@link Manifest.permission#MANAGE_EXTERNAL_STORAGE} permission to the app.
+     *
+     * @param context The context for operations, like an {@link Activity} or {@link Service} context.
+     * @param requestCode The request code to use when {@code activityResultLauncher} is {@code null}.
+     * @param activityResultLauncher Optional launcher used instead of deprecated {@link Activity#startActivityForResult}.
+     * @return Returns the {@code error} if requesting the permission was not successful, otherwise {@code null}.
+     */
+    @RequiresApi(api = Build.VERSION_CODES.R)
+    public static Error requestManageStorageExternalPermission(@NonNull Context context, int requestCode,
+                                                             @Nullable ActivityResultLauncher<Intent> activityResultLauncher) {
         Logger.logInfo(LOG_TAG, "Requesting manage external storage permission");
 
         Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
         intent.addCategory("android.intent.category.DEFAULT");
         intent.setData(Uri.parse("package:" + context.getPackageName()));
 
-        // Flag must not be passed for activity contexts, otherwise onActivityResult() will not be called with permission grant result.
+        // Flag must not be passed for activity contexts, otherwise result will not be returned.
         // Flag must be passed for non-activity contexts like services, otherwise "Calling startActivity() from outside of an Activity context requires the FLAG_ACTIVITY_NEW_TASK flag" exception will be raised.
         if (!(context instanceof Activity))
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
         Error error;
-        if (requestCode >=0)
-            error = ActivityUtils.startActivityForResult(context, requestCode, intent, true, false);
+        if (activityResultLauncher != null || requestCode >= 0)
+            error = ActivityUtils.startActivityForResult(context, requestCode, intent, true, false, activityResultLauncher);
         else
             error = ActivityUtils.startActivity(context, intent, true, false);
 
@@ -424,8 +456,8 @@ public class PermissionUtils {
         if (error != null) {
             intent = new Intent();
             intent.setAction(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
-            if (requestCode >=0)
-                return ActivityUtils.startActivityForResult(context, requestCode, intent);
+            if (activityResultLauncher != null || requestCode >= 0)
+                return ActivityUtils.startActivityForResult(context, requestCode, intent, true, true, activityResultLauncher);
             else
                 return ActivityUtils.startActivity(context, intent);
         }
@@ -500,44 +532,41 @@ public class PermissionUtils {
      * @return Returns {@code true} if permission is granted, otherwise {@code false}.
      */
     public static boolean checkDisplayOverOtherAppsPermission(@NonNull Context context) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M)
-            return Settings.canDrawOverlays(context);
-        else
-            return true;
+        return Settings.canDrawOverlays(context);
     }
 
     /** Wrapper for {@link #requestDisplayOverOtherAppsPermission(Context, int)}. */
     public static Error requestDisplayOverOtherAppsPermission(@NonNull Context context) {
-        return requestDisplayOverOtherAppsPermission(context, -1);
+        return requestDisplayOverOtherAppsPermission(context, -1, null);
+    }
+
+    /** Wrapper for {@link #requestDisplayOverOtherAppsPermission(Context, int, ActivityResultLauncher)}. */
+    public static Error requestDisplayOverOtherAppsPermission(@NonNull Context context, int requestCode) {
+        return requestDisplayOverOtherAppsPermission(context, requestCode, null);
     }
 
     /**
      * Request user to grant {@link Manifest.permission#SYSTEM_ALERT_WINDOW} permission to the app.
      *
      * @param context The context for operations, like an {@link Activity} or {@link Service} context.
-     *                It must be an instance of {@link Activity} or {@link AppCompatActivity} if
-     *                result is required via the Activity#onActivityResult() callback and
-     *                {@code requestCode} is `>=0`.
-     * @param requestCode The request code to use while asking for permission. It must be `>=0` if
-     *                    result it required.
+     * @param requestCode The request code to use when {@code activityResultLauncher} is {@code null}.
+     * @param activityResultLauncher Optional launcher used instead of deprecated {@link Activity#startActivityForResult}.
      * @return Returns the {@code error} if requesting the permission was not successful, otherwise {@code null}.
      */
-    public static Error requestDisplayOverOtherAppsPermission(@NonNull Context context, int requestCode) {
+    public static Error requestDisplayOverOtherAppsPermission(@NonNull Context context, int requestCode,
+                                                            @Nullable ActivityResultLauncher<Intent> activityResultLauncher) {
         Logger.logInfo(LOG_TAG, "Requesting display over apps permission");
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M)
-            return null;
 
         Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
         intent.setData(Uri.parse("package:" + context.getPackageName()));
 
-        // Flag must not be passed for activity contexts, otherwise onActivityResult() will not be called with permission grant result.
+        // Flag must not be passed for activity contexts, otherwise result will not be returned.
         // Flag must be passed for non-activity contexts like services, otherwise "Calling startActivity() from outside of an Activity context requires the FLAG_ACTIVITY_NEW_TASK flag" exception will be raised.
         if (!(context instanceof Activity))
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
-        if (requestCode >=0)
-            return ActivityUtils.startActivityForResult(context, requestCode, intent);
+        if (activityResultLauncher != null || requestCode >= 0)
+            return ActivityUtils.startActivityForResult(context, requestCode, intent, true, true, activityResultLauncher);
         else
             return ActivityUtils.startActivity(context, intent);
     }
@@ -577,16 +606,18 @@ public class PermissionUtils {
      * @return Returns {@code true} if permission is granted, otherwise {@code false}.
      */
     public static boolean checkIfBatteryOptimizationsDisabled(@NonNull Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-            return powerManager.isIgnoringBatteryOptimizations(context.getPackageName());
-        } else
-            return true;
+        PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        return powerManager.isIgnoringBatteryOptimizations(context.getPackageName());
     }
 
     /** Wrapper for {@link #requestDisableBatteryOptimizations(Context, int)}. */
     public static Error requestDisableBatteryOptimizations(@NonNull Context context) {
-        return requestDisableBatteryOptimizations(context, -1);
+        return requestDisableBatteryOptimizations(context, -1, null);
+    }
+
+    /** Wrapper for {@link #requestDisableBatteryOptimizations(Context, int, ActivityResultLauncher)}. */
+    public static Error requestDisableBatteryOptimizations(@NonNull Context context, int requestCode) {
+        return requestDisableBatteryOptimizations(context, requestCode, null);
     }
 
     /**
@@ -594,30 +625,25 @@ public class PermissionUtils {
      * permission to the app.
      *
      * @param context The context for operations, like an {@link Activity} or {@link Service} context.
-     *                It must be an instance of {@link Activity} or {@link AppCompatActivity} if
-     *                result is required via the Activity#onActivityResult() callback and
-     *                {@code requestCode} is `>=0`.
-     * @param requestCode The request code to use while asking for permission. It must be `>=0` if
-     *                    result it required.
+     * @param requestCode The request code to use when {@code activityResultLauncher} is {@code null}.
+     * @param activityResultLauncher Optional launcher used instead of deprecated {@link Activity#startActivityForResult}.
      * @return Returns the {@code error} if requesting the permission was not successful, otherwise {@code null}.
      */
     @SuppressLint("BatteryLife")
-    public static Error requestDisableBatteryOptimizations(@NonNull Context context, int requestCode) {
+    public static Error requestDisableBatteryOptimizations(@NonNull Context context, int requestCode,
+                                                         @Nullable ActivityResultLauncher<Intent> activityResultLauncher) {
         Logger.logInfo(LOG_TAG, "Requesting to disable battery optimizations");
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M)
-            return null;
 
         Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
         intent.setData(Uri.parse("package:" + context.getPackageName()));
 
-        // Flag must not be passed for activity contexts, otherwise onActivityResult() will not be called with permission grant result.
+        // Flag must not be passed for activity contexts, otherwise result will not be returned.
         // Flag must be passed for non-activity contexts like services, otherwise "Calling startActivity() from outside of an Activity context requires the FLAG_ACTIVITY_NEW_TASK flag" exception will be raised.
         if (!(context instanceof Activity))
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
-        if (requestCode >=0)
-            return ActivityUtils.startActivityForResult(context, requestCode, intent);
+        if (activityResultLauncher != null || requestCode >= 0)
+            return ActivityUtils.startActivityForResult(context, requestCode, intent, true, true, activityResultLauncher);
         else
             return ActivityUtils.startActivity(context, intent);
     }
