@@ -28,6 +28,7 @@ kotlinx-serialization-core = "1.13.0"
 guava-android = "33.8.0-android"
 guava-jre = "33.8.0-jre"
 listenablefuture = "9999.0-empty-to-avoid-conflict-with-guava"
+markwon = "4.6.2"
 hiddenapibypass = "6.2"
 commons-io = "2.22.0"
 termux-am-library = "v2.0.0"
@@ -90,6 +91,8 @@ kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 guava-android = { module = "com.google.guava:guava", version.ref = "guava-android" }
 guava-jre = { module = "com.google.guava:guava", version.ref = "guava-jre" }
 listenablefuture = { module = "com.google.guava:listenablefuture", version.ref = "listenablefuture" }
+markwon-core = { module = "io.noties.markwon:core", version.ref = "markwon" }
+markwon-ext-strikethrough = { module = "io.noties.markwon:ext-strikethrough", version.ref = "markwon" }
 hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenapibypass" }
 commons-io = { module = "commons-io:commons-io", version.ref = "commons-io" }
 termux-am-library = { module = "com.termux:termux-am-library", version.ref = "termux-am-library" }

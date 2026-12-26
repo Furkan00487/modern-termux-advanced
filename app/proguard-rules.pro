@@ -16,6 +16,7 @@
 
 -keep class com.termux.terminal.JNI { *; }
 -keep class com.termux.app.TermuxInstaller { *; }
+-keep class io.noties.markwon.** { *; }
 -keep class androidx.window.** { *; }
 
 # Keep @Serializable Navigation 3 routes & serializer classes under R8 shrinking
