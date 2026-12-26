@@ -112,72 +112,179 @@ public class MarkdownUtils {
     }
 
 
-    private static final Pattern markdownTokenPattern = Pattern.compile(
-        "```(?:[A-Za-z0-9_+-]+\\r?\\n|\\r?\\n)?([\\s\\S]*?)```"
-            + "|`([^`\\n]+)`"
-            + "|(?<![\\w*])\\*\\*(?!\\s)((?:`[^`\\n]+`|[^*\\n])+?)(?<!\\s)\\*\\*(?![\\w*])"
-            + "|(?<!~)~~(?!\\s)((?:`[^`\\n]+`|[^~\\n])+?)(?<!\\s)~~(?!~)"
-            + "|(?<![\\w*])\\*(?!\\s)((?:`[^`\\n]+`|[^*\\n])+?)(?<!\\s)\\*(?![\\w*])"
-    );
-    private static final Pattern inlineCodePattern = Pattern.compile("`([^`\\n]+)`");
-
     /**
      * Converts basic markdown (fenced code blocks, {@code `code`}, {@code **bold**},
      * {@code ~~strike~~}, {@code *italic*}) into a {@link Spanned} suitable for Android
      * notifications without pulling in a full markdown engine dependency.
-     * Matches code spans before emphasis so markup inside code stays literal, supports inline
-     * code nested inside emphasis spans, and avoids eating glob/math {@code *}.
+     * Uses a single-pass character scanner (no regex backtracking) that keeps code contents
+     * literal, supports inline code nested inside emphasis spans, keeps single-line
+     * triple-backtick commands intact, and avoids eating glob/math {@code *}.
      */
     public static Spanned getSpannedMarkdownText(Context context, String string) {
         if (context == null || string == null) return null;
 
         int codeBgColor = ContextCompat.getColor(context, R.color.background_markdown_code_inline);
         SpannableStringBuilder out = new SpannableStringBuilder();
-        Matcher matcher = markdownTokenPattern.matcher(string);
-        int cursor = 0;
+        int len = string.length();
+        int i = 0;
 
-        while (matcher.find()) {
-            out.append(string, cursor, matcher.start());
-            int spanStart = out.length();
-
-            String fenced = matcher.group(1);
-            String inline = matcher.group(2);
-            String bold = matcher.group(3);
-            String strike = matcher.group(4);
-            String italic = matcher.group(5);
-
-            if (fenced != null || inline != null) {
-                out.append(fenced != null ? fenced : inline);
-                applyCodeSpans(out, spanStart, out.length(), codeBgColor);
-            } else if (bold != null) {
-                appendWithInlineCode(out, bold, codeBgColor);
-                out.setSpan(new StyleSpan(Typeface.BOLD), spanStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            } else if (strike != null) {
-                appendWithInlineCode(out, strike, codeBgColor);
-                out.setSpan(new StrikethroughSpan(), spanStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            } else if (italic != null) {
-                appendWithInlineCode(out, italic, codeBgColor);
-                out.setSpan(new StyleSpan(Typeface.ITALIC), spanStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        while (i < len) {
+            if (string.startsWith("```", i)) {
+                int close = string.indexOf("```", i + 3);
+                if (close != -1) {
+                    int contentStart = stripOptionalFenceLanguage(string, i + 3, close);
+                    int spanStart = out.length();
+                    out.append(string, contentStart, close);
+                    applyCodeSpans(out, spanStart, out.length(), codeBgColor);
+                    i = close + 3;
+                    continue;
+                }
             }
 
-            cursor = matcher.end();
+            if (string.charAt(i) == '`') {
+                int close = findClosingInlineCode(string, i + 1, len);
+                if (close != -1) {
+                    int spanStart = out.length();
+                    out.append(string, i + 1, close);
+                    applyCodeSpans(out, spanStart, out.length(), codeBgColor);
+                    i = close + 1;
+                    continue;
+                }
+            }
+
+            int delimLen = matchEmphasisOpen(string, i, len);
+            if (delimLen > 0) {
+                String delim = string.substring(i, i + delimLen);
+                int close = findClosingEmphasis(string, i + delimLen, len, delim);
+                if (close != -1) {
+                    int spanStart = out.length();
+                    appendWithInlineCode(out, string.substring(i + delimLen, close), codeBgColor);
+                    if ("**".equals(delim)) {
+                        out.setSpan(new StyleSpan(Typeface.BOLD), spanStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    } else if ("~~".equals(delim)) {
+                        out.setSpan(new StrikethroughSpan(), spanStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    } else {
+                        out.setSpan(new StyleSpan(Typeface.ITALIC), spanStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
+                    i = close + delimLen;
+                    continue;
+                }
+            }
+
+            out.append(string.charAt(i));
+            i++;
         }
 
-        out.append(string, cursor, string.length());
         return out;
     }
 
-    private static void appendWithInlineCode(SpannableStringBuilder out, String text, int codeBgColor) {
-        Matcher matcher = inlineCodePattern.matcher(text);
-        int cursor = 0;
-        while (matcher.find()) {
-            out.append(text, cursor, matcher.start());
-            int spanStart = out.length();
-            out.append(matcher.group(1));
-            applyCodeSpans(out, spanStart, out.length(), codeBgColor);
-            cursor = matcher.end();
+    private static int stripOptionalFenceLanguage(String s, int start, int close) {
+        if (start >= close) return start;
+        char first = s.charAt(start);
+        if (first == '\n') return start + 1;
+        if (first == '\r' && start + 1 < close && s.charAt(start + 1) == '\n') return start + 2;
+
+        int j = start;
+        while (j < close && isFenceLangChar(s.charAt(j))) {
+            j++;
         }
-        out.append(text, cursor, text.length());
+        if (j > start && j < close) {
+            if (s.charAt(j) == '\n') return j + 1;
+            if (s.charAt(j) == '\r' && j + 1 < close && s.charAt(j + 1) == '\n') return j + 2;
+        }
+        return start;
+    }
+
+    private static boolean isFenceLangChar(char c) {
+        return (c >= 'a' && c <= 'z')
+            || (c >= 'A' && c <= 'Z')
+            || (c >= '0' && c <= '9')
+            || c == '_' || c == '+' || c == '-';
+    }
+
+    private static int findClosingInlineCode(String s, int start, int len) {
+        for (int j = start; j < len; j++) {
+            char c = s.charAt(j);
+            if (c == '\n') return -1;
+            if (c == '`') return j > start ? j : -1;
+        }
+        return -1;
+    }
+
+    private static int matchEmphasisOpen(String s, int i, int len) {
+        char prev = i > 0 ? s.charAt(i - 1) : 0;
+        if (s.startsWith("**", i)) {
+            if (i + 2 < len && !isWordOrChar(prev, '*') && !Character.isWhitespace(s.charAt(i + 2)) && s.charAt(i + 2) != '*') {
+                return 2;
+            }
+            return 0;
+        }
+        if (s.startsWith("~~", i)) {
+            if (i + 2 < len && prev != '~' && !Character.isWhitespace(s.charAt(i + 2)) && s.charAt(i + 2) != '~') {
+                return 2;
+            }
+            return 0;
+        }
+        if (s.charAt(i) == '*') {
+            if (i + 1 < len && !isWordOrChar(prev, '*') && !Character.isWhitespace(s.charAt(i + 1)) && s.charAt(i + 1) != '*') {
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+    private static int findClosingEmphasis(String s, int start, int len, String delim) {
+        int delimLen = delim.length();
+        char marker = delim.charAt(0);
+        int j = start;
+        while (j < len) {
+            char c = s.charAt(j);
+            if (c == '\n') return -1;
+            if (c == '`') {
+                int codeClose = findClosingInlineCode(s, j + 1, len);
+                if (codeClose != -1) {
+                    j = codeClose + 1;
+                    continue;
+                }
+            }
+            if (j > start && s.startsWith(delim, j)) {
+                char before = s.charAt(j - 1);
+                char after = j + delimLen < len ? s.charAt(j + delimLen) : 0;
+                boolean validAfter = marker == '~' ? after != '~' : !isWordOrChar(after, '*');
+                if (!Character.isWhitespace(before) && before != marker && validAfter) {
+                    return j;
+                }
+            }
+            j++;
+        }
+        return -1;
+    }
+
+    private static boolean isWordOrChar(char c, char extra) {
+        return c == extra
+            || (c >= 'a' && c <= 'z')
+            || (c >= 'A' && c <= 'Z')
+            || (c >= '0' && c <= '9')
+            || c == '_';
+    }
+
+    private static void appendWithInlineCode(SpannableStringBuilder out, String text, int codeBgColor) {
+        int len = text.length();
+        int i = 0;
+        while (i < len) {
+            if (text.charAt(i) == '`') {
+                int close = findClosingInlineCode(text, i + 1, len);
+                if (close != -1) {
+                    int spanStart = out.length();
+                    out.append(text, i + 1, close);
+                    applyCodeSpans(out, spanStart, out.length(), codeBgColor);
+                    i = close + 1;
+                    continue;
+                }
+            }
+            out.append(text.charAt(i));
+            i++;
+        }
     }
 
     private static void applyCodeSpans(SpannableStringBuilder out, int start, int end, int codeBgColor) {

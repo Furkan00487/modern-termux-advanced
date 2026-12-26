@@ -71,6 +71,14 @@ public class MarkdownUtilsTest {
         Spanned unmatched = MarkdownUtils.getSpannedMarkdownText(context, "a * b ` c ~~ d");
         assertEquals("a * b ` c ~~ d", unmatched.toString());
         assertEquals(0, unmatched.getSpans(0, unmatched.length(), Object.class).length);
+
+        Spanned tripleStars = MarkdownUtils.getSpannedMarkdownText(context, "***bold***");
+        assertEquals("***bold***", tripleStars.toString());
+        assertEquals(0, tripleStars.getSpans(0, tripleStars.length(), Object.class).length);
+
+        Spanned asymmetricStars = MarkdownUtils.getSpannedMarkdownText(context, "*a**");
+        assertEquals("*a**", asymmetricStars.toString());
+        assertEquals(0, asymmetricStars.getSpans(0, asymmetricStars.length(), Object.class).length);
     }
 
     @Test
