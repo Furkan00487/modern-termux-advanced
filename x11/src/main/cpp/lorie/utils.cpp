@@ -110,13 +110,10 @@ static struct {
 /* Resolves the android::Surface methods in the libgui the process already has; returns whether the requested capability set is ready */
 static bool loadGui(bool requireQueue) {
     static int disconnectReady = -1, queueReady = -1;
-    if (disconnectReady != -1)
-        return (requireQueue ? queueReady : disconnectReady) != 0;
+    if (disconnectReady == 0)
+        return false;
 
     static char missingDisconnect[256], missingQueue[512];
-    missingDisconnect[0] = '\0';
-    missingQueue[0] = '\0';
-    bool present = forEachLibrary("libgui.so", [](const dl_phdr_info *library) {
 #define F(field, type, req, ...) \
         do { \
             const char *candidates[] = { __VA_ARGS__ }; \
@@ -131,43 +128,58 @@ static bool loadGui(bool requireQueue) {
                 strlcat(missingQueue, candidates[0], sizeof(missingQueue)); \
             } \
         } while (0);
-        F(vtable, STT_OBJECT, 1, "_ZTVN7android7SurfaceE")
-        F(disconnect, STT_FUNC, 1, "_ZN7android7Surface10disconnectEiNS_22IGraphicBufferProducer14DisconnectModeE", "_ZN7android7Surface10disconnectEi")
-        F(connect, STT_FUNC, 2, "_ZN7android7Surface7connectEi")
-        F(setBuffersFormat, STT_FUNC, 2, "_ZN7android7Surface16setBuffersFormatEi")
-        F(setUsage32, STT_FUNC, 0, "_ZN7android7Surface8setUsageEj")
-        F(setUsage64, STT_FUNC, 0, sizeof(long) == 8 ? "_ZN7android7Surface8setUsageEm" : "_ZN7android7Surface8setUsageEy")
-        F(setSwapInterval, STT_FUNC, 0, "_ZN7android7Surface15setSwapIntervalEi")
-        F(dequeueBuffer, STT_FUNC, 2, "_ZN7android7Surface13dequeueBufferEPP19ANativeWindowBufferPi")
-        F(queueBuffer, STT_FUNC, 2, "_ZN7android7Surface11queueBufferEP19ANativeWindowBufferi")
-        F(cancelBuffer, STT_FUNC, 2, "_ZN7android7Surface12cancelBufferEP19ANativeWindowBufferi")
-#undef F
+
+    if (disconnectReady == -1) {
+        missingDisconnect[0] = '\0';
+        bool present = forEachLibrary("libgui.so", [](const dl_phdr_info *library) {
+            F(vtable, STT_OBJECT, 1, "_ZTVN7android7SurfaceE")
+            F(disconnect, STT_FUNC, 1, "_ZN7android7Surface10disconnectEiNS_22IGraphicBufferProducer14DisconnectModeE", "_ZN7android7Surface10disconnectEi")
+            return true;
+        });
+        if (!present) {
+            fprintf(stderr, "libgui.so is not loaded in this process\n");
+            gui = {};
+            disconnectReady = queueReady = 0;
+            return false;
+        }
+        if (*missingDisconnect) {
+            fprintf(stderr, "libgui.so has no%s\n", missingDisconnect);
+            gui = {};
+            disconnectReady = queueReady = 0;
+            return false;
+        }
+        disconnectReady = 1;
+    }
+
+    if (!requireQueue)
         return true;
-    });
-    if (!present) {
-        fprintf(stderr, "libgui.so is not loaded in this process\n");
-        gui = {};
-        disconnectReady = queueReady = 0;
-        return false;
+
+    if (queueReady == -1) {
+        missingQueue[0] = '\0';
+        forEachLibrary("libgui.so", [](const dl_phdr_info *library) {
+            F(connect, STT_FUNC, 2, "_ZN7android7Surface7connectEi")
+            F(setBuffersFormat, STT_FUNC, 2, "_ZN7android7Surface16setBuffersFormatEi")
+            F(setUsage32, STT_FUNC, 0, "_ZN7android7Surface8setUsageEj")
+            F(setUsage64, STT_FUNC, 0, sizeof(long) == 8 ? "_ZN7android7Surface8setUsageEm" : "_ZN7android7Surface8setUsageEy")
+            F(setSwapInterval, STT_FUNC, 0, "_ZN7android7Surface15setSwapIntervalEi")
+            F(dequeueBuffer, STT_FUNC, 2, "_ZN7android7Surface13dequeueBufferEPP19ANativeWindowBufferPi")
+            F(queueBuffer, STT_FUNC, 2, "_ZN7android7Surface11queueBufferEP19ANativeWindowBufferi")
+            F(cancelBuffer, STT_FUNC, 2, "_ZN7android7Surface12cancelBufferEP19ANativeWindowBufferi")
+            return true;
+        });
+        if (!gui.setUsage32 && !gui.setUsage64)
+            strlcat(missingQueue, " android::Surface::setUsage", sizeof(missingQueue));
+        if (*missingQueue) {
+            fprintf(stderr, "SurfaceQueue: libgui.so has no%s\n", missingQueue);
+            queueReady = 0;
+        } else {
+            if (!gui.setSwapInterval)
+                fprintf(stderr, "SurfaceQueue: libgui.so has no android::Surface::setSwapInterval, dequeueBuffer may wait for the compositor\n");
+            queueReady = 1;
+        }
     }
-    if (*missingDisconnect) {
-        fprintf(stderr, "libgui.so has no%s\n", missingDisconnect);
-        gui = {};
-        disconnectReady = queueReady = 0;
-        return false;
-    }
-    disconnectReady = 1;
-    if (!gui.setUsage32 && !gui.setUsage64)
-        strlcat(missingQueue, " android::Surface::setUsage", sizeof(missingQueue));
-    if (*missingQueue) {
-        fprintf(stderr, "SurfaceQueue: libgui.so has no%s\n", missingQueue);
-        queueReady = 0;
-    } else {
-        if (!gui.setSwapInterval)
-            fprintf(stderr, "SurfaceQueue: libgui.so has no android::Surface::setSwapInterval, dequeueBuffer may wait for the compositor\n");
-        queueReady = 1;
-    }
-    return (requireQueue ? queueReady : disconnectReady) != 0;
+#undef F
+    return queueReady != 0;
 }
 
 /* Returns the android::Surface the window is a part of if it comes from the loaded libgui */
