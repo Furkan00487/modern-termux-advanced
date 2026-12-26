@@ -10,20 +10,17 @@ import android.text.style.QuoteSpan;
 import android.text.style.StrikethroughSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
-import android.text.util.Linkify;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
 import com.google.common.base.Strings;
 import com.termux.shared.R;
-import com.termux.shared.theme.ThemeUtils;
 
 import org.commonmark.ext.gfm.strikethrough.Strikethrough;
 import org.commonmark.node.BlockQuote;
 import org.commonmark.node.Code;
 import org.commonmark.node.Emphasis;
-import org.commonmark.node.FencedCodeBlock;
 import org.commonmark.node.ListItem;
 import org.commonmark.node.StrongEmphasis;
 
@@ -33,9 +30,7 @@ import java.util.regex.Pattern;
 import io.noties.markwon.AbstractMarkwonPlugin;
 import io.noties.markwon.Markwon;
 import io.noties.markwon.MarkwonSpansFactory;
-import io.noties.markwon.MarkwonVisitor;
 import io.noties.markwon.ext.strikethrough.StrikethroughPlugin;
-import io.noties.markwon.linkify.LinkifyPlugin;
 
 public class MarkdownUtils {
 
@@ -131,44 +126,6 @@ public class MarkdownUtils {
             return label;
     }
 
-
-    /** Check following for more info:
-     * https://github.com/noties/Markwon/tree/v4.6.2/app-sample
-     * https://noties.io/Markwon/docs/v4/recycler/
-     * https://github.com/noties/Markwon/blob/v4.6.2/app-sample/src/main/java/io/noties/markwon/app/readme/ReadMeActivity.kt
-     */
-    public static Markwon getRecyclerMarkwonBuilder(Context context) {
-        return Markwon.builder(context)
-            .usePlugin(LinkifyPlugin.create(Linkify.EMAIL_ADDRESSES | Linkify.WEB_URLS))
-            .usePlugin(new AbstractMarkwonPlugin() {
-                @Override
-                public void configureVisitor(@NonNull MarkwonVisitor.Builder builder) {
-                    builder.on(FencedCodeBlock.class, (visitor, fencedCodeBlock) -> {
-                        // we actually won't be applying code spans here, as our custom xml view will
-                        // draw background and apply mono typeface
-                        //
-                        // NB the `trim` operation on literal (as code will have a new line at the end)
-                        final CharSequence code = visitor.configuration()
-                            .syntaxHighlight()
-                            .highlight(fencedCodeBlock.getInfo(), fencedCodeBlock.getLiteral().trim());
-                        visitor.builder().append(code);
-                    });
-                }
-
-                @Override
-                public void configureSpansFactory(@NonNull MarkwonSpansFactory.Builder builder) {
-                    // Do not change color for night themes
-                    if (!ThemeUtils.isNightModeEnabled(context)) {
-                        builder
-                            // set color for inline code
-                            .setFactory(Code.class, (configuration, props) -> new Object[]{
-                                new BackgroundColorSpan(ContextCompat.getColor(context, R.color.background_markdown_code_inline)),
-                            });
-                    }
-                }
-            })
-            .build();
-    }
 
     /** Check following for more info:
      * https://github.com/noties/Markwon/tree/v4.6.2/app-sample

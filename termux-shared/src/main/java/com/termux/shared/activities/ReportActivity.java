@@ -1,54 +1,36 @@
 package com.termux.shared.activities;
 
-import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.appcompat.app.ActionBar;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.Toolbar;
-import androidx.core.os.BundleCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.view.Menu;
-import android.view.MenuInflater;
-import android.view.MenuItem;
 
-import com.termux.shared.R;
-import com.termux.shared.activity.media.AppCompatActivityUtils;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+
 import com.termux.shared.data.DataUtils;
+import com.termux.shared.errors.Error;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.file.filesystem.FileType;
 import com.termux.shared.logger.Logger;
-import com.termux.shared.errors.Error;
-import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.markdown.MarkdownUtils;
-import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.models.ReportInfo;
-import com.termux.shared.theme.NightMode;
 
-import org.commonmark.node.FencedCodeBlock;
 import org.jetbrains.annotations.NotNull;
 
-import io.noties.markwon.Markwon;
-import io.noties.markwon.recycler.MarkwonAdapter;
-import io.noties.markwon.recycler.SimpleEntry;
-
 /**
- * An activity to show reports in markdown format as per CommonMark spec based on config passed as {@link ReportInfo}.
- * Add Following to `AndroidManifest.xml` to use in an app:
- * {@code `<activity android:name="com.termux.shared.activities.ReportActivity" android:theme="@style/Theme.AppCompat.TermuxReportActivity" android:documentLaunchMode="intoExisting" />` }
- * and
- * {@code `<receiver android:name="com.termux.shared.activities.ReportActivity$ReportActivityBroadcastReceiver"  android:exported="false" />` }
- * Receiver **must not** be `exported="true"`!!!
+ * Trampoline activity and cache/cleanup helper for forwarding {@link ReportInfo} reports to
+ * Compose {@code TermuxReportActivity}.
  *
- * Also make an incremental call to {@link #deleteReportInfoFilesOlderThanXDays(Context, int, boolean)}
- * in the app to cleanup cached files.
+ * Register in {@code AndroidManifest.xml}:
+ * {@code <activity android:name="com.termux.shared.activities.ReportActivity" android:documentLaunchMode="intoExisting" />}
+ * and
+ * {@code <receiver android:name="com.termux.shared.activities.ReportActivity$ReportActivityBroadcastReceiver" android:exported="false" />}.
+ * Receiver **must not** be {@code exported="true"}.
+ *
+ * Also call {@link #deleteReportInfoFilesOlderThanXDays(Context, int, boolean)} periodically
+ * to clean up cached files.
  */
 public class ReportActivity extends AppCompatActivity {
 
@@ -62,15 +44,7 @@ public class ReportActivity extends AppCompatActivity {
     private static final String CACHE_DIR_BASENAME = "report_activity";
     private static final String CACHE_FILE_BASENAME_PREFIX = "report_info_";
 
-    public static final int REQUEST_GRANT_STORAGE_PERMISSION_FOR_SAVE_FILE = 1000;
-
     public static final int ACTIVITY_TEXT_SIZE_LIMIT_IN_BYTES = 1000 * 1024; // 1MB
-
-    private ReportInfo mReportInfo;
-    private String mReportInfoFilePath;
-    private String mReportActivityMarkdownString;
-    private Bundle mBundle;
-    private boolean mForwardedToModernReportActivity;
 
     private static final String LOG_TAG = "ReportActivity";
 
@@ -79,36 +53,12 @@ public class ReportActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         Logger.logVerbose(LOG_TAG, "onCreate");
 
-        if (tryForwardToModernReportActivity(getIntent())) {
-            return;
-        }
-
-        AppCompatActivityUtils.setNightMode(this, NightMode.getAppNightMode().getName(), true);
-
-        setContentView(R.layout.activity_report);
-
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        if (toolbar != null) {
-            setSupportActionBar(toolbar);
-        }
-
-        mBundle = null;
         Intent intent = getIntent();
-        if (intent != null)
-            mBundle = intent.getExtras();
-        else if (savedInstanceState != null)
-            mBundle = savedInstanceState;
-
-        updateUI();
-
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                // Remove activity from recents menu on back button press
-                finishAndRemoveTask();
-            }
-        });
-
+        if (!tryForwardToModernReportActivity(intent)) {
+            Logger.logError(LOG_TAG, "Unable to resolve " + MODERN_REPORT_ACTIVITY_CLASS_NAME + "; closing report trampoline.");
+            cleanupUnforwardedReportFile(intent);
+            finishAndRemoveTask();
+        }
     }
 
     @Override
@@ -118,194 +68,25 @@ public class ReportActivity extends AppCompatActivity {
 
         setIntent(intent);
 
-        if (intent != null) {
-            deleteReportInfoFile(this, mReportInfoFilePath);
-            if (tryForwardToModernReportActivity(intent)) {
-                return;
-            }
-            mBundle = intent.getExtras();
-            updateUI();
+        if (!tryForwardToModernReportActivity(intent)) {
+            Logger.logError(LOG_TAG, "Unable to resolve " + MODERN_REPORT_ACTIVITY_CLASS_NAME + "; closing report trampoline.");
+            cleanupUnforwardedReportFile(intent);
+            finishAndRemoveTask();
         }
     }
 
-    private void updateUI() {
-
-        if (mBundle == null) {
-            finish(); return;
-        }
-
-        mReportInfo = null;
-        mReportInfoFilePath = null;
-
-        if (mBundle.containsKey(EXTRA_REPORT_INFO_OBJECT_FILE_PATH)) {
-            mReportInfoFilePath = mBundle.getString(EXTRA_REPORT_INFO_OBJECT_FILE_PATH);
-            Logger.logVerbose(LOG_TAG, ReportInfo.class.getSimpleName() + " serialized object will be read from file at path \"" + mReportInfoFilePath + "\"");
-            if (mReportInfoFilePath != null) {
-                try {
-                    FileUtils.ReadSerializableObjectResult result = FileUtils.readSerializableObjectFromFile(ReportInfo.class.getSimpleName(), mReportInfoFilePath, ReportInfo.class, false);
-                    if (result.error != null) {
-                        Logger.logErrorExtended(LOG_TAG, result.error.toString());
-                        Logger.showToast(this, Error.getMinimalErrorString(result.error), true);
-                        finish(); return;
-                    } else {
-                        if (result.serializableObject != null)
-                            mReportInfo = (ReportInfo) result.serializableObject;
-                    }
-                } catch (Exception e) {
-                    Logger.logErrorAndShowToast(this, LOG_TAG, e.getMessage());
-                    Logger.logStackTraceWithMessage(LOG_TAG, "Failure while getting " + ReportInfo.class.getSimpleName() + " serialized object from file at path \"" + mReportInfoFilePath + "\"", e);
-                }
-            }
-        } else {
-            mReportInfo = BundleCompat.getSerializable(mBundle, EXTRA_REPORT_INFO_OBJECT, ReportInfo.class);
-        }
-
-        if (mReportInfo == null) {
-            finish(); return;
-        }
-
-
-        final ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            if (mReportInfo.reportTitle != null)
-                actionBar.setTitle(mReportInfo.reportTitle);
-            else
-                actionBar.setTitle(TermuxConstants.TERMUX_APP_NAME + " App Report");
-        }
-
-
-        RecyclerView recyclerView = findViewById(R.id.recycler_view);
-
-        final Markwon markwon = MarkdownUtils.getRecyclerMarkwonBuilder(this);
-
-        final MarkwonAdapter adapter = MarkwonAdapter.builderTextViewIsRoot(R.layout.markdown_adapter_node_default)
-            .include(FencedCodeBlock.class, SimpleEntry.create(R.layout.markdown_adapter_node_code_block, R.id.code_text_view))
-            .build();
-
-        recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        recyclerView.setAdapter(adapter);
-
-        generateReportActivityMarkdownString();
-        adapter.setMarkdown(markwon, mReportActivityMarkdownString);
-        adapter.notifyDataSetChanged();
-    }
-
-
-    @Override
-    public void onSaveInstanceState(@NonNull Bundle outState) {
-        super.onSaveInstanceState(outState);
-        if (mBundle.containsKey(EXTRA_REPORT_INFO_OBJECT_FILE_PATH)) {
-            outState.putString(EXTRA_REPORT_INFO_OBJECT_FILE_PATH, mReportInfoFilePath);
-        } else {
-            outState.putSerializable(EXTRA_REPORT_INFO_OBJECT, mReportInfo);
+    private void cleanupUnforwardedReportFile(@Nullable final Intent intent) {
+        if (intent == null) return;
+        Bundle extras = intent.getExtras();
+        if (extras != null && extras.containsKey(EXTRA_REPORT_INFO_OBJECT_FILE_PATH)) {
+            deleteReportInfoFile(this, extras.getString(EXTRA_REPORT_INFO_OBJECT_FILE_PATH));
         }
     }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        Logger.logVerbose(LOG_TAG, "onDestroy");
-
-        if (!mForwardedToModernReportActivity) {
-            deleteReportInfoFile(this, mReportInfoFilePath);
-        }
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(final Menu menu) {
-        final MenuInflater inflater = getMenuInflater();
-        inflater.inflate(R.menu.menu_report, menu);
-
-        if (mReportInfo.reportSaveFilePath == null) {
-            MenuItem item = menu.findItem(R.id.menu_item_save_report_to_file);
-            if (item != null)
-                item.setEnabled(false);
-        }
-
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(final MenuItem item) {
-        int id = item.getItemId();
-        if (id == R.id.menu_item_share_report) {
-            ShareUtils.shareText(this, getString(R.string.title_report_text), ReportInfo.getReportInfoMarkdownString(mReportInfo));
-        } else if (id == R.id.menu_item_copy_report) {
-            ShareUtils.copyTextToClipboard(this, ReportInfo.getReportInfoMarkdownString(mReportInfo), null);
-        } else if (id == R.id.menu_item_save_report_to_file) {
-            ShareUtils.saveTextToFile(this, mReportInfo.reportSaveFileLabel,
-                mReportInfo.reportSaveFilePath, ReportInfo.getReportInfoMarkdownString(mReportInfo),
-                true, REQUEST_GRANT_STORAGE_PERMISSION_FOR_SAVE_FILE);
-        }
-
-        return false;
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            Logger.logInfo(LOG_TAG, "Storage permission granted by user on request.");
-            if (requestCode == REQUEST_GRANT_STORAGE_PERMISSION_FOR_SAVE_FILE) {
-                ShareUtils.saveTextToFile(this, mReportInfo.reportSaveFileLabel,
-                    mReportInfo.reportSaveFilePath, ReportInfo.getReportInfoMarkdownString(mReportInfo),
-                    true, -1);
-            }
-        } else {
-            Logger.logInfo(LOG_TAG, "Storage permission denied by user on request.");
-        }
-    }
-
-    /**
-     * Generate the markdown {@link String} to be shown in {@link ReportActivity}.
-     */
-    private void generateReportActivityMarkdownString() {
-        // We need to reduce chances of OutOfMemoryError happening so reduce new allocations and
-        // do not keep output of getReportInfoMarkdownString in memory
-        StringBuilder reportString = new StringBuilder();
-
-        if (mReportInfo.reportStringPrefix != null)
-            reportString.append(mReportInfo.reportStringPrefix);
-
-        String reportMarkdownString = ReportInfo.getReportInfoMarkdownString(mReportInfo);
-        int reportMarkdownStringSize = reportMarkdownString.getBytes().length;
-        boolean truncated = false;
-        if (reportMarkdownStringSize > ACTIVITY_TEXT_SIZE_LIMIT_IN_BYTES) {
-            Logger.logVerbose(LOG_TAG, mReportInfo.reportTitle + " report string size " + reportMarkdownStringSize + " is greater than " + ACTIVITY_TEXT_SIZE_LIMIT_IN_BYTES + " and will be truncated");
-            reportString.append(DataUtils.getTruncatedCommandOutput(reportMarkdownString, ACTIVITY_TEXT_SIZE_LIMIT_IN_BYTES, true, false, true));
-            truncated = true;
-        } else {
-            reportString.append(reportMarkdownString);
-        }
-
-        // Free reference
-        reportMarkdownString = null;
-
-        if (mReportInfo.reportStringSuffix != null)
-            reportString.append(mReportInfo.reportStringSuffix);
-
-        int reportStringSize = reportString.length();
-        if (reportStringSize > ACTIVITY_TEXT_SIZE_LIMIT_IN_BYTES) {
-            // This may break markdown formatting
-            Logger.logVerbose(LOG_TAG, mReportInfo.reportTitle + " report string total size " + reportStringSize + " is greater than " + ACTIVITY_TEXT_SIZE_LIMIT_IN_BYTES + " and will be truncated");
-            mReportActivityMarkdownString = this.getString(R.string.msg_report_truncated) +
-                DataUtils.getTruncatedCommandOutput(reportString.toString(), ACTIVITY_TEXT_SIZE_LIMIT_IN_BYTES, true, false, false);
-        } else if (truncated) {
-            mReportActivityMarkdownString = this.getString(R.string.msg_report_truncated) + reportString.toString();
-        } else {
-            mReportActivityMarkdownString = reportString.toString();
-        }
-
-    }
-
-
-
-
 
     public static class NewInstanceResult {
-        /** An intent that can be used to start the {@link ReportActivity}. */
+        /** An intent that can be used to start the report activity. */
         public Intent contentIntent;
-        /** An intent that can should be adding as the {@link android.app.Notification#deleteIntent}
+        /** An intent that should be added as the {@link android.app.Notification#deleteIntent}
          * by a call to {@link android.app.PendingIntent#getBroadcast(Context, int, Intent, int)}
          * so that {@link ReportActivityBroadcastReceiver} can do cleanup of {@link #EXTRA_REPORT_INFO_OBJECT_FILE_PATH}. */
         public Intent deleteIntent;
@@ -317,7 +98,7 @@ public class ReportActivity extends AppCompatActivity {
     }
 
     /**
-     * Start the {@link ReportActivity}.
+     * Start the report activity.
      *
      * @param context The {@link Context} for operations.
      * @param reportInfo The {@link ReportInfo} containing info that needs to be displayed.
@@ -329,14 +110,14 @@ public class ReportActivity extends AppCompatActivity {
     }
 
     /**
-     * Get content and delete intents for the {@link ReportActivity} that can be used to start it
+     * Get content and delete intents for the report activity that can be used to start it
      * and do cleanup.
      *
      * If {@link ReportInfo} size is too large, then a TransactionTooLargeException will be thrown
      * so its object may be saved to a file in the {@link Context#getCacheDir()}. Then when activity
-     * starts, its read back and the file is deleted in {@link #onDestroy()}.
-     * Note that files may still be left if {@link #onDestroy()} is not called or doesn't finish.
-     * A separate cleanup routine is implemented from that case by
+     * starts, it is read back and the file is deleted in {@code onDestroy()}.
+     * Note that files may still be left if {@code onDestroy()} is not called or doesn't finish.
+     * A separate cleanup routine is implemented for that case by
      * {@link #deleteReportInfoFilesOlderThanXDays(Context, int, boolean)} which should be called
      * incrementally or at app startup.
      *
@@ -387,7 +168,6 @@ public class ReportActivity extends AppCompatActivity {
             forwardIntent.putExtras(extras);
         }
         forwardIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NEW_DOCUMENT);
-        mForwardedToModernReportActivity = true;
         startActivity(forwardIntent);
         finishAndRemoveTask();
         return true;
@@ -445,7 +225,7 @@ public class ReportActivity extends AppCompatActivity {
         // Extra protection for mainly if someone set `exported="true"` for ReportActivityBroadcastReceiver
         String reportInfoDirectoryPath = getReportInfoDirectoryPath(context);
         reportInfoFilePath = FileUtils.getCanonicalPath(reportInfoFilePath, null);
-        if(!reportInfoFilePath.equals(reportInfoDirectoryPath) && reportInfoFilePath.startsWith(reportInfoDirectoryPath + "/")) {
+        if (!reportInfoFilePath.equals(reportInfoDirectoryPath) && reportInfoFilePath.startsWith(reportInfoDirectoryPath + "/")) {
             Logger.logVerbose(LOG_TAG, "Deleting " + ReportInfo.class.getSimpleName() + " serialized object file at path \"" + reportInfoFilePath + "\"");
             Error error = FileUtils.deleteRegularFile(ReportInfo.class.getSimpleName(), reportInfoFilePath, true);
             if (error != null) {
