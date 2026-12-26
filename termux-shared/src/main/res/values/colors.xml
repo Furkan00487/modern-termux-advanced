@@ -19,13 +19,4 @@
 
     <color name="blue_link_light">#0969DA</color>
     <color name="blue_link_dark">#58A6FF</color>
-
-    <!-- Modern Termux AMOLED MessageDialogUtils tokens -->
-    <color name="dialog_surface_container_high">#FF17212D</color>
-    <color name="dialog_surface_container_lowest">#FF05070A</color>
-    <color name="dialog_outline_variant">#FF1E293B</color>
-    <color name="dialog_neon_cyan">#FF00E5FF</color>
-    <color name="dialog_text_primary">#FFF1F5F9</color>
-    <color name="dialog_text_secondary">#FF94A3B8</color>
-    <color name="dialog_message_text">#FFCBD5E1</color>
 </resources>
