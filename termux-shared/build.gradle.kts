@@ -62,8 +62,6 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.material)
     implementation(libs.guava.android)
-    implementation(libs.markwon.core)
-    implementation(libs.markwon.ext.strikethrough)
     implementation(libs.hiddenapibypass)
     implementation(libs.commons.io)
 

@@ -1,5 +1,6 @@
 package com.termux.shared.android;
 
+import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
@@ -19,9 +20,10 @@ import androidx.annotation.Nullable;
 import androidx.core.content.pm.PackageInfoCompat;
 
 import com.termux.shared.R;
+import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.data.DataUtils;
-import com.termux.shared.interact.MessageDialogUtils;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.models.ReportInfo;
 import com.termux.shared.reflection.ReflectionUtils;
 
 import java.lang.reflect.Field;
@@ -67,8 +69,9 @@ public class PackageUtils {
      *
      * @param context The {@link Context} to use to get the {@link Context} of the {@code packageName}.
      * @param packageName The package name whose {@link Context} to get.
-     * @param exitAppOnError If {@code true} and failed to get package context, then a dialog will
-     *                       be shown which when dismissed will exit the app.
+     * @param exitAppOnError If {@code true} and failed to get package context, then an error report
+     *                       screen is opened (with toast fallback) and an {@link Activity} host is
+     *                       finished.
      * @param helpUrl The help user to add to {@link R.string#error_get_package_context_failed_help_url_message}.
      * @return Returns the {@link Context}. This will {@code null} if an exception is raised.
      */
@@ -78,14 +81,23 @@ public class PackageUtils {
         Context packageContext = getContextForPackage(context, packageName);
 
         if (packageContext == null && exitAppOnError) {
+            String errorTitle = context.getString(R.string.error_get_package_context_failed_title);
             String errorMessage = context.getString(R.string.error_get_package_context_failed_message,
                 packageName);
             if (!DataUtils.isNullOrEmpty(helpUrl))
                 errorMessage += "\n" + context.getString(R.string.error_get_package_context_failed_help_url_message, helpUrl);
             Logger.logError(LOG_TAG, errorMessage);
-            MessageDialogUtils.exitAppWithErrorMessage(context,
-                context.getString(R.string.error_get_package_context_failed_title),
-                errorMessage);
+            try {
+                ReportInfo reportInfo = new ReportInfo(errorTitle, LOG_TAG, errorTitle);
+                reportInfo.setReportString(errorMessage);
+                ReportActivity.startReportActivity(context, reportInfo);
+            } catch (Exception e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Failed to launch error report activity", e);
+                Logger.showToast(context, errorMessage, true);
+            }
+            if (context instanceof Activity) {
+                ((Activity) context).finish();
+            }
         }
 
         return packageContext;

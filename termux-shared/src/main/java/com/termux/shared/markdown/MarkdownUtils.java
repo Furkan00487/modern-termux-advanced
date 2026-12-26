@@ -2,35 +2,20 @@ package com.termux.shared.markdown;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
 import android.text.Spanned;
-import android.text.style.AbsoluteSizeSpan;
 import android.text.style.BackgroundColorSpan;
-import android.text.style.BulletSpan;
-import android.text.style.QuoteSpan;
 import android.text.style.StrikethroughSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
 
-import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
 import com.google.common.base.Strings;
 import com.termux.shared.R;
 
-import org.commonmark.ext.gfm.strikethrough.Strikethrough;
-import org.commonmark.node.BlockQuote;
-import org.commonmark.node.Code;
-import org.commonmark.node.Emphasis;
-import org.commonmark.node.ListItem;
-import org.commonmark.node.StrongEmphasis;
-
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import io.noties.markwon.AbstractMarkwonPlugin;
-import io.noties.markwon.Markwon;
-import io.noties.markwon.MarkwonSpansFactory;
-import io.noties.markwon.ext.strikethrough.StrikethroughPlugin;
 
 public class MarkdownUtils {
 
@@ -127,38 +112,77 @@ public class MarkdownUtils {
     }
 
 
-    /** Check following for more info:
-     * https://github.com/noties/Markwon/tree/v4.6.2/app-sample
-     * https://github.com/noties/Markwon/blob/v4.6.2/app-sample/src/main/java/io/noties/markwon/app/samples/notification/NotificationSample.java
-     */
-    public static Markwon getSpannedMarkwonBuilder(Context context) {
-        return Markwon.builder(context)
-                .usePlugin(StrikethroughPlugin.create())
-                .usePlugin(new AbstractMarkwonPlugin() {
-                    @Override
-                    public void configureSpansFactory(@NonNull MarkwonSpansFactory.Builder builder) {
-                        builder
-                            .setFactory(Emphasis.class, (configuration, props) -> new StyleSpan(Typeface.ITALIC))
-                            .setFactory(StrongEmphasis.class, (configuration, props) -> new StyleSpan(Typeface.BOLD))
-                            .setFactory(BlockQuote.class, (configuration, props) -> new QuoteSpan())
-                            .setFactory(Strikethrough.class, (configuration, props) -> new StrikethroughSpan())
-                            // NB! notification does not handle background color
-                            .setFactory(Code.class, (configuration, props) -> new Object[]{
-                                new BackgroundColorSpan(ContextCompat.getColor(context, R.color.background_markdown_code_inline)),
-                                new TypefaceSpan("monospace"),
-                                new AbsoluteSizeSpan(48)
-                            })
-                            // NB! both ordered and bullet list items
-                            .setFactory(ListItem.class, (configuration, props) -> new BulletSpan());
-                    }
-                })
-                .build();
-    }
+    private static final Pattern markdownTokenPattern = Pattern.compile(
+        "```(?:[A-Za-z0-9_+-]+)?\\r?\\n?([\\s\\S]*?)```"
+            + "|`([^`\\n]+)`"
+            + "|(?<![\\w*])\\*\\*(?!\\s)((?:`[^`\\n]+`|[^*\\n])+?)(?<!\\s)\\*\\*(?![\\w*])"
+            + "|(?<!~)~~(?!\\s)((?:`[^`\\n]+`|[^~\\n])+?)(?<!\\s)~~(?!~)"
+            + "|(?<![\\w*])\\*(?!\\s)((?:`[^`\\n]+`|[^*\\n])+?)(?<!\\s)\\*(?![\\w*])"
+    );
+    private static final Pattern inlineCodePattern = Pattern.compile("`([^`\\n]+)`");
 
+    /**
+     * Converts basic markdown (fenced code blocks, {@code `code`}, {@code **bold**},
+     * {@code ~~strike~~}, {@code *italic*}) into a {@link Spanned} suitable for Android
+     * notifications without pulling in a full markdown engine dependency.
+     * Matches code spans before emphasis so markup inside code stays literal, supports inline
+     * code nested inside emphasis spans, and avoids eating glob/math {@code *}.
+     */
     public static Spanned getSpannedMarkdownText(Context context, String string) {
         if (context == null || string == null) return null;
-        final Markwon markwon = getSpannedMarkwonBuilder(context);
-        return markwon.toMarkdown(string);
+
+        int codeBgColor = ContextCompat.getColor(context, R.color.background_markdown_code_inline);
+        SpannableStringBuilder out = new SpannableStringBuilder();
+        Matcher matcher = markdownTokenPattern.matcher(string);
+        int cursor = 0;
+
+        while (matcher.find()) {
+            out.append(string, cursor, matcher.start());
+            int spanStart = out.length();
+
+            String fenced = matcher.group(1);
+            String inline = matcher.group(2);
+            String bold = matcher.group(3);
+            String strike = matcher.group(4);
+            String italic = matcher.group(5);
+
+            if (fenced != null || inline != null) {
+                out.append(fenced != null ? fenced : inline);
+                applyCodeSpans(out, spanStart, out.length(), codeBgColor);
+            } else if (bold != null) {
+                appendWithInlineCode(out, bold, codeBgColor);
+                out.setSpan(new StyleSpan(Typeface.BOLD), spanStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else if (strike != null) {
+                appendWithInlineCode(out, strike, codeBgColor);
+                out.setSpan(new StrikethroughSpan(), spanStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else if (italic != null) {
+                appendWithInlineCode(out, italic, codeBgColor);
+                out.setSpan(new StyleSpan(Typeface.ITALIC), spanStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+
+            cursor = matcher.end();
+        }
+
+        out.append(string, cursor, string.length());
+        return out;
+    }
+
+    private static void appendWithInlineCode(SpannableStringBuilder out, String text, int codeBgColor) {
+        Matcher matcher = inlineCodePattern.matcher(text);
+        int cursor = 0;
+        while (matcher.find()) {
+            out.append(text, cursor, matcher.start());
+            int spanStart = out.length();
+            out.append(matcher.group(1));
+            applyCodeSpans(out, spanStart, out.length(), codeBgColor);
+            cursor = matcher.end();
+        }
+        out.append(text, cursor, text.length());
+    }
+
+    private static void applyCodeSpans(SpannableStringBuilder out, int start, int end, int codeBgColor) {
+        out.setSpan(new BackgroundColorSpan(codeBgColor), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.setSpan(new TypefaceSpan("monospace"), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
 }
