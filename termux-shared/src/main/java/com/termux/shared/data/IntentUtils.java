@@ -168,6 +168,7 @@ public class IntentUtils {
                 bundleString.append(key).append(": `");
 
                 try {
+                    @SuppressWarnings("deprecation")
                     Object value = bundle.get(key);
                     if (value instanceof int[]) {
                         bundleString.append(Arrays.toString((int[]) value));

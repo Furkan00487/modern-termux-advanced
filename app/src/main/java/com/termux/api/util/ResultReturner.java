@@ -6,7 +6,6 @@ package com.termux.api.util;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.IntentService;
 import android.content.BroadcastReceiver;
 import android.content.BroadcastReceiver.PendingResult;
 import android.content.Context;
@@ -313,12 +312,8 @@ public abstract class ResultReturner {
         return true;
     }
 
-    public static boolean shouldRunThreadForResultRunnable(Object context) {
-        return !(context instanceof IntentService);
-    }
-
     /**
-     * Run in a separate thread, unless the context is an IntentService.
+     * Run in a separate thread for API receiver invocations.
      */
     public static void returnData(Object context, final Intent intent, final ResultWriter resultWriter) {
         if (ResultReturner.context == null && context instanceof Context) {
@@ -335,8 +330,8 @@ public abstract class ResultReturner {
         final PendingResult asyncResult = receiver != null && !returnDataCalled ? receiver.goAsync() : null;
 
         // Store caller function stack trace to add to exception messages thrown inside `Runnable`
-        // lambda in case its run in a thread as it will not be included by default.
-        final Throwable callerStackTrace = shouldRunThreadForResultRunnable(context) ? new Exception("Called by:") : null;
+        // lambda since it runs on a background thread and will not include it by default.
+        final Throwable callerStackTrace = new Exception("Called by:");
 
         final Runnable runnable = () -> {
             PrintWriter writer = null;
@@ -402,8 +397,7 @@ public abstract class ResultReturner {
                     IntentUtils.getIntentString(intent) + "\n\n" +
                     "Error";
 
-                if (callerStackTrace != null)
-                    t.addSuppressed(callerStackTrace);
+                t.addSuppressed(callerStackTrace);
 
                 Logger.logStackTraceWithMessage(LOG_TAG, message, t);
 
@@ -452,11 +446,7 @@ public abstract class ResultReturner {
             }
         };
 
-        if (shouldRunThreadForResultRunnable(context)) {
-            RESULT_EXECUTOR.execute(runnable);
-        } else {
-            runnable.run();
-       }
+        RESULT_EXECUTOR.execute(runnable);
     }
 
 

@@ -30,7 +30,6 @@ import com.termux.x11.ui.X11ToolbarStateHolder;
 import org.json.JSONException;
 
 public class TermuxX11ExtraKeys implements X11ToolbarCallbacks {
-    @SuppressWarnings("FieldCanBeLocal")
     private static final String LOG_TAG = "TermuxX11ExtraKeys";
     private final MainActivity mActivity;
     private final X11ToolbarStateHolder mStateHolder;

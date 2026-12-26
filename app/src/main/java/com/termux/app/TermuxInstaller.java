@@ -1507,7 +1507,9 @@ public final class TermuxInstaller {
                     }
 
                     // Create "Android/media/com.termux" symlinks
-                    dirs = context.getExternalMediaDirs();
+                    @SuppressWarnings("deprecation")
+                    File[] mediaDirs = context.getExternalMediaDirs();
+                    dirs = mediaDirs;
                     if (dirs != null && dirs.length > 0) {
                         for (int i = 0; i < dirs.length; i++) {
                             File dir = dirs[i];

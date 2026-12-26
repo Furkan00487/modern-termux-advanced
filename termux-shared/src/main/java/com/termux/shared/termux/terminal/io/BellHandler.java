@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.os.VibratorManager;
 
 import com.termux.shared.logger.Logger;
 
@@ -20,12 +21,30 @@ public class BellHandler {
         if (instance == null) {
             synchronized (lock) {
                 if (instance == null) {
-                    instance = new BellHandler((Vibrator) context.getApplicationContext().getSystemService(Context.VIBRATOR_SERVICE));
+                    instance = new BellHandler(getDefaultVibrator(context.getApplicationContext()));
                 }
             }
         }
 
         return instance;
+    }
+
+    private static Vibrator getDefaultVibrator(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager manager = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            return manager != null ? manager.getDefaultVibrator() : null;
+        }
+        return getLegacyVibrator(context);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Vibrator getLegacyVibrator(Context context) {
+        return (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void vibrateLegacy(Vibrator vibrator, long durationMs) {
+        vibrator.vibrate(durationMs);
     }
 
     private static final long DURATION = 50;
@@ -44,7 +63,7 @@ public class BellHandler {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             vibrator.vibrate(VibrationEffect.createOneShot(DURATION, VibrationEffect.DEFAULT_AMPLITUDE));
                         } else {
-                            vibrator.vibrate(DURATION);
+                            vibrateLegacy(vibrator, DURATION);
                         }
                     } catch (Exception e) {
                         // Issue on samsung devices on android 8

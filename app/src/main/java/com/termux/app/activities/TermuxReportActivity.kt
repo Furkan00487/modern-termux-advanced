@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.core.os.BundleCompat
 import com.termux.R
 import com.termux.app.ui.TermuxReportScreen
 import com.termux.shared.activities.ReportActivity
@@ -127,8 +128,7 @@ class TermuxReportActivity : AppCompatActivity() {
                 reportInfo = result.serializableObject as? ReportInfo
             }
         } else {
-            @Suppress("DEPRECATION")
-            reportInfo = bundle.getSerializable(ReportActivity.EXTRA_REPORT_INFO_OBJECT) as? ReportInfo
+            reportInfo = BundleCompat.getSerializable(bundle, ReportActivity.EXTRA_REPORT_INFO_OBJECT, ReportInfo::class.java)
         }
 
         val loaded = reportInfo ?: return false

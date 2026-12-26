@@ -601,7 +601,6 @@ public class NotificationAPI {
         executionIntent.setClassName(context.getPackageName(), TermuxConstants.TERMUX_APP.TERMUX_SERVICE_NAME);
         executionIntent.putExtra(TERMUX_SERVICE.EXTRA_ARGUMENTS, executionCommand.arguments);
         executionIntent.putExtra(TERMUX_SERVICE.EXTRA_RUNNER, executionCommand.runner);
-        executionIntent.putExtra(TERMUX_SERVICE.EXTRA_BACKGROUND, true);
         return executionIntent;
     }
 

@@ -4,7 +4,6 @@ import static android.os.Build.VERSION.SDK_INT;
 import static com.termux.x11.CmdEntryPoint.ACTION_START;
 import static com.termux.x11.LoriePreferences.ACTION_PREFERENCES_CHANGED;
 
-import android.annotation.SuppressLint;
 import android.app.Application;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -49,7 +48,6 @@ public class LorieApp extends Application {
     };
 
     @Override
-    @SuppressLint("ObsoleteSdkInt")
     public void onCreate() {
         super.onCreate();
 

@@ -219,13 +219,18 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
     static {
         Handler h = null;
         try {
-            if (Looper.getMainLooper() == null)
-                Looper.prepareMainLooper();
+            initMainLooperIfNeeded();
             h = new Handler(Looper.getMainLooper());
         } catch (Throwable e) {
             // Ignored in host JVM unit test environment
         }
         handler = h;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void initMainLooperIfNeeded() {
+        if (Looper.getMainLooper() == null)
+            Looper.prepareMainLooper();
     }
 
     public static String resolveNativeLibraryPathFromCandidates(String symlinkPath, String nativeDirLibPath, String resourceLibPath) {

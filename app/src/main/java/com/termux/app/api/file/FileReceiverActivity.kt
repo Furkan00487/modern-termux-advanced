@@ -170,7 +170,10 @@ class FileReceiverActivity : ComponentActivity() {
 
     private fun closePendingInputStream() {
         pendingInputStream?.let { stream ->
-            runCatching { stream.close() }
+            try {
+                stream.close()
+            } catch (_: IOException) {
+            }
             pendingInputStream = null
         }
     }
