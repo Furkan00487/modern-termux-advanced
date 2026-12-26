@@ -20,12 +20,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.termux.ui.theme.ModernTermuxTheme
 import com.termux.x11.R
 import com.termux.x11.input.InputStub
 import com.termux.x11.ui.X11OverlayControls
 import com.termux.x11.ui.X11OverlayStateHolder
 import com.termux.x11.ui.X11StylusButtonMode
-import com.termux.x11.ui.theme.X11Theme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -54,7 +54,7 @@ class X11OverlayControlsTest {
         val modes = mutableListOf<Int>()
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.size(360.dp, 640.dp)) {
                     X11OverlayControls(
                         stateHolder = stateHolder,
@@ -97,7 +97,7 @@ class X11OverlayControlsTest {
         val received = mutableListOf<Int>()
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.size(360.dp, 640.dp)) {
                     X11OverlayControls(
                         stateHolder = stateHolder,
@@ -127,7 +127,7 @@ class X11OverlayControlsTest {
         val events = mutableListOf<Pair<Int, Boolean>>()
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.size(360.dp, 640.dp)) {
                     X11OverlayControls(
                         stateHolder = stateHolder,
@@ -176,7 +176,7 @@ class X11OverlayControlsTest {
         }
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.size(360.dp, 640.dp)) {
                     X11OverlayControls(
                         stateHolder = stateHolder,
@@ -212,7 +212,7 @@ class X11OverlayControlsTest {
         var savedRatio: Pair<Float, Float>? = null
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.size(360.dp, 640.dp)) {
                     X11OverlayControls(
                         stateHolder = stateHolder,
@@ -296,7 +296,7 @@ class X11OverlayControlsTest {
         var toggleCount = 0
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.size(360.dp, 640.dp)) {
                     X11OverlayControls(
                         stateHolder = stateHolder,
@@ -333,7 +333,7 @@ class X11OverlayControlsTest {
         val stateHolder = X11OverlayStateHolder()
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11OverlayControls(
                     stateHolder = stateHolder,
                     onStylusModeChanged = {},

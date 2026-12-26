@@ -10,7 +10,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import com.termux.R
-import com.termux.app.settings.theme.ModernTermuxTheme
+import com.termux.ui.theme.ModernTermuxTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

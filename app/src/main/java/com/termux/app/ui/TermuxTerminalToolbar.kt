@@ -81,13 +81,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.termux.R
-import com.termux.app.settings.theme.ModernTermuxTheme
-import com.termux.app.settings.theme.MonospaceValueTextStyle
 import com.termux.shared.termux.extrakeys.ExtraKeyButton
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo
 import com.termux.shared.termux.extrakeys.SpecialButton
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants
+import com.termux.ui.theme.ModernTermuxTheme
+import com.termux.ui.theme.MonospaceValueTextStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

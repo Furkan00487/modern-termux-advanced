@@ -6,11 +6,11 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.termux.ui.theme.ModernTermuxTheme
 import com.termux.x11.R
 import com.termux.x11.ui.X11DisplayEntry
 import com.termux.x11.ui.X11DisplaysDialog
 import com.termux.x11.ui.X11DisplaysDialogHost
-import com.termux.x11.ui.theme.X11Theme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -55,7 +55,7 @@ class X11DisplaysDialogTest {
         )
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11DisplaysDialog(
                     entries = entries,
                     onSelectDisplay = { selectedTag = it },
@@ -82,7 +82,7 @@ class X11DisplaysDialogTest {
         val context = RuntimeEnvironment.getApplication()
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11DisplaysDialog(
                     entries = emptyList(),
                     onSelectDisplay = {},
@@ -101,7 +101,7 @@ class X11DisplaysDialogTest {
         var dismissed = false
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11DisplaysDialog(
                     entries = emptyList(),
                     onSelectDisplay = {},

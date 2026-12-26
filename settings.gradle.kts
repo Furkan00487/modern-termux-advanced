@@ -6,4 +6,4 @@ pluginManagement {
     }
 }
 
-include(":app", ":termux-shared", ":terminal-emulator", ":terminal-view", ":x11", ":baselineprofile")
+include(":app", ":termux-shared", ":terminal-emulator", ":terminal-view", ":ui-theme", ":x11", ":baselineprofile")

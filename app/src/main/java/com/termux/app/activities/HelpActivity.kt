@@ -14,8 +14,8 @@ import androidx.compose.ui.Modifier
 import com.termux.R
 import com.termux.app.activities.TermuxWebViewerActivity
 import com.termux.app.settings.screens.TermuxWebViewerScreen
-import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.shared.termux.TermuxConstants
+import com.termux.ui.theme.ModernTermuxTheme
 
 /**
  * Material 3 Expressive Compose Help viewer displaying upstream Termux documentation.

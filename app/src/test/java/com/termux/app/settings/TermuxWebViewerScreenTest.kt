@@ -19,7 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.termux.app.activities.TermuxWebViewerActivity
 import com.termux.app.settings.screens.TermuxWebViewerScreen
-import com.termux.app.settings.theme.ModernTermuxTheme
+import com.termux.ui.theme.ModernTermuxTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

@@ -85,6 +85,7 @@ val jarStubTask = tasks.register<Jar>("jarStub") {
 }
 
 dependencies {
+    implementation(project(":ui-theme"))
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     api(libs.androidx.preference)
     implementation(libs.androidx.appcompat)

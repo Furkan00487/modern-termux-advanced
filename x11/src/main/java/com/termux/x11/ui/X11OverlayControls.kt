@@ -70,10 +70,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.termux.ui.theme.ModernTermuxTheme
 import com.termux.x11.MainActivity
 import com.termux.x11.R
 import com.termux.x11.input.InputStub
-import com.termux.x11.ui.theme.X11Theme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -341,7 +341,7 @@ object X11OverlayHost {
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
         )
         composeView.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11OverlayControls(
                     stateHolder = stateHolder,
                     onStylusModeChanged = callbacks::onStylusModeChanged,
@@ -1191,7 +1191,7 @@ private fun X11OverlayControlsPreview() {
             updateVisibleBounds(0f, 0f, 1080f, 840f, 0)
         }
     }
-    X11Theme {
+    ModernTermuxTheme {
         X11OverlayControls(
             stateHolder = stateHolder,
             onStylusModeChanged = {},
@@ -1217,7 +1217,7 @@ private fun X11OverlayControlsVerticalPreview() {
             updateVisibleBounds(0f, 0f, 1080f, 920f, 0)
         }
     }
-    X11Theme {
+    ModernTermuxTheme {
         X11OverlayControls(
             stateHolder = stateHolder,
             onStylusModeChanged = {},

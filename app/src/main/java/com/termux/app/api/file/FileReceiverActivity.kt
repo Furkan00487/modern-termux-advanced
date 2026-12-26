@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import com.termux.R
 import com.termux.app.TermuxService
-import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.app.ui.FileReceiverDialogState
 import com.termux.app.ui.FileReceiverErrorDialog
 import com.termux.app.ui.FileReceiverSaveDialog
@@ -32,6 +31,7 @@ import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
+import com.termux.ui.theme.ModernTermuxTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

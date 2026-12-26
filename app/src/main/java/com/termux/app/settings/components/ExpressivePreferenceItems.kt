@@ -37,8 +37,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.termux.app.settings.theme.ModernTermuxTheme
-import com.termux.app.settings.theme.MonospaceValueTextStyle
+import com.termux.ui.theme.ModernTermuxTheme
+import com.termux.ui.theme.MonospaceValueTextStyle
 import kotlin.math.roundToInt
 
 @Composable

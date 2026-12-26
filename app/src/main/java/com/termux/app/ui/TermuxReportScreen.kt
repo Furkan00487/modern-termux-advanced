@@ -53,7 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.settings.components.SettingsDetailTopBar
-import com.termux.app.settings.theme.MonospaceValueTextStyle
+import com.termux.ui.theme.MonospaceValueTextStyle
 
 internal data class ReportSection(
     val id: String,

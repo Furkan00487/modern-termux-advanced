@@ -74,8 +74,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.termux.ui.theme.ModernTermuxTheme
 import com.termux.x11.R
-import com.termux.x11.ui.theme.X11Theme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -97,7 +97,7 @@ object X11StubHost {
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
         )
         composeView.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11StubScreen(
                     onOpenPreferences = onOpenPreferences::run,
                     onOpenDisplays = onOpenDisplays::run,
@@ -201,7 +201,7 @@ fun X11StubScreen(
 
 @Composable
 private fun X11LogoHero() {
-    val glowColor = X11Theme.extendedColors.cyanGlow
+    val glowColor = ModernTermuxTheme.extendedColors.cyanGlow
     Box(
         modifier = Modifier
             .size(156.dp)
@@ -353,7 +353,7 @@ private fun X11StubActionItem(
 @Preview(name = "Phone", widthDp = 390, heightDp = 844, showBackground = true, backgroundColor = 0xFF000000)
 @Composable
 private fun X11StubScreenPhonePreview() {
-    X11Theme {
+    ModernTermuxTheme {
         X11StubScreen(
             onOpenPreferences = {},
             onOpenDisplays = {},
@@ -366,7 +366,7 @@ private fun X11StubScreenPhonePreview() {
 @Preview(name = "Landscape", widthDp = 800, heightDp = 360, showBackground = true, backgroundColor = 0xFF000000)
 @Composable
 private fun X11StubScreenLandscapePreview() {
-    X11Theme {
+    ModernTermuxTheme {
         X11StubScreen(
             onOpenPreferences = {},
             onOpenDisplays = {},

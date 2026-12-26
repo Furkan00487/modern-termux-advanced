@@ -65,8 +65,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.app.settings.theme.ModernTermuxTheme
-import com.termux.app.settings.theme.MonospaceValueTextStyle
+import com.termux.ui.theme.ModernTermuxTheme
+import com.termux.ui.theme.MonospaceValueTextStyle
 
 data class DrawerSessionItem(
     val handle: String,

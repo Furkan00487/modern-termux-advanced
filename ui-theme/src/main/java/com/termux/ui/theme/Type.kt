@@ -1,4 +1,4 @@
-package com.termux.app.settings.theme
+package com.termux.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle

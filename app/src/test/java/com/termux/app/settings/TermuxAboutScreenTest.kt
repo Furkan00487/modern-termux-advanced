@@ -22,9 +22,9 @@ import com.termux.app.settings.navigation.SettingsNavHost
 import com.termux.app.settings.navigation.SettingsRoute
 import com.termux.app.settings.screens.TermuxAboutScreen
 import com.termux.app.settings.screens.TermuxWebViewerScreen
-import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.TermuxUtils
+import com.termux.ui.theme.ModernTermuxTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

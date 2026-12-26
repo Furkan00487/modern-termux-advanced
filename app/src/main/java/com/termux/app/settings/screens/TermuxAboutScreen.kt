@@ -76,11 +76,11 @@ import com.termux.app.settings.components.SettingsGroupHeader
 import com.termux.app.settings.components.SettingsSegmentedGroup
 import com.termux.app.settings.data.TermuxSettingsUiState
 import com.termux.app.settings.navigation.SettingsRoute
-import com.termux.app.settings.theme.ModernTermuxTheme
-import com.termux.app.settings.theme.MonospaceValueTextStyle
 import com.termux.shared.termux.TermuxAboutInfo
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.TermuxUtils
+import com.termux.ui.theme.ModernTermuxTheme
+import com.termux.ui.theme.MonospaceValueTextStyle
 
 private data class AboutLinkItem(
     val title: String,

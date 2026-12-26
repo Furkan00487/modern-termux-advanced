@@ -29,9 +29,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.termux.R
 import com.termux.app.settings.screens.TermuxWebViewerScreen
-import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.shared.interact.ShareUtils
 import com.termux.shared.webkit.TermuxWebViewHelper
+import com.termux.ui.theme.ModernTermuxTheme
 
 /**
  * Edge-to-edge Material 3 Expressive WebView activity for viewing terminal URLs and verified App Links in-app.

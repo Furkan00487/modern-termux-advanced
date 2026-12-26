@@ -13,8 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.termux.R
-import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.shared.termux.TermuxConstants
+import com.termux.ui.theme.ModernTermuxTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

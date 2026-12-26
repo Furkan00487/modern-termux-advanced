@@ -14,7 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.termux.app.settings.navigation.SettingsNavHost
-import com.termux.app.settings.theme.ModernTermuxTheme
+import com.termux.ui.theme.ModernTermuxTheme
 import com.termux.x11.X11PreferenceBridge
 
 enum class SettingsSection {

@@ -15,9 +15,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import com.termux.ui.theme.ModernTermuxTheme
 import com.termux.x11.R
 import com.termux.x11.ui.X11StubScreen
-import com.termux.x11.ui.theme.X11Theme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -39,7 +39,7 @@ class X11StubScreenTest {
         val context = RuntimeEnvironment.getApplication()
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11StubScreen(
                     onOpenPreferences = {},
                     onOpenDisplays = {},
@@ -73,7 +73,7 @@ class X11StubScreenTest {
         var exitClicks = 0
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11StubScreen(
                     onOpenPreferences = { preferencesClicks++ },
                     onOpenDisplays = { displaysClicks++ },
@@ -102,7 +102,7 @@ class X11StubScreenTest {
         assertTrue(expectedDescription.contains("Upstream Termux:X11"))
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11StubScreen(
                     onOpenPreferences = {},
                     onOpenDisplays = {},
@@ -122,7 +122,7 @@ class X11StubScreenTest {
         val hiddenMatcher = SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11StubScreen(
                     onOpenPreferences = {},
                     onOpenDisplays = {},
@@ -147,7 +147,7 @@ class X11StubScreenTest {
         var exitClicked = false
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.size(width = 360.dp, height = 320.dp)) {
                     X11StubScreen(
                         onOpenPreferences = {},

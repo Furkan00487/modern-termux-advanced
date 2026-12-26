@@ -90,10 +90,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.termux.R
-import com.termux.app.settings.theme.ModernTermuxTheme
-import com.termux.app.settings.theme.MonospaceValueTextStyle
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.webkit.TermuxWebViewHelper
+import com.termux.ui.theme.ModernTermuxTheme
+import com.termux.ui.theme.MonospaceValueTextStyle
 
 /**
  * Reusable Compose overlay host for dialogs launched from {@link com.termux.app.TermuxActivity}.
