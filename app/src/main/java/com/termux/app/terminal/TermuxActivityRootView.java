@@ -3,6 +3,7 @@ package com.termux.app.terminal;
 import android.content.Context;
 import android.graphics.Rect;
 import android.inputmethodservice.InputMethodService;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,12 +13,17 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.termux.app.TermuxActivity;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.view.ViewUtils;
+
+import java.util.List;
 
 
 /**
@@ -75,6 +81,17 @@ public class TermuxActivityRootView extends LinearLayout implements ViewTreeObse
     private static final String LOG_TAG = "TermuxActivityRootView";
 
     private static int mStatusBarHeight;
+    private boolean mInsetsListenerAttached;
+    private boolean mImeVisible;
+    private int mLaidOutBottomMargin;
+    private boolean mRecomputeAfterLayout;
+    private final View.OnLayoutChangeListener mBottomSpaceLayoutListener =
+        (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (bottom != oldBottom && mImeVisible) {
+                post(this::recomputeBottomMarginFromLayout);
+            }
+        };
+    private View mObservedBottomSpaceView;
 
     public TermuxActivityRootView(Context context) {
         super(context);
@@ -99,6 +116,130 @@ public class TermuxActivityRootView extends LinearLayout implements ViewTreeObse
      */
     public void setIsRootViewLoggingEnabled(boolean value) {
         ROOT_VIEW_LOGGING_ENABLED = value;
+    }
+
+    /**
+     * On API 30+, tracks IME visibility and animation completion via WindowInsetsCompat and
+     * WindowInsetsAnimationCompat, and recomputes margins only after layout passes settle
+     * (including when bottomSpaceView moves due to extra-keys/toolbar toggles).
+     * Falls back to OnGlobalLayoutListener on API 24-29.
+     */
+    public void attachInsetsOrLayoutListener() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (mInsetsListenerAttached) return;
+            mInsetsListenerAttached = true;
+
+            View bottomSpaceView = mActivity != null ? mActivity.getTermuxActivityBottomSpaceView() : null;
+            if (bottomSpaceView != null) {
+                mObservedBottomSpaceView = bottomSpaceView;
+                bottomSpaceView.addOnLayoutChangeListener(mBottomSpaceLayoutListener);
+            }
+
+            ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
+                mStatusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+                mImeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
+                post(this::recomputeBottomMarginFromLayout);
+                return ViewCompat.onApplyWindowInsets(v, insets);
+            });
+            ViewCompat.setWindowInsetsAnimationCallback(this,
+                new WindowInsetsAnimationCompat.Callback(WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                    @NonNull
+                    @Override
+                    public WindowInsetsCompat onProgress(@NonNull WindowInsetsCompat insets,
+                                                         @NonNull List<WindowInsetsAnimationCompat> runningAnimations) {
+                        return insets;
+                    }
+
+                    @Override
+                    public void onEnd(@NonNull WindowInsetsAnimationCompat animation) {
+                        if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
+                            WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(TermuxActivityRootView.this);
+                            if (rootInsets != null) {
+                                mImeVisible = rootInsets.isVisible(WindowInsetsCompat.Type.ime());
+                            }
+                            post(TermuxActivityRootView.this::recomputeBottomMarginFromLayout);
+                        }
+                    }
+                });
+            ViewCompat.requestApplyInsets(this);
+        } else {
+            getViewTreeObserver().addOnGlobalLayoutListener(this);
+        }
+    }
+
+    public void detachInsetsOrLayoutListener() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!mInsetsListenerAttached) return;
+            mInsetsListenerAttached = false;
+            if (mObservedBottomSpaceView != null) {
+                mObservedBottomSpaceView.removeOnLayoutChangeListener(mBottomSpaceLayoutListener);
+                mObservedBottomSpaceView = null;
+            }
+            ViewCompat.setWindowInsetsAnimationCallback(this, null);
+            ViewCompat.setOnApplyWindowInsetsListener(this, null);
+        } else {
+            getViewTreeObserver().removeOnGlobalLayoutListener(this);
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        ViewGroup.LayoutParams lp = getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            mLaidOutBottomMargin = ((ViewGroup.MarginLayoutParams) lp).bottomMargin;
+        }
+        if (mInsetsListenerAttached && mImeVisible && (changed || mRecomputeAfterLayout)) {
+            mRecomputeAfterLayout = false;
+            post(this::recomputeBottomMarginFromLayout);
+        }
+    }
+
+    private void recomputeBottomMarginFromLayout() {
+        if (!mInsetsListenerAttached || mActivity == null || !mActivity.isVisible()) return;
+        View bottomSpaceView = mActivity.getTermuxActivityBottomSpaceView();
+        if (bottomSpaceView == null) return;
+
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) getLayoutParams();
+        if (mActivity.isInMultiWindowMode() || !mImeVisible) {
+            mRecomputeAfterLayout = false;
+            if (params.bottomMargin != 0) {
+                params.setMargins(0, 0, 0, 0);
+                setLayoutParams(params);
+            }
+            marginBottom = null;
+            lastMarginBottom = null;
+            return;
+        }
+
+        int currentMargin = params.bottomMargin;
+        // Skip reading screen coordinates until the previous margin update has been laid out,
+        // preventing double-counting (2m) when callbacks fire back-to-back in the same frame.
+        if (currentMargin != mLaidOutBottomMargin) {
+            mRecomputeAfterLayout = true;
+            return;
+        }
+        mRecomputeAfterLayout = false;
+
+        Rect[] windowAndViewRects = ViewUtils.getWindowAndViewRects(bottomSpaceView, mStatusBarHeight);
+        if (windowAndViewRects == null) return;
+
+        Rect windowAvailableRect = windowAndViewRects[0];
+        Rect bottomSpaceViewRect = windowAndViewRects[1];
+        int unadjustedBottom = bottomSpaceViewRect.bottom + mLaidOutBottomMargin;
+        int desiredMargin = Math.max(0, unadjustedBottom - windowAvailableRect.bottom);
+
+        if (ROOT_VIEW_LOGGING_ENABLED) {
+            Logger.logVerbose(LOG_TAG, "recomputeBottomMarginFromLayout: windowBottom=" + windowAvailableRect.bottom +
+                ", viewBottom=" + bottomSpaceViewRect.bottom + ", laidOutMargin=" + mLaidOutBottomMargin +
+                ", desiredMargin=" + desiredMargin);
+        }
+
+        if (currentMargin != desiredMargin) {
+            params.setMargins(0, 0, 0, desiredMargin);
+            setLayoutParams(params);
+            lastMarginBottom = desiredMargin > 0 ? desiredMargin : null;
+        }
     }
 
     @Override
@@ -132,8 +273,7 @@ public class TermuxActivityRootView extends LinearLayout implements ViewTreeObse
 
         // Skip in multi/floating window mode as the soft keyboard is detached from
         // the app window and wrong calculations may cause flicker.
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N &&
-            mActivity.isInMultiWindowMode()) {
+        if (mActivity.isInMultiWindowMode()) {
             if (params.bottomMargin != 0) {
                 if (root_view_logging_enabled)
                     Logger.logVerbose(LOG_TAG, "Resetting bottom margin in multi-window mode");

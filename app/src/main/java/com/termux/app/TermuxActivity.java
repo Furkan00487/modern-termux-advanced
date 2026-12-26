@@ -28,7 +28,6 @@ import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.activity.ActivityUtils;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
-import com.termux.shared.data.IntentUtils;
 import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.termux.TermuxConstants;
@@ -65,6 +64,8 @@ import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -167,6 +168,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The {@link TermuxActivity} broadcast receiver for various things like terminal style configuration changes.
      */
     private final BroadcastReceiver mTermuxActivityBroadcastReceiver = new TermuxActivityBroadcastReceiver();
+
+    private final ActivityResultLauncher<Intent> mManageStoragePermissionLauncher =
+        registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> requestStoragePermission(true)
+        );
 
     /**
      * The last toast shown, used cancel current toast before showing new in {@link #showToast(String, boolean)}.
@@ -487,12 +494,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
     public void addTermuxActivityRootViewGlobalLayoutListener() {
-        getTermuxActivityRootView().getViewTreeObserver().addOnGlobalLayoutListener(getTermuxActivityRootView());
+        getTermuxActivityRootView().attachInsetsOrLayoutListener();
     }
 
     public void removeTermuxActivityRootViewGlobalLayoutListener() {
         if (getTermuxActivityRootView() != null)
-            getTermuxActivityRootView().getViewTreeObserver().removeOnGlobalLayoutListener(getTermuxActivityRootView());
+            getTermuxActivityRootView().detachInsetsOrLayoutListener();
     }
 
 
@@ -984,9 +991,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return;
             }
 
-            // If permission is granted, then also setup storage symlinks.
-            if (PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(
-                activity, requestCode, true, !isPermissionCallback)) {
+            boolean prioritizeManage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+            boolean checkLegacy = !prioritizeManage && PermissionUtils.isLegacyExternalStoragePossible(activity);
+
+            // If permission is already granted, then also setup storage symlinks.
+            if (PermissionUtils.checkStoragePermission(activity, checkLegacy)) {
                 if (isPermissionCallback) {
                     Logger.logInfoAndShowToast(appContext, LOG_TAG,
                         activity.getString(com.termux.shared.R.string.msg_storage_permission_granted_on_request));
@@ -996,6 +1005,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             } else if (isPermissionCallback) {
                 Logger.logInfoAndShowToast(appContext, LOG_TAG,
                     activity.getString(com.termux.shared.R.string.msg_storage_permission_not_granted_on_request));
+            } else {
+                final TermuxActivity targetActivity = activity;
+                targetActivity.runOnUiThread(() -> {
+                    if (targetActivity.isFinishing() || targetActivity.isDestroyed()) return;
+                    PermissionUtils.checkAndRequestLegacyOrManageExternalStoragePermission(
+                        targetActivity, requestCode, true, true, targetActivity.mManageStoragePermissionLauncher);
+                });
             }
         }, "TermuxStoragePermission").start();
     }
@@ -1007,15 +1023,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         }
         PermissionUtils.requestMicrophonePermission(this, PermissionUtils.REQUEST_GRANT_MICROPHONE_PERMISSION);
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        Logger.logVerbose(LOG_TAG, "onActivityResult: requestCode: " + requestCode + ", resultCode: "  + resultCode + ", data: "  + IntentUtils.getIntentString(data));
-        if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
-            requestStoragePermission(true);
-        }
     }
 
     @Override

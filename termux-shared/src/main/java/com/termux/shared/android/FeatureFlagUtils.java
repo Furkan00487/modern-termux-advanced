@@ -85,16 +85,23 @@ public class FeatureFlagUtils {
     /**
      * Get all feature flags in their raw form.
      */
-    @SuppressWarnings("unchecked")
     public static Map<String, String> getAllFeatureFlags() {
         ReflectionUtils.bypassHiddenAPIReflectionRestrictions();
         try {
             @SuppressLint("PrivateApi") Class<?> clazz = Class.forName(FEATURE_FLAGS_CLASS);
             Method getAllFeatureFlagsMethod = ReflectionUtils.getDeclaredMethod(clazz, "getAllFeatureFlags");
             if (getAllFeatureFlagsMethod == null) return null;
-            return (Map<String, String>) ReflectionUtils.invokeMethod(getAllFeatureFlagsMethod, null).value;
+            Object rawValue = ReflectionUtils.invokeMethod(getAllFeatureFlagsMethod, null).value;
+            if (!(rawValue instanceof Map<?, ?>)) return null;
+            Map<?, ?> rawMap = (Map<?, ?>) rawValue;
+            Map<String, String> result = new java.util.HashMap<>(rawMap.size());
+            for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
+                if (entry.getKey() instanceof String && entry.getValue() instanceof String) {
+                    result.put((String) entry.getKey(), (String) entry.getValue());
+                }
+            }
+            return result;
         } catch (Exception e) {
-            // ClassCastException may be thrown
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to get all feature flags", e);
             return null;
         }
