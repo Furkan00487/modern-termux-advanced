@@ -556,7 +556,6 @@ public final class TerminalView extends View {
         return true;
     }
 
-    @RequiresApi(api = Build.VERSION_CODES.N)
     @Override
     public boolean showContextMenu(float x, float y) {
         if (mClient != null) mClient.onShowContextMenu();
@@ -844,8 +843,8 @@ public final class TerminalView extends View {
             return true;
         } else if (event.isSystem() && (!mClient.shouldBackButtonBeMappedToEscape() || keyCode != KeyEvent.KEYCODE_BACK)) {
             return super.onKeyDown(keyCode, event);
-        } else if (event.getAction() == KeyEvent.ACTION_MULTIPLE && keyCode == KeyEvent.KEYCODE_UNKNOWN) {
-            mTermSession.write(event.getCharacters());
+        } else if (isLegacyActionMultiple(event) && keyCode == KeyEvent.KEYCODE_UNKNOWN) {
+            mTermSession.write(getLegacyKeyCharacters(event));
             return true;
         } else if (keyCode == KeyEvent.KEYCODE_LANGUAGE_SWITCH) {
             return super.onKeyDown(keyCode, event);
@@ -1574,7 +1573,6 @@ public final class TerminalView extends View {
      * Define functions required for long hold toolbar.
      */
     private final Runnable mShowFloatingToolbar = new Runnable() {
-        @RequiresApi(api = Build.VERSION_CODES.M)
         @Override
         public void run() {
             if (getTextSelectionActionMode() != null) {
@@ -1583,7 +1581,6 @@ public final class TerminalView extends View {
         }
     };
 
-    @RequiresApi(api = Build.VERSION_CODES.M)
     private void showFloatingToolbar() {
         if (getTextSelectionActionMode() != null) {
             int delay = ViewConfiguration.getDoubleTapTimeout();
@@ -1591,7 +1588,6 @@ public final class TerminalView extends View {
         }
     }
 
-    @RequiresApi(api = Build.VERSION_CODES.M)
     void hideFloatingToolbar() {
         if (getTextSelectionActionMode() != null) {
             removeCallbacks(mShowFloatingToolbar);
@@ -1600,7 +1596,7 @@ public final class TerminalView extends View {
     }
 
     public void updateFloatingToolbarVisibility(MotionEvent event) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && getTextSelectionActionMode() != null) {
+        if (getTextSelectionActionMode() != null) {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_MOVE:
                     hideFloatingToolbar();
@@ -1610,6 +1606,16 @@ public final class TerminalView extends View {
                     showFloatingToolbar();
             }
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean isLegacyActionMultiple(KeyEvent event) {
+        return event.getAction() == KeyEvent.ACTION_MULTIPLE;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static String getLegacyKeyCharacters(KeyEvent event) {
+        return event.getCharacters();
     }
 
 }

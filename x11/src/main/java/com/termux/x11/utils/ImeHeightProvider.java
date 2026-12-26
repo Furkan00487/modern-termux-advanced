@@ -71,7 +71,7 @@ public class ImeHeightProvider {
         popup.setFocusable(false);
         popup.setTouchable(false);
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
-        popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        setLegacySoftInputAdjustResize(popup);
 
         content.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {
@@ -120,5 +120,10 @@ public class ImeHeightProvider {
                     : imeHeight > 0;
         }
         activity.setIme(imeHeight, imeShown);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void setLegacySoftInputAdjustResize(PopupWindow popup) {
+        popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
 }

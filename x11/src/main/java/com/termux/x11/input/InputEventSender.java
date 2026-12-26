@@ -278,16 +278,17 @@ public final class InputEventSender {
         // This ensures that on-screen keyboard always injects input that
         // correspond to what user sees on the screen, while physical keyboard
         // acts as if it is connected to the remote host.
-        if (e.getAction() == ACTION_MULTIPLE) {
-            if (e.getCharacters() != null)
-                mInjector.sendTextEvent(e.getCharacters().getBytes(UTF_8));
+        if (isLegacyActionMultiple(e)) {
+            String chars = getLegacyKeyCharacters(e);
+            if (chars != null)
+                mInjector.sendTextEvent(chars.getBytes(UTF_8));
             else if (e.getUnicodeChar() != 0)
                 mInjector.sendTextEvent(String.valueOf((char)e.getUnicodeChar()).getBytes(UTF_8));
             return true;
         }
 
         boolean no_modifiers = (!e.isAltPressed() && !e.isCtrlPressed() && !e.isMetaPressed())
-                || ((e.getMetaState() & META_ALT_RIGHT_ON) != 0 && (e.getCharacters() != null || e.getUnicodeChar() != 0)); // For layouts with AltGr
+                || ((e.getMetaState() & META_ALT_RIGHT_ON) != 0 && (getLegacyKeyCharacters(e) != null || e.getUnicodeChar() != 0)); // For layouts with AltGr
         // For Enter getUnicodeChar() returns 10 (line feed), but we still
         // want to send it as KeyEvent.
         int unicode = keyCode != KEYCODE_ENTER ? e.getUnicodeChar() : 0;
@@ -334,7 +335,8 @@ public final class InputEventSender {
             if (e.getKeyCode() != i[0])
                 continue;
 
-            if ((e.getCharacters() != null && String.valueOf(i[1]).contentEquals(e.getCharacters()))
+            String legacyChars = getLegacyKeyCharacters(e);
+            if ((legacyChars != null && String.valueOf(i[1]).contentEquals(legacyChars))
                     || e.getUnicodeChar() == i[1]) {
                 mInjector.sendKeyEvent(0, KEYCODE_SHIFT_LEFT, pressed);
                 mInjector.sendKeyEvent(0, i[2], pressed);
@@ -377,5 +379,15 @@ public final class InputEventSender {
                 && (sources & (InputDevice.SOURCE_TOUCHSCREEN | InputDevice.SOURCE_TOUCHPAD)) != 0
                 && (sources & InputDevice.SOURCE_STYLUS) == 0
                 && !TOUCH_NAV_KEYCODES.contains(event.getKeyCode());
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean isLegacyActionMultiple(KeyEvent event) {
+        return event.getAction() == ACTION_MULTIPLE;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static String getLegacyKeyCharacters(KeyEvent event) {
+        return event.getCharacters();
     }
 }

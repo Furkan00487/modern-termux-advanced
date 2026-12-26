@@ -1,6 +1,5 @@
 package com.termux.shared.android;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
@@ -262,8 +261,7 @@ public class AndroidUtils {
 
 
     public static String getCurrentTimeStamp() {
-        @SuppressLint("SimpleDateFormat")
-        final SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z");
+        final SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US);
         df.setTimeZone(TimeZone.getTimeZone("UTC"));
         return df.format(new Date());
     }

@@ -343,7 +343,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         // http://tools.android.com/tech-docs/lint-in-studio-2-3#TOC-WifiManager-Leak
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        mWifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, TermuxConstants.TERMUX_APP_NAME.toLowerCase());
+        int wifiLockMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            : getLegacyWifiLockMode();
+        mWifiLock = wm.createWifiLock(wifiLockMode, TermuxConstants.TERMUX_APP_NAME.toLowerCase());
         mWifiLock.acquire();
 
         if (!PermissionUtils.checkIfBatteryOptimizationsDisabled(this)) {
@@ -396,7 +399,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         // If EXTRA_RUNNER is passed, use that, otherwise check EXTRA_BACKGROUND and default to Runner.TERMINAL_SESSION
         executionCommand.runner = IntentUtils.getStringExtraIfSet(intent, TERMUX_SERVICE.EXTRA_RUNNER,
-            (intent.getBooleanExtra(TERMUX_SERVICE.EXTRA_BACKGROUND, false) ? Runner.APP_SHELL.getName() : Runner.TERMINAL_SESSION.getName()));
+            (hasLegacyBackgroundExtra(intent) ? Runner.APP_SHELL.getName() : Runner.TERMINAL_SESSION.getName()));
         if (Runner.runnerOf(executionCommand.runner) == null) {
             String errmsg = this.getString(R.string.error_termux_service_invalid_execution_command_runner, executionCommand.runner);
             executionCommand.setStateFailed(Errno.ERRNO_FAILED.getCode(), errmsg);
@@ -1014,6 +1017,16 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     }
 
 
+
+    @SuppressWarnings("deprecation")
+    private static int getLegacyWifiLockMode() {
+        return WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean hasLegacyBackgroundExtra(Intent intent) {
+        return intent.getBooleanExtra(TERMUX_SERVICE.EXTRA_BACKGROUND, false);
+    }
 
     public boolean wantsToStop() {
         return mWantsToStop;

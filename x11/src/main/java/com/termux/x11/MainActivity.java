@@ -255,7 +255,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
-    @SuppressLint({"AppCompatMethod", "ObsoleteSdkInt", "ClickableViewAccessibility", "WrongConstant", "UnspecifiedRegisterReceiverFlag"})
+    @SuppressLint({"AppCompatMethod", "ClickableViewAccessibility", "WrongConstant"})
     protected void onCreate(Bundle savedInstanceState) {
         ensureNativeLibraryLoaded();
         super.onCreate(savedInstanceState);

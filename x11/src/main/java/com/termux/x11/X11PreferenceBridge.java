@@ -12,7 +12,6 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Display;
 import android.view.InputDevice;
-import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -65,19 +64,8 @@ public final class X11PreferenceBridge {
     }
 
     public static int resolveDisplayId(@NonNull Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                Display d = context.getDisplay();
-                if (d != null) return d.getDisplayId();
-            } catch (UnsupportedOperationException ignored) {
-                // Non-display Context falls through to WindowManager lookup.
-            }
-        }
         try {
-            WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
-            if (wm != null && wm.getDefaultDisplay() != null) {
-                return wm.getDefaultDisplay().getDisplayId();
-            }
+            return ContextCompat.getDisplayOrDefault(context).getDisplayId();
         } catch (Throwable ignored) {
             // Robolectric or service contexts without WindowManager fall back to default display.
         }

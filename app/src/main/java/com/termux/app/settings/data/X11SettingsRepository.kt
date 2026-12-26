@@ -196,15 +196,19 @@ class X11SettingsRepository(
         }
     }
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     fun startObserving() {
         val filter = IntentFilter(LoriePreferences.ACTION_PREFERENCES_CHANGED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.registerReceiver(broadcastReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
-            context.registerReceiver(broadcastReceiver, filter)
+            registerLegacyReceiver(filter)
         }
         refresh()
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private fun registerLegacyReceiver(filter: IntentFilter) {
+        context.registerReceiver(broadcastReceiver, filter)
     }
 
     fun stopObserving() {
