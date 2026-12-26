@@ -41,8 +41,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.termux.R
-import com.termux.app.settings.theme.ModernTermuxTheme
-import com.termux.app.settings.theme.MonospaceValueTextStyle
+import com.termux.ui.theme.ModernTermuxTheme
+import com.termux.ui.theme.MonospaceValueTextStyle
 
 sealed interface FileReceiverDialogState {
     data object Hidden : FileReceiverDialogState

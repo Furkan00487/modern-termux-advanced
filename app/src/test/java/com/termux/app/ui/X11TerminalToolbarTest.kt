@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import com.termux.ui.theme.ModernTermuxTheme
 import com.termux.x11.extrakeys.ExtraKeyButton
 import com.termux.x11.extrakeys.ExtraKeysConstants
 import com.termux.x11.extrakeys.ExtraKeysInfo
@@ -34,7 +35,6 @@ import com.termux.x11.ui.X11ToolbarStateHolder
 import com.termux.x11.ui.X11_TOOLBAR_PAGE_EXTRA_KEYS
 import com.termux.x11.ui.X11_TOOLBAR_PAGE_TEXT_INPUT
 import com.termux.x11.ui.resolveX11ExtraKeyColors
-import com.termux.x11.ui.theme.X11Theme
 import com.termux.x11.utils.TermuxX11ExtraKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,7 +73,7 @@ class X11TerminalToolbarTest {
         val events = mutableListOf<Pair<SpecialButton, Boolean>>()
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.width(412.dp).height(44.dp)) {
                     X11TerminalToolbar(
                         stateHolder = stateHolder,
@@ -133,7 +133,7 @@ class X11TerminalToolbarTest {
     fun lockedAndActiveColorsMatchDesignAndPressFlashOverrides() {
         lateinit var scheme: ColorScheme
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 scheme = MaterialTheme.colorScheme
             }
         }
@@ -164,7 +164,7 @@ class X11TerminalToolbarTest {
         composeRule.mainClock.autoAdvance = false
         try {
             composeRule.setContent {
-                X11Theme {
+                ModernTermuxTheme {
                     Box(modifier = Modifier.width(412.dp).height(75.dp)) {
                         X11TerminalToolbar(
                             stateHolder = stateHolder,
@@ -227,7 +227,7 @@ class X11TerminalToolbarTest {
         val isVertical = dockPosition == X11ToolbarDockPosition.LEFT || dockPosition == X11ToolbarDockPosition.RIGHT
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(
                     modifier = Modifier
                         .width(if (isVertical) 44.dp else 200.dp)
@@ -265,7 +265,7 @@ class X11TerminalToolbarTest {
             ExtraKeysConstants.CONTROL_CHARS_ALIASES,
         )
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.width(450.dp).height(44.dp)) {
                     X11ExtraKeysPage(
                         extraKeysInfo = info,
@@ -306,7 +306,7 @@ class X11TerminalToolbarTest {
         var acceptSend = true
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.width(412.dp).height(44.dp)) {
                     X11TerminalToolbar(
                         stateHolder = stateHolder,
@@ -355,7 +355,7 @@ class X11TerminalToolbarTest {
         stateHolder.currentPage = X11_TOOLBAR_PAGE_EXTRA_KEYS
 
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 val width = if (stateHolder.isExpandedTextInput) 412.dp else 88.dp
                 val height = if (stateHolder.isExpandedTextInput) 44.dp else 412.dp
                 Box(modifier = Modifier.width(width).height(height)) {
@@ -425,7 +425,7 @@ class X11TerminalToolbarTest {
             ExtraKeysConstants.CONTROL_CHARS_ALIASES,
         )
         composeRule.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 Box(modifier = Modifier.width(44.dp).height(240.dp)) {
                     X11ExtraKeysPage(
                         extraKeysInfo = info,

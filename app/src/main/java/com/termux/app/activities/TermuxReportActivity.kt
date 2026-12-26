@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.termux.R
-import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.app.ui.TermuxReportScreen
 import com.termux.shared.activities.ReportActivity
 import com.termux.shared.android.PermissionUtils
@@ -29,6 +28,7 @@ import com.termux.shared.interact.ShareUtils
 import com.termux.shared.logger.Logger
 import com.termux.shared.models.ReportInfo
 import com.termux.shared.termux.TermuxConstants
+import com.termux.ui.theme.ModernTermuxTheme
 
 /**
  * Material 3 Expressive Compose activity displaying issue, crash, and plugin error reports in `:app`.

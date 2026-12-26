@@ -12,7 +12,7 @@ import com.termux.R
 import com.termux.app.activities.SettingsActivity
 import com.termux.app.activities.SettingsSection
 import com.termux.app.settings.navigation.SettingsNavHost
-import com.termux.app.settings.theme.ModernTermuxTheme
+import com.termux.ui.theme.ModernTermuxTheme
 import com.termux.x11.X11PreferenceBridge
 import org.junit.Assert.assertEquals
 import org.junit.Rule

@@ -101,13 +101,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.termux.ui.theme.ModernTermuxTheme
+import com.termux.ui.theme.MonospaceValueTextStyle
 import com.termux.x11.R
 import com.termux.x11.extrakeys.ExtraKeyButton
 import com.termux.x11.extrakeys.ExtraKeysConstants
 import com.termux.x11.extrakeys.ExtraKeysInfo
 import com.termux.x11.extrakeys.SpecialButton
-import com.termux.x11.ui.theme.X11MonospaceValueTextStyle
-import com.termux.x11.ui.theme.X11Theme
 import com.termux.x11.utils.TermuxX11ExtraKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -360,7 +360,7 @@ object X11ToolbarHost {
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
         )
         composeView.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11TerminalToolbar(
                     stateHolder = stateHolder,
                     onExtraKeyClick = callbacks::onExtraKeyClick,
@@ -1026,7 +1026,7 @@ internal fun X11TextInputPage(
             BasicTextField(
                 state = textFieldState,
                 lineLimits = TextFieldLineLimits.SingleLine,
-                textStyle = X11MonospaceValueTextStyle.copy(color = colorScheme.onSurface),
+                textStyle = MonospaceValueTextStyle.copy(color = colorScheme.onSurface),
                 cursorBrush = SolidColor(colorScheme.primary),
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Send,
@@ -1093,7 +1093,7 @@ private fun X11ExtraKeysBottomPreview() {
             ExtraKeysConstants.CONTROL_CHARS_ALIASES,
         )
     }
-    X11Theme {
+    ModernTermuxTheme {
         X11ExtraKeysPage(
             extraKeysInfo = info,
             dockPosition = X11ToolbarDockPosition.BOTTOM,
@@ -1118,7 +1118,7 @@ private fun X11ExtraKeysLeftPreview() {
             ExtraKeysConstants.CONTROL_CHARS_ALIASES,
         )
     }
-    X11Theme {
+    ModernTermuxTheme {
         X11ExtraKeysPage(
             extraKeysInfo = info,
             dockPosition = X11ToolbarDockPosition.LEFT,
@@ -1136,7 +1136,7 @@ private fun X11ExtraKeysLeftPreview() {
 @Composable
 private fun X11TextInputPagePreview() {
     val state = remember { TextFieldState(initialText = "xrandr --listmonitors") }
-    X11Theme {
+    ModernTermuxTheme {
         X11TextInputPage(
             textFieldState = state,
             isPageActive = false,

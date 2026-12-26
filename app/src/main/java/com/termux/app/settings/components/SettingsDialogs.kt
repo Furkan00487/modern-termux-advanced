@@ -51,8 +51,8 @@ import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.app.settings.data.ChoiceOption
 import com.termux.app.settings.data.X11SettingsRules
-import com.termux.app.settings.theme.MonospaceValueTextStyle
 import com.termux.shared.interact.ShareUtils
+import com.termux.ui.theme.MonospaceValueTextStyle
 import com.termux.x11.R as X11R
 
 @Composable

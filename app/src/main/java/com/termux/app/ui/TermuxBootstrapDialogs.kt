@@ -57,8 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.termux.R
-import com.termux.app.settings.theme.ModernTermuxTheme
-import com.termux.app.settings.theme.MonospaceValueTextStyle
+import com.termux.ui.theme.ModernTermuxTheme
+import com.termux.ui.theme.MonospaceValueTextStyle
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

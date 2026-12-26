@@ -35,9 +35,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.termux.ui.theme.ModernTermuxTheme
+import com.termux.ui.theme.MonospaceValueTextStyle
 import com.termux.x11.R
-import com.termux.x11.ui.theme.X11MonospaceValueTextStyle
-import com.termux.x11.ui.theme.X11Theme
 import java.util.TreeMap
 import java.util.function.Consumer
 
@@ -84,7 +84,7 @@ object X11DisplaysDialogHost {
         )
         composeView.visibility = View.VISIBLE
         composeView.setContent {
-            X11Theme {
+            ModernTermuxTheme {
                 X11DisplaysDialog(
                     entries = entries,
                     onSelectDisplay = { selectedTag ->
@@ -238,17 +238,17 @@ private fun X11DisplayRow(
     onClick: () -> Unit,
 ) {
     val badgeContainer = if (entry.isPending) {
-        X11Theme.extendedColors.warningContainer
+        ModernTermuxTheme.extendedColors.warningContainer
     } else {
         MaterialTheme.colorScheme.primaryContainer
     }
     val badgeContent = if (entry.isPending) {
-        X11Theme.extendedColors.warning
+        ModernTermuxTheme.extendedColors.warning
     } else {
         MaterialTheme.colorScheme.onPrimaryContainer
     }
     val iconTint = if (entry.isPending) {
-        X11Theme.extendedColors.warning
+        ModernTermuxTheme.extendedColors.warning
     } else {
         MaterialTheme.colorScheme.primary
     }
@@ -278,7 +278,7 @@ private fun X11DisplayRow(
         )
         Text(
             text = entry.tag,
-            style = X11MonospaceValueTextStyle,
+            style = MonospaceValueTextStyle,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -303,7 +303,7 @@ private fun X11DisplayRow(
 @Preview(showBackground = true, backgroundColor = 0xFF000000)
 @Composable
 private fun X11DisplaysDialogPreview() {
-    X11Theme {
+    ModernTermuxTheme {
         X11DisplaysDialog(
             entries = listOf(
                 X11DisplayEntry(tag = "desktop-main", isPending = false),
@@ -318,7 +318,7 @@ private fun X11DisplaysDialogPreview() {
 @Preview(showBackground = true, backgroundColor = 0xFF000000)
 @Composable
 private fun X11DisplaysDialogEmptyPreview() {
-    X11Theme {
+    ModernTermuxTheme {
         X11DisplaysDialog(
             entries = emptyList(),
             onSelectDisplay = {},

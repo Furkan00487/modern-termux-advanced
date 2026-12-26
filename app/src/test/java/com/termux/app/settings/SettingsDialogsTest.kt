@@ -13,8 +13,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.termux.app.settings.components.ExtraKeysConfigDialog
 import com.termux.app.settings.components.buildExtraKeysConfigDescription
-import com.termux.app.settings.theme.ModernTermuxTheme
 import com.termux.shared.termux.TermuxConstants
+import com.termux.ui.theme.ModernTermuxTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

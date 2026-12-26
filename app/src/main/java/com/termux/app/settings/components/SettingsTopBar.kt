@@ -22,7 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
-import com.termux.app.settings.theme.ModernTermuxTheme
+import com.termux.ui.theme.ModernTermuxTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

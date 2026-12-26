@@ -266,6 +266,7 @@ dependencies {
 
     implementation(project(":terminal-view"))
     implementation(project(":termux-shared"))
+    implementation(project(":ui-theme"))
     implementation(project(":x11"))
     baselineProfile(project(":baselineprofile"))
 

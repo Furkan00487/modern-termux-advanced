@@ -1,4 +1,4 @@
-package com.termux.x11.ui.theme
+package com.termux.ui.theme
 
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -6,24 +6,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 
-object X11Theme {
-    val extendedColors: X11ExtendedColors
+object ModernTermuxTheme {
+    val extendedColors: ModernTermuxExtendedColors
         @Composable
         @ReadOnlyComposable
-        get() = LocalX11ExtendedColors.current
+        get() = LocalExtendedColors.current
 }
 
 @Composable
-fun X11Theme(
+fun ModernTermuxTheme(
     content: @Composable () -> Unit,
 ) {
-    val extendedColors = X11ExtendedColors()
-    CompositionLocalProvider(LocalX11ExtendedColors provides extendedColors) {
+    val extendedColors = ModernTermuxExtendedColors()
+    CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
         MaterialExpressiveTheme(
-            colorScheme = X11DarkColorScheme,
+            colorScheme = ModernTermuxDarkColorScheme,
             motionScheme = MotionScheme.expressive(),
-            shapes = X11Shapes,
-            typography = X11Typography,
+            shapes = ModernTermuxShapes,
+            typography = ModernTermuxTypography,
             content = content,
         )
     }
