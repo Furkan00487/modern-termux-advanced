@@ -88,6 +88,18 @@ public class MarkdownUtilsTest {
         assertEquals(1, fenced.getSpans(0, fenced.length(), TypefaceSpan.class).length);
         assertEquals(0, fenced.getSpans(0, fenced.length(), StyleSpan.class).length);
 
+        Spanned singleLineCmd = MarkdownUtils.getSpannedMarkdownText(context, "```ls```");
+        assertEquals("ls", singleLineCmd.toString());
+        assertEquals(1, singleLineCmd.getSpans(0, singleLineCmd.length(), TypefaceSpan.class).length);
+
+        Spanned singleLineMultiWord = MarkdownUtils.getSpannedMarkdownText(context, "```pkg install x```");
+        assertEquals("pkg install x", singleLineMultiWord.toString());
+        assertEquals(1, singleLineMultiWord.getSpans(0, singleLineMultiWord.length(), TypefaceSpan.class).length);
+
+        Spanned fencedNoLang = MarkdownUtils.getSpannedMarkdownText(context, "```\necho hi\n```");
+        assertEquals("echo hi\n", fencedNoLang.toString());
+        assertEquals(1, fencedNoLang.getSpans(0, fencedNoLang.length(), TypefaceSpan.class).length);
+
         Spanned inlineLiteral = MarkdownUtils.getSpannedMarkdownText(context, "`ls **foo**`");
         assertEquals("ls **foo**", inlineLiteral.toString());
         assertEquals(1, inlineLiteral.getSpans(0, inlineLiteral.length(), TypefaceSpan.class).length);

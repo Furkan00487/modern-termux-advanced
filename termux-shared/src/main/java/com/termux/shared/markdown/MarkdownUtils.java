@@ -113,7 +113,7 @@ public class MarkdownUtils {
 
 
     private static final Pattern markdownTokenPattern = Pattern.compile(
-        "```(?:[A-Za-z0-9_+-]+)?\\r?\\n?([\\s\\S]*?)```"
+        "```(?:[A-Za-z0-9_+-]+\\r?\\n|\\r?\\n)?([\\s\\S]*?)```"
             + "|`([^`\\n]+)`"
             + "|(?<![\\w*])\\*\\*(?!\\s)((?:`[^`\\n]+`|[^*\\n])+?)(?<!\\s)\\*\\*(?![\\w*])"
             + "|(?<!~)~~(?!\\s)((?:`[^`\\n]+`|[^~\\n])+?)(?<!\\s)~~(?!~)"
