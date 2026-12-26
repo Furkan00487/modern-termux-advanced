@@ -64,8 +64,6 @@ dependencies {
     implementation(libs.guava.android)
     implementation(libs.markwon.core)
     implementation(libs.markwon.ext.strikethrough)
-    implementation(libs.markwon.linkify)
-    implementation(libs.markwon.recycler)
     implementation(libs.hiddenapibypass)
     implementation(libs.commons.io)
 

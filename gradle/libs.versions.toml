@@ -93,8 +93,6 @@ guava-jre = { module = "com.google.guava:guava", version.ref = "guava-jre" }
 listenablefuture = { module = "com.google.guava:listenablefuture", version.ref = "listenablefuture" }
 markwon-core = { module = "io.noties.markwon:core", version.ref = "markwon" }
 markwon-ext-strikethrough = { module = "io.noties.markwon:ext-strikethrough", version.ref = "markwon" }
-markwon-linkify = { module = "io.noties.markwon:linkify", version.ref = "markwon" }
-markwon-recycler = { module = "io.noties.markwon:recycler", version.ref = "markwon" }
 hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenapibypass" }
 commons-io = { module = "commons-io:commons-io", version.ref = "commons-io" }
 termux-am-library = { module = "com.termux:termux-am-library", version.ref = "termux-am-library" }
