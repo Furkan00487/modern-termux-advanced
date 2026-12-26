@@ -11,6 +11,7 @@
         tools:ignore="DataExtractionRules,GoogleAppIndexingWarning">
         <activity
             android:name=".MainActivity"
+            android:enableOnBackInvokedCallback="false"
             android:taskAffinity=".MainActivity"
             android:icon="@mipmap/lorie_ic_launcher"
             android:roundIcon="@mipmap/lorie_ic_launcher_round"
@@ -30,6 +31,7 @@
         </activity>
         <activity
             android:name=".MainActivity$MainActivityTagged"
+            android:enableOnBackInvokedCallback="false"
             android:taskAffinity=""
             android:theme="@style/LorieAppTheme"
             android:documentLaunchMode="intoExisting"

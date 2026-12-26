@@ -63,6 +63,7 @@
 
         <activity
             android:name=".app.TermuxActivity"
+            android:enableOnBackInvokedCallback="false"
             android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="@string/application_name"
@@ -102,6 +103,7 @@
 
         <activity
             android:name=".app.activities.HelpActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="false"
             android:label="@string/settings_about_docs_title"
             android:parentActivityName=".app.TermuxActivity"
@@ -112,6 +114,7 @@
 
         <activity
             android:name=".app.activities.TermuxWebViewerActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="false"
             android:label="@string/application_name"
             android:launchMode="singleTop"
@@ -141,6 +144,7 @@
 
         <activity
             android:name=".app.activities.SettingsActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:label="@string/title_activity_termux_settings"
             android:resizeableActivity="true"
@@ -176,6 +180,7 @@
         <activity
             android:name=".app.activities.TermuxReportActivity"
             android:documentLaunchMode="intoExisting"
+            android:enableOnBackInvokedCallback="true"
             android:exported="false"
             android:label="@string/action_report_issue"
             android:parentActivityName=".app.TermuxActivity"
@@ -186,6 +191,7 @@
 
         <activity
             android:name=".app.api.file.FileReceiverActivity"
+            android:enableOnBackInvokedCallback="true"
             android:excludeFromRecents="true"
             android:exported="false"
             android:noHistory="true"
