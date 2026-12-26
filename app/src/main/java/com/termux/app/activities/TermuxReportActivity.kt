@@ -7,7 +7,6 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,6 +17,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.os.BundleCompat
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.termux.R
 import com.termux.app.ui.TermuxReportScreen
 import com.termux.shared.activities.ReportActivity
@@ -60,15 +62,6 @@ class TermuxReportActivity : AppCompatActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         super.onCreate(savedInstanceState)
-
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    finishAndRemoveTask()
-                }
-            },
-        )
 
         val bundle = savedInstanceState ?: intent?.extras
         if (!loadReportInfo(bundle)) {
@@ -144,6 +137,12 @@ class TermuxReportActivity : AppCompatActivity() {
 
         setContent {
             ModernTermuxTheme {
+                val backState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+                NavigationBackHandler(
+                    state = backState,
+                    isBackEnabled = true,
+                    onBackCompleted = { finishAndRemoveTask() },
+                )
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,

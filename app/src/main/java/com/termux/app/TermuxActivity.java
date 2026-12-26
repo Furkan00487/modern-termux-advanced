@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.ServiceConnection;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -63,7 +64,9 @@ import com.termux.terminal.TerminalSessionClient;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
+import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.SystemBarStyle;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -169,6 +172,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private final BroadcastReceiver mTermuxActivityBroadcastReceiver = new TermuxActivityBroadcastReceiver();
 
+    private OnBackPressedCallback mDrawerBackCallback;
+
     private final ActivityResultLauncher<Intent> mManageStoragePermissionLauncher =
         registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -230,6 +235,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         setActivityTheme();
 
+        EdgeToEdge.enable(
+            this,
+            SystemBarStyle.dark(Color.TRANSPARENT),
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        );
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+
         super.onCreate(savedInstanceState);
 
         setContentView(R.layout.activity_termux);
@@ -263,12 +277,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             controller.hide(WindowInsetsCompat.Type.statusBars());
         }
 
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+        mDrawerBackCallback = new OnBackPressedCallback(false) {
             @Override
             public void handleOnBackPressed() {
-                handleBackPressed();
+                getDrawer().closeDrawers();
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, mDrawerBackCallback);
+        DrawerLayout drawerLayout = getDrawer();
+        drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerOpened(@NonNull View drawerView) {
+                mDrawerBackCallback.setEnabled(true);
+            }
+
+            @Override
+            public void onDrawerClosed(@NonNull View drawerView) {
+                mDrawerBackCallback.setEnabled(false);
             }
         });
+        drawerLayout.post(() -> mDrawerBackCallback.setEnabled(drawerLayout.isDrawerOpen(Gravity.START)));
 
         setTermuxTerminalViewAndClients();
 
@@ -745,17 +773,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         String textInput = mToolbarStateHolder.getSavedTextInput();
         if (!textInput.isEmpty()) savedInstanceState.putString(ARG_TERMINAL_TOOLBAR_TEXT_INPUT, textInput);
         savedInstanceState.putInt(ARG_TERMINAL_TOOLBAR_PAGE, mToolbarStateHolder.getCurrentPage());
-    }
-
-    private void handleBackPressed() {
-        if (mTerminalDialogComposeView != null && mTerminalDialogComposeView.getVisibility() == View.VISIBLE) {
-            TermuxTerminalDialogHost.hide(mTerminalDialogComposeView);
-            if (mTerminalView != null) mTerminalView.unsetStoredSelectedText();
-        } else if (getDrawer().isDrawerOpen(Gravity.START)) {
-            getDrawer().closeDrawers();
-        } else {
-            finishActivityIfNotFinishing();
-        }
     }
 
     public void finishActivityIfNotFinishing() {
