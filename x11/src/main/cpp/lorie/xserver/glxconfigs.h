@@ -39,14 +39,14 @@ static __GLXconfig *lorieGlxConfigs(void) {
     if (count)
         return configs;
 
-    for (int pass = 0; pass < ARRAY_SIZE(visualTypes); pass++) {
-        for (int f = 0; f < ARRAY_SIZE(formats); f++) {
+    for (size_t pass = 0; pass < ARRAY_SIZE(visualTypes); pass++) {
+        for (size_t f = 0; f < ARRAY_SIZE(formats); f++) {
             const ColorFormat *format = &formats[f];
             int rgbBits = format->bits[0] + format->bits[1] + format->bits[2] + format->bits[3];
 
-            for (int g = 0; g < ARRAY_SIZE(sampleGroups); g++)
-                for (int z = 0; z < ARRAY_SIZE(zsFormats); z++)
-                    for (int b = 0; b < ARRAY_SIZE(bufferModes); b++)
+            for (size_t g = 0; g < ARRAY_SIZE(sampleGroups); g++)
+                for (size_t z = 0; z < ARRAY_SIZE(zsFormats); z++)
+                    for (size_t b = 0; b < ARRAY_SIZE(bufferModes); b++)
                         for (int a = 0; a < sampleGroups[g].accumModes; a++) {
                             __GLXconfig *c = &configs[count];
                             int slow = accumBits[a] != 0;

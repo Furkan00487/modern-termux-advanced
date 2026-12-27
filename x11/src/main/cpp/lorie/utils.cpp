@@ -240,7 +240,7 @@ void *SurfaceQueue::dequeue() {
     if (status)
         return fprintf(stderr, "SurfaceQueue: android::Surface::dequeueBuffer failed: %s\n", strerror(-status)), nullptr;
     if (fence != -1) {
-        struct pollfd p = { .fd = fence, .events = POLLIN };
+        struct pollfd p = { .fd = fence, .events = POLLIN, .revents = 0 };
         if (poll(&p, 1, 1000) != 1)
             fprintf(stderr, "SurfaceQueue: the fence of the dequeued buffer did not signal within a second\n");
         ::close(fence);

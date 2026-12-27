@@ -33,9 +33,11 @@ add_custom_command(
         COMMENT "Generating source code (GL/gl.h)"
         VERBATIM)
 
-set(inc "${CMAKE_CURRENT_BINARY_DIR}"
+set(own_inc
+        "${CMAKE_CURRENT_BINARY_DIR}"
+        "lorie/shm")
+set(vendored_inc
         "${CMAKE_CURRENT_BINARY_DIR}/xserver"
-        "lorie/shm"
         "libxfont/include"
         "pixman/pixman"
         "xorgproto/include"
@@ -60,6 +62,7 @@ set(inc "${CMAKE_CURRENT_BINARY_DIR}"
         "xserver/xfixes"
         "xserver/glx"
         "xserver/exa")
+set(inc ${own_inc} ${vendored_inc})
 
 # C-only: common_compile_options is built from check_c_compiler_flag, and several of its
 # flags (-Wstrict-prototypes, -Wmissing-prototypes, -Wnested-externs, -Wbad-function-cast,
@@ -280,22 +283,37 @@ foreach (part glx glxvnd fb mi dix composite damageext dbe randr miext_damage re
     set(XSERVER_LIBS ${XSERVER_LIBS} xserver_${part})
 endforeach ()
 
-add_library(Xlorie SHARED
+set(LORIE_VENDORED_C_SOURCES
         "xserver/mi/miinitext.c"
         "xserver/hw/xquartz/keysym2ucs.c"
-        "libxcvt/lib/libxcvt.c"
+        "libxcvt/lib/libxcvt.c")
+set(LORIE_OWN_C_SOURCES
         "lorie/shm/shmem.c"
         "lorie/clipboard.c"
         "lorie/xserver/InitOutput.c"
         "lorie/xserver/InitInput.c"
         "lorie/xserver/InputXKB.c"
+        "lorie/buffer.c")
+set(LORIE_OWN_CXX_SOURCES
         "lorie/renderer.cpp"
-        "lorie/buffer.c"
         "lorie/activity/activity.cpp"
         "lorie/cmdentrypoint.cpp"
         "lorie/utils.cpp"
         "lorie/workqueue.cpp")
-target_include_directories(Xlorie PRIVATE ${inc} "libxcvt/include" "lorie")
+
+set_source_files_properties(${LORIE_VENDORED_C_SOURCES} PROPERTIES
+        COMPILE_OPTIONS "${c_only_compile_options}")
+set_source_files_properties(${LORIE_OWN_C_SOURCES} PROPERTIES
+        COMPILE_OPTIONS "-std=gnu99;-Wall;-Wextra;-Werror")
+set_source_files_properties(${LORIE_OWN_CXX_SOURCES} PROPERTIES
+        COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-Wall;-Wextra;-Werror")
+
+add_library(Xlorie SHARED
+        ${LORIE_VENDORED_C_SOURCES}
+        ${LORIE_OWN_C_SOURCES}
+        ${LORIE_OWN_CXX_SOURCES})
+target_include_directories(Xlorie PRIVATE ${own_inc} "lorie")
+target_include_directories(Xlorie SYSTEM PRIVATE ${vendored_inc} "libxcvt/include")
 # -nostdlib++ keeps this shared object free of any libc++ dependency; renderer.cpp, activity.cpp,
 # and cmdentrypoint.cpp are restricted to a runtime-free subset of C++ (no exceptions, no RTTI, no
 # STL) to make that possible.
@@ -303,7 +321,7 @@ target_link_options(Xlorie PRIVATE "-Wl,--as-needed" "-Wl,--no-undefined" "-fvis
         "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/lorie/libXlorie.map")
 set_target_properties(Xlorie PROPERTIES LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/lorie/libXlorie.map")
 target_link_libraries(Xlorie "-Wl,--whole-archive" ${XSERVER_LIBS} "-Wl,--no-whole-archive" android mediandk log m z EGL GLESv2)
-target_compile_options(Xlorie PRIVATE ${compile_options} "$<$<COMPILE_LANGUAGE:C>:${c_only_compile_options}>" "$<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions;-fno-rtti>")
+target_compile_options(Xlorie PRIVATE ${compile_options})
 if (DEFINED APPLICATION_ID)
     target_compile_definitions(Xlorie PRIVATE "APPLICATION_ID=\"${APPLICATION_ID}\"")
 endif ()

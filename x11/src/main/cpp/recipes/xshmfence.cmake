@@ -9,4 +9,5 @@ target_include_directories(xshmfence_futex PRIVATE "xorgproto/include" "${CMAKE_
 target_compile_options(xshmfence_futex PRIVATE "-DSHMDIR=\"/\"" "-DHAVE_FUTEX" "-DMAXINT=INT_MAX" "-Dxshmfence_trigger=xshmfence_futex_trigger" "-Dxshmfence_await=xshmfence_futex_await" "-Dxshmfence_query=xshmfence_futex_query" "-Dxshmfence_reset=xshmfence_futex_reset" "-Dxshmfence_alloc_shm=xshmfence_futex_alloc_shm" "-Dxshmfence_map_shm=xshmfence_futex_map_shm" "-Dxshmfence_unmap_shm=xshmfence_futex_unmap_shm")
 
 add_library(xshmfence STATIC "lorie/xserver/xshmfence.c")
+target_compile_options(xshmfence PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(xshmfence PRIVATE xshmfence_pthread xshmfence_futex)

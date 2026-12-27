@@ -25,6 +25,7 @@
 #include <media/NdkImageReader.h>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <sys/syscall.h>
 #include <linux/futex.h>
@@ -189,7 +190,7 @@ static ANativeWindow* createDefaultWindow(JNIEnv* env) {
         if (AImageReader_new(1, 1, format, 2, &reader) != AMEDIA_OK) {
             log("Failed to initialise ImageReader");
         } else {
-            AImageReader_ImageListener listener = { .context = nullptr, .onImageAvailable = [](void* context, AImageReader* reader) {
+            AImageReader_ImageListener listener = { .context = nullptr, .onImageAvailable = [](void*, AImageReader* reader) {
                 AImage* image = nullptr;
                 if (AImageReader_acquireLatestImage(reader, &image) == AMEDIA_OK && image)
                     AImage_delete(image);
@@ -443,14 +444,13 @@ bool Renderer::init(JavaVM* vm, struct lorie_shared_server_state* sharedState, i
 // while the renderer draws into the same buffer. Needs a current GLES context.
 static bool cpuAndGpuShareAhbMemory(EGLDisplay egl_display) {
     const EGLint imageAttributes[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
-    AHardwareBuffer_Desc desc = {
-            .width = 64,
-            .height = 64,
-            .layers = 1,
-            .format = AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM,
-            .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER |
-                     AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN | AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN
-    };
+    AHardwareBuffer_Desc desc = {};
+    desc.width = 64;
+    desc.height = 64;
+    desc.layers = 1;
+    desc.format = AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM;
+    desc.usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER |
+                 AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN | AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN;
     AHardwareBuffer *buf = nullptr;
     EGLImageKHR image = EGL_NO_IMAGE_KHR;
     GLuint texture = 0, fbo = 0;
@@ -534,13 +534,12 @@ bool Renderer::needsLegacyDrawing() {
     bool legacyDrawing = false;
     AHardwareBuffer *new_ = nullptr;
     int status;
-    AHardwareBuffer_Desc d0 = {
-            .width = 64,
-            .height = 64,
-            .layers = 1,
-            .format = AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM,
-            .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN | AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN
-    };
+    AHardwareBuffer_Desc d0 = {};
+    d0.width = 64;
+    d0.height = 64;
+    d0.layers = 1;
+    d0.format = AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM;
+    d0.usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN | AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN;
 
     if (!__builtin_available(android 26, *)) {
         loge("No AHardwareBuffer on this platform, forcing legacy drawing");
@@ -1500,10 +1499,13 @@ static GLuint loadShader(GLenum shaderType, const char* pSource) {
         return shader;
 
     glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &infoLen);
-    if (infoLen) {
-        char buf[infoLen];
-        glGetShaderInfoLog(shader, infoLen, nullptr, buf);
-        log("renderer: Could not compile shader %d:\n%s\n", shaderType, buf);
+    if (infoLen > 0) {
+        char* buf = (char*) malloc((size_t) infoLen);
+        if (buf) {
+            glGetShaderInfoLog(shader, infoLen, nullptr, buf);
+            log("renderer: Could not compile shader %d:\n%s\n", shaderType, buf);
+            free(buf);
+        }
     }
     glDeleteShader(shader);
 
@@ -1531,10 +1533,13 @@ static GLuint createProgram(const char* p_vertex_source, const char* p_fragment_
         return program;
 
     glGetProgramiv(program, GL_INFO_LOG_LENGTH, &bufLength);
-    if (bufLength) {
-        char buf[bufLength];
-        glGetProgramInfoLog(program, bufLength, nullptr, buf);
-        log("renderer: Could not link program:\n%s\n", buf);
+    if (bufLength > 0) {
+        char* buf = (char*) malloc((size_t) bufLength);
+        if (buf) {
+            glGetProgramInfoLog(program, bufLength, nullptr, buf);
+            log("renderer: Could not link program:\n%s\n", buf);
+            free(buf);
+        }
     }
     glDeleteProgram(program);
 

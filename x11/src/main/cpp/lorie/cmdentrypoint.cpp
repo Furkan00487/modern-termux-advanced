@@ -507,7 +507,7 @@ void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
         }
 
         int n;
-        if (ioctl(fd, FIONREAD, &n) >= 0 && n > sizeof(e))
+        if (ioctl(fd, FIONREAD, &n) >= 0 && n >= 0 && (size_t) n > sizeof(e))
             goto again;
     }
 }
@@ -553,7 +553,7 @@ bool lorieConnectionAlive(int fd) {
         return false;
 
     // Check if socket is closed or has errors.
-    struct pollfd p = { .fd = fd, .events = POLLIN | POLLHUP | POLLERR | POLLRDHUP };
+    struct pollfd p = { .fd = fd, .events = POLLIN | POLLHUP | POLLERR | POLLRDHUP, .revents = 0 };
     return !(poll(&p, 1, 0) == 1 && (p.revents & (POLLERR | POLLNVAL | POLLRDHUP | POLLHUP)));
 }
 
@@ -721,7 +721,10 @@ static void reportFatalError(JNIEnv *env, __unused jobject cls, jstring message)
 // Called from OsVendorInit() once the display number and "-tag" argument (if any) are resolved,
 // so the port to knock on and the tag to report back to Java are already known.
 void lorieListenForKnocks(int port, const char *tag) {
-    struct sockaddr_in address = { .sin_family = AF_INET, .sin_port = htons(port), .sin_addr = { .s_addr = INADDR_ANY } };
+    struct sockaddr_in address = {};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(port);
+    address.sin_addr.s_addr = INADDR_ANY;
     int fd, reuse = 1;
 
     host->setDocumentTag(tag);
@@ -769,9 +772,10 @@ void lorieListenForKnocks(int port, const char *tag) {
             return;
         }
 
-        if (poll((struct pollfd[]) {{ .fd = client, .events = POLLIN }}, 1, 200) > 0 &&
+        struct pollfd pfd = { .fd = client, .events = POLLIN, .revents = 0 };
+        if (poll(&pfd, 1, 200) > 0 &&
             (count = recv(client, buffer, sizeof(buffer), MSG_DONTWAIT)) > 0 &&
-            !memcmp(buffer, MAGIC, min(count, sizeof(MAGIC)))) {
+            !memcmp(buffer, MAGIC, min((size_t) count, sizeof(MAGIC)))) {
             log(DEBUG, "New client connection!\n");
             host->sendBroadcast();
         }

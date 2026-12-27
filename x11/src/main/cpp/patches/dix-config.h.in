@@ -92,7 +92,9 @@
 #undef HAVE_WALKCONTEXT
 #define BUSFAULT 1
 
+#ifndef _XTYPEDEF_POINTER
 #define _XTYPEDEF_POINTER 1
+#endif
 #define _XITYPEDEF_POINTER 1
 
 #define LISTEN_UNIX

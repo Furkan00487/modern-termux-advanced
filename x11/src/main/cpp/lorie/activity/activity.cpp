@@ -40,18 +40,18 @@ static struct {
     jclass self;
     jmethodID clientConnectedStateChanged, resetIme, setAppSleepInhibited, onX11ScreenSaverReset, setRendererViewport, onServerHeartbeat;
     jfieldID lastServerHeartbeat;
-} MainActivity = {nullptr};
+} MainActivity = {};
 
 static struct {
     jclass self;
     jmethodID forName;
     jmethodID decode;
-} Charset = {nullptr};
+} Charset = {};
 
 static struct {
     jclass self;
     jmethodID toString;
-} CharBuffer = {nullptr};
+} CharBuffer = {};
 
 static struct {
     jmethodID setLaunchWindowingMode;
@@ -62,10 +62,7 @@ static struct {
 struct LorieViewResources {
     struct lorie_shared_server_state* state = nullptr;
     // Kept here to be applied again whenever an X server connects.
-    struct lorie_shared_server_state::lorie_view view = {
-            .zoomPercent = 100, .filtering = GL_NEAREST,
-            .pinchAnchorSourceX = -1.f, .pinchAnchorFracX = .5f, .pinchAnchorFracY = .5f,
-            .followCursorPan = true };
+    struct lorie_shared_server_state::lorie_view view = {};
     JNIEnv* env = nullptr;    // GUI-thread JNIEnv. Must be used only in GUI thread.
     jobject thiz = nullptr;   // global ref to the owning LorieView
     jobject activity = nullptr; // global ref to the owning MainActivity
@@ -111,7 +108,9 @@ static jboolean requestConnection(__unused JNIEnv* env, __unused jclass clazz, _
 #define check(cond, fmt, ...) if ((cond)) do { __android_log_print(ANDROID_LOG_ERROR, "requestConnection", fmt, ## __VA_ARGS__); goto end; } while (0)
     bool sent = JNI_FALSE;
     // We do not want to block GUI thread for a long time so we will set timeout to 20 msec.
-    struct sockaddr_in server = { .sin_family = AF_INET, .sin_port = htons(PORT) };
+    struct sockaddr_in server = {};
+    server.sin_family = AF_INET;
+    server.sin_port = htons(PORT);
     server.sin_addr.s_addr = inet_addr("127.0.0.1");
     int so_error, sock = socket(AF_INET, SOCK_STREAM, 0);
     check(sock < 0, "Could not create socket: %s", strerror(errno));
@@ -121,7 +120,7 @@ static jboolean requestConnection(__unused JNIEnv* env, __unused jclass clazz, _
     check(r < 0 && errno != EINPROGRESS, "failed to connect socket: %s", strerror(errno));
     if (r < 0 && errno == EINPROGRESS) {
         // Connection is in progress; use poll to wait for it
-        struct pollfd pfd = { .fd = sock, .events = POLLOUT };
+        struct pollfd pfd = { .fd = sock, .events = POLLOUT, .revents = 0 };
         r = poll(&pfd, 1, 20);  // timeout set to 50ms
         if (!r) goto end;
         // check(!r, "Connection timed out after 20ms."); // We do not want to flood logcat with this message
@@ -171,6 +170,13 @@ static jlong nativeInit(JNIEnv *env, jobject thiz) {
 LorieViewResources::LorieViewResources(JNIEnv *callerEnv, jobject view) {
     JavaVM* vm;
     destroyed = false;
+
+    this->view.zoomPercent = 100;
+    this->view.filtering = GL_NEAREST;
+    this->view.pinchAnchorSourceX = -1.f;
+    this->view.pinchAnchorFracX = .5f;
+    this->view.pinchAnchorFracY = .5f;
+    this->view.followCursorPan = true;
 
     callerEnv->GetJavaVM(&vm);
     vm->AttachCurrentThread(&env, nullptr);
@@ -328,7 +334,7 @@ int LorieViewResources::xcallback(int fd, int events) {
         }
 
         int n;
-        if (ioctl(connFd, FIONREAD, &n) >= 0 && n > sizeof(e))
+        if (ioctl(connFd, FIONREAD, &n) >= 0 && n >= 0 && (size_t) n > sizeof(e))
             goto again;
     }
 
@@ -387,7 +393,7 @@ static void sendTextEvent(JNIEnv *env, __unused jobject thiz, jlong ptr, jbyteAr
 
     const char *p = (const char*) str;
     size_t remaining = (size_t) length;
-    mbstate_t mbstate = { 0 };
+    mbstate_t mbstate = {};
 
     log(DEBUG, "Parsing text (%d bytes)", length);
 
@@ -559,7 +565,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, __unused void *reserved) {
                 auto* r = (LorieViewResources*) ptr;
                 if (r && r->connFd != -1) {
                     const char *name = (!jname || width <= 0 || height <= 0) ? nullptr : env->GetStringUTFChars(jname, JNI_FALSE);
-                    sendEvent(r, .screenSize = { .t = EVENT_SCREEN_SIZE, .width = (uint16_t) width, .height = (uint16_t) height, .framerate = (uint16_t) framerate, .name_size = (name ? strlen(name) : 0) });
+                    sendEvent(r, .screenSize = { .t = EVENT_SCREEN_SIZE, .width = (uint16_t) width, .height = (uint16_t) height, .framerate = (uint16_t) framerate, .name_size = (name ? strlen(name) : 0), .name = nullptr });
                     if (name) {
                         write(r->connFd, name, strlen(name));
                         env->ReleaseStringUTFChars(jname, name);
