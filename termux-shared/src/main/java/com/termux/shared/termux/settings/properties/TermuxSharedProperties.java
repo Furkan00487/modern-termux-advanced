@@ -615,6 +615,10 @@ public abstract class TermuxSharedProperties {
         return (boolean) getInternalPropertyValue(TermuxPropertyConstants.KEY_PASTE_NEWLINES_AS_SPACES, false);
     }
 
+    public boolean isScrollLockEnabledByDefault() {
+        return (boolean) getInternalPropertyValue(TermuxPropertyConstants.KEY_SCROLL_LOCK_DEFAULT, true);
+    }
+
     public boolean shouldOpenTerminalTranscriptURLOnClick() {
         return (boolean) getInternalPropertyValue(TermuxPropertyConstants.KEY_TERMINAL_ONCLICK_URL_OPEN, true);
     }

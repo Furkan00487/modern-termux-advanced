@@ -3485,6 +3485,10 @@ public final class TerminalEmulator {
         mAutoScrollDisabled = !mAutoScrollDisabled;
     }
 
+    public void setAutoScrollDisabled(boolean disabled) {
+        mAutoScrollDisabled = disabled;
+    }
+
     public int getTopRow() {
         return mTopRow;
     }

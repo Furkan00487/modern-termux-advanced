@@ -133,11 +133,18 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public void onReloadProperties() {
         setSessionShortcuts();
         setPasteNewlinesAsSpaces();
+        setScrollLockDefault();
     }
 
     public void setPasteNewlinesAsSpaces() {
         if (mActivity.getTerminalView() != null && mActivity.getProperties() != null) {
             mActivity.getTerminalView().setPasteNewlinesAsSpaces(mActivity.getProperties().shouldPasteNewlinesAsSpaces());
+        }
+    }
+
+    public void setScrollLockDefault() {
+        if (mActivity.getTerminalView() != null && mActivity.getProperties() != null) {
+            mActivity.getTerminalView().setScrollLockDefault(mActivity.getProperties().isScrollLockEnabledByDefault());
         }
     }
 

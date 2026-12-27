@@ -142,6 +142,11 @@ public final class TermuxPropertyConstants {
 
 
 
+    /** Defines the key for whether auto-scroll lock (SCROLL button) starts enabled for new terminal sessions. */
+    public static final String KEY_SCROLL_LOCK_DEFAULT = "scroll-lock-default"; // Default: "scroll-lock-default"
+
+
+
     /** Defines the key for whether url links in terminal transcript will automatically open on click or on tap */
     public static final String KEY_TERMINAL_ONCLICK_URL_OPEN =  "terminal-onclick-url-open"; // Default: "terminal-onclick-url-open"
 
@@ -405,6 +410,7 @@ public final class TermuxPropertyConstants {
         KEY_HIDE_SOFT_KEYBOARD_ON_STARTUP,
         KEY_PASTE_NEWLINES_AS_SPACES,
         KEY_RUN_TERMUX_AM_SOCKET_SERVER,
+        KEY_SCROLL_LOCK_DEFAULT,
         KEY_TERMINAL_ONCLICK_URL_OPEN,
         KEY_USE_CTRL_SPACE_WORKAROUND,
         KEY_USE_FULLSCREEN,
@@ -452,6 +458,7 @@ public final class TermuxPropertyConstants {
         KEY_ENFORCE_CHAR_BASED_INPUT,
         KEY_HIDE_SOFT_KEYBOARD_ON_STARTUP,
         KEY_PASTE_NEWLINES_AS_SPACES,
+        KEY_SCROLL_LOCK_DEFAULT,
         KEY_TERMINAL_ONCLICK_URL_OPEN,
         KEY_USE_CTRL_SPACE_WORKAROUND,
         KEY_USE_FULLSCREEN,

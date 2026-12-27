@@ -69,6 +69,13 @@ public final class TerminalView extends View {
         }
     }
 
+    /** Whether auto-scroll lock (SCROLL button) starts enabled for newly created terminal emulators. */
+    private boolean mScrollLockDefault = false;
+
+    public void setScrollLockDefault(boolean scrollLockDefault) {
+        mScrollLockDefault = scrollLockDefault;
+    }
+
     public TerminalRenderer mRenderer;
 
     public TerminalViewClient mClient;
@@ -1059,10 +1066,14 @@ public final class TerminalView extends View {
             int previousTopRow = mTopRow;
             boolean columnsChanged = hadEmulatorBefore && newColumns != mEmulator.mColumns;
 
+            boolean createdNewEmulator = mTermSession.getEmulator() == null;
             mTermSession.updateSize(newColumns, newRows, (int) mRenderer.getFontWidth(), mRenderer.getFontLineSpacing());
             mEmulator = mTermSession.getEmulator();
             if (mEmulator != null) {
                 mEmulator.setPasteNewlinesAsSpaces(mPasteNewlinesAsSpaces);
+                if (createdNewEmulator) {
+                    mEmulator.setAutoScrollDisabled(mScrollLockDefault);
+                }
             }
             mClient.onEmulatorSet();
 
