@@ -1,12 +1,9 @@
 #pragma clang diagnostic ignored "-Wunknown-pragmas"
-#pragma clang diagnostic ignored "-Wstrict-prototypes"
 #pragma ide diagnostic ignored "cppcoreguidelines-narrowing-conversions"
 #pragma ide diagnostic ignored "cert-err34-c"
 #pragma ide diagnostic ignored "ConstantConditionsOC"
 #pragma ide diagnostic ignored "ConstantFunctionResult"
 #pragma ide diagnostic ignored "bugprone-integer-division"
-#pragma clang diagnostic ignored "-Wmissing-noreturn"
-#pragma clang diagnostic ignored "-Wformat-nonliteral"
 
 #ifdef HAVE_DIX_CONFIG_H
 #include <dix-config.h>
@@ -203,16 +200,22 @@ static void lorieUnlockRootCpuIfNeeded(void) {
     priv->wasLocked = FALSE;
 }
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wstrict-prototypes"
 static Bool TrueNoop() { return TRUE; }
 static Bool FalseNoop() { return FALSE; }
 static void VoidNoop() {}
+#pragma clang diagnostic pop
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wmissing-noreturn"
 void ddxGiveUp(unused enum ExitCode error) {
     log(ERROR, "Server stopped (%d)", error);
     CloseWellKnownConnections();
     UnlockServer();
     exit(error);
 }
+#pragma clang diagnostic pop
 
 static void* ddxReadyThread(unused void* cookie) {
     if ((xstartup || xstartupArgv) && serverGeneration == 1) {
@@ -265,7 +268,7 @@ static void* ddxReadyThread(unused void* cookie) {
     return NULL;
 }
 
-Bool drawSquares(unused ClientPtr client, unused void *closure) {
+static Bool drawSquares(unused ClientPtr client, unused void *closure) {
     static const CARD32 colors[] = {0xFF0000, 0x00FF00, 0x0000FF};
     if (!pScreenPtr || !pScreenPtr->root)
         return FALSE;
@@ -730,7 +733,7 @@ static Bool lorieCloseScreen(ScreenPtr pScreen) {
     return pScreen->CloseScreen(pScreen);
 }
 
-void lorieSetWindowPixmap(WindowPtr pWindow, PixmapPtr newPixmap) {
+static void lorieSetWindowPixmap(WindowPtr pWindow, PixmapPtr newPixmap) {
     bool isRoot = pWindow == pScreenPtr->root;
     PixmapPtr oldPixmap = isRoot ? pScreenPtr->GetWindowPixmap(pWindow) : NULL;
     LoriePixmapPriv *old, *new;
@@ -1179,7 +1182,7 @@ void lorieGpuCopyAck(PixmapPtr pixmap, void *dst_buffer) {
         LorieBuffer_release((LorieBuffer *) dst_buffer);
 }
 
-Bool loriePresentFlip(__unused RRCrtcPtr crtc, __unused uint64_t event_id, __unused uint64_t target_msc, PixmapPtr pixmap, __unused Bool sync_flip) {
+static Bool loriePresentFlip(__unused RRCrtcPtr crtc, __unused uint64_t event_id, __unused uint64_t target_msc, PixmapPtr pixmap, __unused Bool sync_flip) {
     LoriePixmapPriv* priv = (LoriePixmapPriv*) exaGetPixmapDriverPrivate(pixmap);
     if (!priv || !priv->buffer || priv->mem ||
         pvfb->root.width != pixmap->drawable.width || pvfb->root.height != pixmap->drawable.height)
@@ -1203,7 +1206,7 @@ Bool loriePresentFlip(__unused RRCrtcPtr crtc, __unused uint64_t event_id, __unu
     return TRUE;
 }
 
-void loriePresentAfterFlip(__unused RRCrtcPtr crtc, uint64_t event_id, uint64_t ust, uint64_t target_msc, __unused PixmapPtr pixmap) {
+static void loriePresentAfterFlip(__unused RRCrtcPtr crtc, uint64_t event_id, uint64_t ust, uint64_t target_msc, __unused PixmapPtr pixmap) {
     // X server was patched to call this function right after finishing all present_flip shenanigans
     // Since we do not invoke DRM API or anything similar we do not need to implement this as callback
     // For some reason calling present_event_notify in BlockHandler or as QueueWorkProc/eventfd callback
@@ -1214,7 +1217,7 @@ void loriePresentAfterFlip(__unused RRCrtcPtr crtc, uint64_t event_id, uint64_t 
     present_event_notify(event_id, ust, pvfb->current_msc);
 }
 
-void loriePresentUnflip(__unused ScreenPtr screen, uint64_t event_id) {
+static void loriePresentUnflip(__unused ScreenPtr screen, uint64_t event_id) {
     present_event_notify(event_id, 0, 0);
 }
 
@@ -1234,7 +1237,7 @@ static struct present_screen_info loriePresentInfo = {
 
 void exaDDXDriverInit(__unused ScreenPtr pScreen) {}
 
-void *lorieCreatePixmap(__unused ScreenPtr pScreen, int width, int height, __unused int depth, int usage_hint, __unused int bpp, int *new_fb_pitch) {
+static void *lorieCreatePixmap(__unused ScreenPtr pScreen, int width, int height, __unused int depth, int usage_hint, __unused int bpp, int *new_fb_pitch) {
     LoriePixmapPriv *priv;
     size_t size = sizeof(LoriePixmapPriv);
     *new_fb_pitch = 0;
@@ -1260,7 +1263,7 @@ void *lorieCreatePixmap(__unused ScreenPtr pScreen, int width, int height, __unu
     return priv;
 }
 
-void lorieExaDestroyPixmap(__unused ScreenPtr pScreen, void *driverPriv) {
+static void lorieExaDestroyPixmap(__unused ScreenPtr pScreen, void *driverPriv) {
     LoriePixmapPriv *priv = driverPriv;
     if (priv->buffer) {
         if (priv->locked)
@@ -1273,7 +1276,7 @@ void lorieExaDestroyPixmap(__unused ScreenPtr pScreen, void *driverPriv) {
     free(priv);
 }
 
-Bool lorieModifyPixmapHeader(PixmapPtr pPix, __unused int w, __unused int h, __unused int depth, __unused int bitsPerbppPixel, __unused int devKind, void *data) {
+static Bool lorieModifyPixmapHeader(PixmapPtr pPix, __unused int w, __unused int h, __unused int depth, __unused int bitsPerbppPixel, __unused int devKind, void *data) {
     LoriePixmapPriv *priv = exaGetPixmapDriverPrivate(pPix);
     if (lorieShouldRecordExternalMem(priv != NULL, data,
                                      priv ? priv->updatingSysPtr : false,
@@ -1406,7 +1409,7 @@ static void lorieSwapRegionRedBlue(PixmapPtr pPix, RegionPtr reg) {
     }
 }
 
-Bool loriePrepareAccess(PixmapPtr pPix, int index) {
+static Bool loriePrepareAccess(PixmapPtr pPix, int index) {
     LoriePixmapPriv *priv = exaGetPixmapDriverPrivate(pPix);
     if (!lorieMapPixmap(pPix, index, TRUE))
         return FALSE;
@@ -1548,7 +1551,7 @@ static void loriePrepareAccessReg(PixmapPtr pPix, int index, RegionPtr reg) {
     RegionUninit(&todo);
 }
 
-void lorieFinishAccess(PixmapPtr pPix, int index) {
+static void lorieFinishAccess(PixmapPtr pPix, int index) {
     LoriePixmapPriv *priv = exaGetPixmapDriverPrivate(pPix);
     if (priv && RegionNotEmpty(&priv->swapped)) {
         lorieSwapRegionRedBlue(pPix, &priv->swapped);

@@ -23,7 +23,6 @@
 #pragma ide diagnostic ignored "ConstantParameter"
 #pragma ide diagnostic ignored "misc-no-recursion"
 #pragma ide diagnostic ignored "OCDFAInspection"
-#pragma clang diagnostic ignored "-Wdeclaration-after-statement"
 
 #ifdef HAVE_DIX_CONFIG_H
 #include <dix-config.h>
@@ -41,6 +40,7 @@
 
 #include <X11/keysym.h>
 #include <selection.h>
+#include "lorie.h"
 
 #ifndef KEYBOARD_OR_FLOAT
 #define KEYBOARD_OR_FLOAT MASTER_KEYBOARD
@@ -634,7 +634,7 @@ static void saveAddedKeysym(KeyCode code, KeySym sym)
 /*
  * Keeps the list in LRU order by moving the used key to front of the list.
  */
-void vncOnKeyUsed(KeyCode usedKeycode)
+static void vncOnKeyUsed(KeyCode usedKeycode)
 {
     AddedKeySym* it;
 

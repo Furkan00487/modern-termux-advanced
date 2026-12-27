@@ -8,7 +8,6 @@
 #pragma ide diagnostic ignored "misc-no-recursion"
 #pragma ide diagnostic ignored "readability-redundant-declaration"
 #pragma ide diagnostic ignored "bugprone-reserved-identifier"
-#pragma clang diagnostic ignored "-Wincompatible-pointer-types-discards-qualifiers"
 #define EGL_EGLEXT_PROTOTYPES
 #define GL_GLEXT_PROTOTYPES
 #define __ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__

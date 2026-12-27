@@ -301,10 +301,13 @@ set(LORIE_OWN_CXX_SOURCES
         "lorie/utils.cpp"
         "lorie/workqueue.cpp")
 
+set(strict_c_compile_options ${common_compile_options})
+list(FILTER strict_c_compile_options EXCLUDE REGEX "^-Wno-")
+
 set_source_files_properties(${LORIE_VENDORED_C_SOURCES} PROPERTIES
         COMPILE_OPTIONS "${c_only_compile_options}")
 set_source_files_properties(${LORIE_OWN_C_SOURCES} PROPERTIES
-        COMPILE_OPTIONS "-std=gnu99;-Wall;-Wextra;-Werror")
+        COMPILE_OPTIONS "${strict_c_compile_options};-std=gnu99;-Wall;-Wextra;-Werror")
 set_source_files_properties(${LORIE_OWN_CXX_SOURCES} PROPERTIES
         COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-Wall;-Wextra;-Werror")
 

@@ -97,6 +97,8 @@ STATIC_INLINE void LorieBuffer_acquire(LorieBuffer* _Nullable buffer) {
     __sync_fetch_and_add((int*) buffer, 1); // refcount is the first object in the struct
 }
 
+void __LorieBuffer_free(LorieBuffer* _Nullable buffer);
+
 /**
  * Remove a reference that was previously acquired with
  * AHardwareBuffer_acquire() or AHardwareBuffer_allocate().
@@ -104,7 +106,6 @@ STATIC_INLINE void LorieBuffer_acquire(LorieBuffer* _Nullable buffer) {
  * @param buffer the buffer
  */
 STATIC_INLINE void LorieBuffer_release(LorieBuffer* _Nullable buffer) {
-    void __LorieBuffer_free(LorieBuffer* buffer);
     if (buffer && __sync_fetch_and_sub((int16_t*) buffer, 1) == 1) // refcount is the first object in the struct
         __LorieBuffer_free(buffer);
 }

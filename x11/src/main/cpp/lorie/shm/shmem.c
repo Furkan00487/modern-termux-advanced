@@ -49,6 +49,7 @@ static size_t shmem_amount = 0;
 
 static uint8_t syscall_supported = 0;
 
+void android_shmem_sysv_shm_force(uint8_t enable);
 __LIBC_HIDDEN__ void android_shmem_sysv_shm_force(uint8_t enable) {
     syscall_supported = enable;
 }
@@ -425,12 +426,12 @@ int shmget(key_t key, size_t size, int flags)
 			int path_length = readlink(symlink_path, path_buffer, sizeof(path_buffer) - 1);
 			if (path_length != -1) {
 				path_buffer[path_length] = '\0';
-				int shmid = atoi(path_buffer);
-				if (shmid != 0) {
-					int idx = ashv_find_local_index(shmid);
+				int existing_shmid = atoi(path_buffer);
+				if (existing_shmid != 0) {
+					int idx = ashv_find_local_index(existing_shmid);
 
 					if (idx == -1) {
-						idx = ashv_read_remote_segment(shmid);
+						idx = ashv_read_remote_segment(existing_shmid);
 					}
 
 					if (idx != -1) {
