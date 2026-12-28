@@ -6,6 +6,7 @@ import android.text.style.StyleSpan
 import android.text.style.URLSpan
 import android.text.style.UnderlineSpan
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -321,32 +327,75 @@ fun ExtraKeysConfigDialog(
             )
         },
         text = {
+            val descScrollState = rememberScrollState()
+            val fadeColor = MaterialTheme.colorScheme.surfaceContainerHigh
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 380.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .heightIn(max = 460.dp),
             ) {
                 OutlinedTextField(
                     value = configText,
                     onValueChange = { configText = it },
                     minLines = 3,
-                    maxLines = 7,
+                    maxLines = 14,
                     textStyle = MonospaceValueTextStyle.copy(color = MaterialTheme.colorScheme.onSurface),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                         cursorColor = MaterialTheme.colorScheme.primary,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .testTag("extra_keys_config_input"),
                 )
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    text = descAnnotated,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("extra_keys_config_desc"),
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 120.dp)
+                        .testTag("extra_keys_config_desc_container")
+                        .drawWithContent {
+                            drawContent()
+                            val fadeHeight = 40.dp.toPx().coerceAtMost(size.height / 2f)
+                            if (descScrollState.canScrollBackward && fadeHeight > 0f) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(fadeColor, Color.Transparent),
+                                        startY = 0f,
+                                        endY = fadeHeight,
+                                    ),
+                                    topLeft = Offset.Zero,
+                                    size = Size(size.width, fadeHeight),
+                                )
+                            }
+                            if (descScrollState.canScrollForward && fadeHeight > 0f) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, fadeColor),
+                                        startY = size.height - fadeHeight,
+                                        endY = size.height,
+                                    ),
+                                    topLeft = Offset(0f, size.height - fadeHeight),
+                                    size = Size(size.width, fadeHeight),
+                                )
+                            }
+                        },
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(descScrollState),
+                    ) {
+                        Text(
+                            text = descAnnotated,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("extra_keys_config_desc"),
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
