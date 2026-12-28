@@ -384,6 +384,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacks(connectRetry);
         handler.removeCallbacks(screenIdleTimeoutCheck);
         if (mInputHandler != null)
             mInputHandler.onDestroy();
@@ -571,7 +572,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     boolean tryConnect() {
-        if (getLorieView().connected()) {
+        // A destroyed activity has no native view left and would never become connected
+        if (isDestroyed() || getLorieView().connected()) {
             handler.removeCallbacks(connectRetry);
             return false;
         }
