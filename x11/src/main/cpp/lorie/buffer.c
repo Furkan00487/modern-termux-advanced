@@ -59,6 +59,8 @@ struct LorieBuffer {
 
     GLuint id;
     EGLImage image;
+    GLuint glamorId;
+    EGLImage glamorImage;
     struct xorg_list link;
 
     int32_t gpuCopyPending;
@@ -1036,29 +1038,35 @@ __LIBC_HIDDEN__ bool LorieBuffer_needsUpload(LorieBuffer* buffer) {
     return buffer && buffer->desc.type == LORIEBUFFER_FD && !buffer->image;
 }
 
-__LIBC_HIDDEN__ void LorieBuffer_attachToGL(LorieBuffer* buffer) {
+static void attachBufferToGL(LorieBuffer* buffer, GLuint* outId, EGLImage* outImage) {
     const EGLint imageAttributes[] = { EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE };
     if (!eglGetCurrentDisplay() || !buffer)
         return;
 
-    if (buffer->image == NULL && LorieBuffer_canImport(buffer))
-        buffer->image = importFd(buffer);
+    if (*outImage == NULL && LorieBuffer_canImport(buffer))
+        *outImage = importFd(buffer);
 
-    if (buffer->image == NULL && buffer->desc.buffer && eglGetNativeClientBufferANDROID)
-        buffer->image = eglCreateImageKHR(eglGetCurrentDisplay(), EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, eglGetNativeClientBufferANDROID(buffer->desc.buffer), imageAttributes);
+    if (*outImage == NULL && buffer->desc.buffer && eglGetNativeClientBufferANDROID)
+        *outImage = eglCreateImageKHR(eglGetCurrentDisplay(), EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, eglGetNativeClientBufferANDROID(buffer->desc.buffer), imageAttributes);
 
-    glGenTextures(1, &buffer->id);
-    glBindTexture(GL_TEXTURE_2D, buffer->id);
+    glGenTextures(1, outId);
+    glBindTexture(GL_TEXTURE_2D, *outId);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-    if (buffer->image)
-        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, buffer->image);
+    if (*outImage)
+        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, *outImage);
     else if (buffer->desc.data && buffer->desc.width > 0 && buffer->desc.height > 0) {
         int format = buffer->desc.format == AHARDWAREBUFFER_FORMAT_B8G8R8A8_UNORM ? GL_BGRA_EXT : GL_RGBA;
         // The renderer uploads the whole image the first time it draws the buffer, so we are not uploading pixels
         glTexImage2D(GL_TEXTURE_2D, 0, format, buffer->desc.stride, buffer->desc.height, 0, format, GL_UNSIGNED_BYTE, NULL);
     }
+}
+
+__LIBC_HIDDEN__ void LorieBuffer_attachToGL(LorieBuffer* buffer) {
+    attachBufferToGL(buffer, buffer ? &buffer->id : NULL, buffer ? &buffer->image : NULL);
 }
 
 __LIBC_HIDDEN__ void LorieBuffer_detachFromGL(LorieBuffer* buffer) {
@@ -1071,6 +1079,23 @@ __LIBC_HIDDEN__ void LorieBuffer_detachFromGL(LorieBuffer* buffer) {
     if (buffer->image)
         eglDestroyImageKHR(eglGetCurrentDisplay(), buffer->image);
     buffer->image = NULL;
+}
+
+__LIBC_HIDDEN__ void LorieBuffer_attachToGlamorGL(LorieBuffer* buffer) {
+    attachBufferToGL(buffer, buffer ? &buffer->glamorId : NULL, buffer ? &buffer->glamorImage : NULL);
+}
+
+__LIBC_HIDDEN__ void LorieBuffer_detachFromGlamorGL(LorieBuffer* buffer, bool deleteTexture) {
+    if (!buffer)
+        return;
+
+    if (deleteTexture && buffer->glamorId)
+        glDeleteTextures(1, &buffer->glamorId);
+    buffer->glamorId = 0;
+
+    if (buffer->glamorImage)
+        eglDestroyImageKHR(eglGetCurrentDisplay(), buffer->glamorImage);
+    buffer->glamorImage = NULL;
 }
 
 __LIBC_HIDDEN__ void LorieBuffer_bindTexture(LorieBuffer *buffer) {
@@ -1090,6 +1115,10 @@ __LIBC_HIDDEN__ void LorieBuffer_uploadRows(LorieBuffer *buffer, int y1, int y2)
 
 __LIBC_HIDDEN__ unsigned int LorieBuffer_getGLTextureId(LorieBuffer *buffer) {
     return buffer ? buffer->id : 0;
+}
+
+__LIBC_HIDDEN__ unsigned int LorieBuffer_getGlamorGLTextureId(LorieBuffer *buffer) {
+    return buffer ? buffer->glamorId : 0;
 }
 
 __LIBC_HIDDEN__ bool LorieBuffer_isRgba(LorieBuffer *buffer) {

@@ -38,6 +38,8 @@
 #include "glxconfigs.h"
 #include "inpututils.h"
 #include "exa_priv.h"
+#include <poll.h>
+#include "glamor.h"
 #include "drm_fourcc.h"
 #include "opaque.h"
 
@@ -76,6 +78,14 @@ static dri3_screen_info_rec lorieDri3Info;
 static ExaDriverRec lorieExa;
 static void loriePrepareAccessReg(PixmapPtr pPix, int index, RegionPtr reg);
 static void lorieRenderInit(ScreenPtr pScreen);
+static LorieBuffer *lorieGlamorRootBuffer;
+#define lorieRootBuffer() (pvfb->glamor ? lorieGlamorRootBuffer : LORIE_BUFFER_FROM_PIXMAP(pScreenPtr->devPrivate))
+static DevPrivateKeyRec lorieGlamorBufferKey;
+static DestroyPixmapProcPtr lorieGlamorSavedDestroyPixmap;
+static CreatePixmapProcPtr lorieGlamorSavedCreatePixmap;
+static Bool lorieGlamorDestroyPixmap(PixmapPtr pixmap);
+static PixmapPtr lorieGlamorCreatePixmap(ScreenPtr screen, int width, int height, int depth, unsigned usage);
+static Bool lorieAccelInit(ScreenPtr screen);
 
 typedef struct {
     DamagePtr damage;
@@ -96,6 +106,7 @@ typedef struct {
     } root;
 
     Bool dri3;
+    Bool glamor;
     Bool gpuPresentDisabled;
 
     uint64_t vblank_interval;
@@ -133,6 +144,7 @@ typedef struct {
 
 #define LORIE_PIXMAP_PRIV_FROM_PIXMAP(pixmap) (pixmap ? ((LoriePixmapPriv*) exaGetPixmapDriverPrivate(pixmap)) : NULL)
 #define LORIE_BUFFER_FROM_PIXMAP(pixmap) (pixmap ? ((LoriePixmapPriv*) exaGetPixmapDriverPrivate(pixmap))->buffer : NULL)
+#define LORIE_GLAMOR_PRIV_FROM_PIXMAP(pixmap) ((LoriePixmapPriv*) dixLookupPrivate(&(pixmap)->devPrivates, &lorieGlamorBufferKey))
 
 static LorieBuffer *lorieEnsureGpuSampleable(PixmapPtr pixmap, int8_t type) {
     LoriePixmapPriv *priv = LORIE_PIXMAP_PRIV_FROM_PIXMAP(pixmap);
@@ -186,7 +198,7 @@ void lorieActivityConnected(void) {
 }
 
 static LoriePixmapPriv* lorieRootWindowPixmapPriv(void) {
-    void* devPriv = pScreenPtr ? pScreenPtr->devPrivate : NULL;
+    void* devPriv = pScreenPtr && !pvfb->glamor ? pScreenPtr->devPrivate : NULL;
     return devPriv ? exaGetPixmapDriverPrivate(devPriv) : NULL;
 }
 
@@ -336,6 +348,7 @@ void ddxUseMsg(void) {
     ErrorF("-force-sysvshm         force using SysV shm syscalls\n");
     ErrorF("-check-drawing         run server only able to draw some test image (for testing if rendering root window works or not),\n");
     ErrorF("-disable-gpu-present   disable offloading Present copies to the GPU, always use the CPU path\n");
+    ErrorF("-glamor, -no-glamor    enable or disable glamor (GPU 2D acceleration), disabled by default\n");
     ErrorF("-tag tag               open this display in a separate Android window identified by tag\n");
 }
 
@@ -388,6 +401,11 @@ int ddxProcessArgument(unused int argc, unused char *argv[], unused int i) {
 
     if (strcmp(argv[i], "-disable-gpu-present") == 0) {
         pvfb->gpuPresentDisabled = TRUE;
+        return 1;
+    }
+
+    if (strcmp(argv[i], "-glamor") == 0 || strcmp(argv[i], "-no-glamor") == 0) {
+        pvfb->glamor = strcmp(argv[i], "-glamor") == 0;
         return 1;
     }
 
@@ -607,24 +625,31 @@ static void lorieMarkDamagedRows(RegionPtr region) {
 
 static void lorieCollectDamage(void) {
     PixmapPtr root = pScreenPtr && pScreenPtr->root ? pScreenPtr->GetWindowPixmap(pScreenPtr->root) : NULL;
-    LoriePixmapPriv* priv = root ? exaGetPixmapDriverPrivate(root) : NULL;
+    LoriePixmapPriv* priv = root && !pvfb->glamor ? exaGetPixmapDriverPrivate(root) : NULL;
 
-    if (!priv || !priv->buffer || !RegionNotEmpty(DamageRegion(pvfb->damage)))
+    if ((!pvfb->glamor && (!priv || !priv->buffer)) || !RegionNotEmpty(DamageRegion(pvfb->damage)))
         return;
 
-    const LorieBuffer_Desc *desc = LorieBuffer_description(priv->buffer);
-    if (desc && desc->type == LORIEBUFFER_AHARDWAREBUFFER) {
-        lorieUnlockRootCpuIfNeeded();
-    } else if (priv->locked) {
-        // Non-AHB buffers still need unlock/lock to push CPU updates cleanly.
-        LorieBuffer_unlock(priv->buffer);
-        int status = LorieBuffer_lock(priv->buffer, &priv->locked);
-        if (status)
-            FatalError("Failed to lock the surface: %d\n", status);
-    }
+    if (pvfb->glamor) {
+        RegionPtr damage = DamageRegion(pvfb->damage);
+        lorieGlamorResolve(glamor_get_pixmap_texture(pScreenPtr->devPrivate), LorieBuffer_getGlamorGLTextureId(lorieGlamorRootBuffer),
+                           pvfb->root.width, pvfb->root.height, RegionRects(damage), RegionNumRects(damage), 2);
+        lorieGlamorPublishRootSync();
+    } else {
+        const LorieBuffer_Desc *desc = LorieBuffer_description(priv->buffer);
+        if (desc && desc->type == LORIEBUFFER_AHARDWAREBUFFER) {
+            lorieUnlockRootCpuIfNeeded();
+        } else if (priv->locked) {
+            // Non-AHB buffers still need unlock/lock to push CPU updates cleanly.
+            LorieBuffer_unlock(priv->buffer);
+            int status = LorieBuffer_lock(priv->buffer, &priv->locked);
+            if (status)
+                FatalError("Failed to lock the surface: %d\n", status);
+        }
 
-    if (desc && desc->type == LORIEBUFFER_FD)
-        lorieMarkDamagedRows(DamageRegion(pvfb->damage));
+        if (desc && desc->type == LORIEBUFFER_FD)
+            lorieMarkDamagedRows(DamageRegion(pvfb->damage));
+    }
     DamageEmpty(pvfb->damage);
     pvfb->state->drawRequested = TRUE;
 }
@@ -632,9 +657,14 @@ static void lorieCollectDamage(void) {
 // Called by the renderer holding state->lock, right before the GPU reads the root window.
 // Unlocking and locking the buffer is what brings the CPU writes over to the GPU on some devices.
 void lorieSyncRootForGpu(uint64_t id) {
-    PixmapPtr root = pScreenPtr && pScreenPtr->root ? pScreenPtr->GetWindowPixmap(pScreenPtr->root) : NULL;
+    PixmapPtr root = pScreenPtr && pScreenPtr->root && !pvfb->glamor ? pScreenPtr->GetWindowPixmap(pScreenPtr->root) : NULL;
     LoriePixmapPriv* priv = LORIE_PIXMAP_PRIV_FROM_PIXMAP(root);
     const LorieBuffer_Desc* desc = priv && priv->buffer ? LorieBuffer_description(priv->buffer) : NULL;
+
+    if (pvfb->glamor) {
+        lorieGlamorWaitRootSync();
+        return;
+    }
 
     if (!desc || desc->id != id || desc->type != LORIEBUFFER_AHARDWAREBUFFER || !priv->locked)
         return;
@@ -646,6 +676,7 @@ void lorieSyncRootForGpu(uint64_t id) {
 
 static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
     LoriePixmapPriv* priv;
+    LorieBuffer *buffer;
     PixmapPtr root = pScreenPtr && pScreenPtr->root ? pScreenPtr->GetWindowPixmap(pScreenPtr->root) : NULL;
 
     lorieRequestLockRelease();
@@ -657,16 +688,18 @@ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
     if (!lorieConnectionAlive(conn_fd) || !pvfb->state->surfaceAvailable)
         return TRUE;
 
-    priv = root ? exaGetPixmapDriverPrivate(root) : NULL;
+    priv = !root ? NULL : pvfb->glamor ? LORIE_GLAMOR_PRIV_FROM_PIXMAP(root) : exaGetPixmapDriverPrivate(root);
+    buffer = priv && priv->buffer ? priv->buffer : pvfb->glamor ? lorieGlamorRootBuffer : NULL;
 
-    if (!priv)
+    if (!priv && !pvfb->glamor)
         // Impossible situation, but let's skip this step
         return TRUE;
 
     lorieCollectDamage();
 
     if (pvfb->state->drawRequested || pvfb->state->cursor.moved || pvfb->state->cursor.updated) {
-        pvfb->state->rootWindowTextureID = LorieBuffer_description(priv->buffer)->id;
+        if (buffer)
+            pvfb->state->rootWindowTextureID = LorieBuffer_description(buffer)->id;
 
         // Sending signal about pending root window changes to renderer thread.
         // We do not explicitly lock the pvfb->state->lock here because we do not want to wait
@@ -692,6 +725,8 @@ static CARD32 lorieFramecounter(unused OsTimerPtr timer, unused CARD32 time, unu
     pvfb->state->renderedFrames = 0;
     gpuCopyAttempts = gpuCopyOffloads = 0;
     gpuCopyFallbackRects = gpuCopyFallbackQueueFull = gpuCopyFallbackOther = 0;
+    if (pvfb->glamor && lorieServerDebugEnabled)
+        lorieGlamorDumpStats();
     return 5000;
 }
 
@@ -701,11 +736,24 @@ static CARD32 lorieHeartbeat(unused OsTimerPtr timer, unused CARD32 time, unused
 }
 
 static PixmapPtr lorieCreateRootPixmap(ScreenPtr pScreen, int width, int height) {
-    return pScreen->CreatePixmap(pScreen, width, height, pScreen->rootDepth, CREATE_PIXMAP_USAGE_LORIEBUFFER_BACKED);
+    PixmapPtr pixmap;
+
+    if (!pvfb->glamor)
+        return pScreen->CreatePixmap(pScreen, width, height, pScreen->rootDepth, CREATE_PIXMAP_USAGE_LORIEBUFFER_BACKED);
+
+    pixmap = pScreen->CreatePixmap(pScreen, width, height, pScreen->rootDepth, 0);
+    lorieGlamorRootBuffer = LorieBuffer_allocate(width, height, AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM, LORIEBUFFER_AHARDWAREBUFFER);
+    if (!pixmap || !lorieGlamorRootBuffer)
+        return NULL;
+    LorieBuffer_attachToGlamorGL(lorieGlamorRootBuffer);
+    LorieBuffer_setRgbaContent(lorieGlamorRootBuffer);
+    return pixmap;
 }
 
 static Bool lorieCreateScreenResources(ScreenPtr pScreen) {
     pScreen->devPrivate = lorieCreateRootPixmap(pScreen, pScreen->width, pScreen->height);
+    if (!pScreen->devPrivate)
+        FatalError("Couldn't create the root pixmap\n");
 
     pvfb->damage = DamageCreate(NULL, NULL, DamageReportNone, TRUE, pScreen, NULL);
     if (!pvfb->damage)
@@ -717,15 +765,22 @@ static Bool lorieCreateScreenResources(ScreenPtr pScreen) {
     TimerSet(NULL, 0, 1000, lorieHeartbeat, NULL);
     RegisterBlockAndWakeupHandlers(lorieBlockHandler, (ServerWakeupHandlerProcPtr) NoopDDA, NULL);
 
-    lorieRegisterBuffer(LORIE_BUFFER_FROM_PIXMAP(pScreenPtr->devPrivate));
+    lorieRegisterBuffer(lorieRootBuffer());
 
     return TRUE;
 }
 
 static Bool lorieCloseScreen(ScreenPtr pScreen) {
     pScreenPtr = NULL;
-    pScreen->DestroyPixmap(pScreen->devPrivate);
-    pScreen->devPrivate = NULL;
+    if (pvfb->glamor) {
+        LorieBuffer_detachFromGlamorGL(lorieGlamorRootBuffer, true);
+        lorieUnregisterBuffer(lorieGlamorRootBuffer);
+        LorieBuffer_release(lorieGlamorRootBuffer);
+        lorieGlamorRootBuffer = NULL;
+    } else {
+        pScreen->DestroyPixmap(pScreen->devPrivate);
+        pScreen->devPrivate = NULL;
+    }
     pScreen->CloseScreen = pvfb->CloseScreen;
     return pScreen->CloseScreen(pScreen);
 }
@@ -767,6 +822,7 @@ static int lorieSetPixmapVisitWindow(WindowPtr window, void *data) {
 
 static Bool lorieRRScreenSetSize(ScreenPtr pScreen, CARD16 width, CARD16 height, unused CARD32 mmWidth, unused CARD32 mmHeight) {
     PixmapPtr oldPixmap, newPixmap;
+    LorieBuffer *oldBuffer;
     BoxRec box = { 0, 0, width, height };
 
     // Drain all pending vblanks.
@@ -783,6 +839,7 @@ static Bool lorieRRScreenSetSize(ScreenPtr pScreen, CARD16 width, CARD16 height,
     pScreen->mmHeight = ((double) (height)) * 25.4 / monitorResolution;
 
     oldPixmap = pScreen->GetScreenPixmap(pScreen);
+    oldBuffer = lorieGlamorRootBuffer;
     newPixmap = lorieCreateRootPixmap(pScreen, width, height);
     pScreen->SetScreenPixmap(newPixmap);
     if (pvfb->damage) {
@@ -807,7 +864,12 @@ static Bool lorieRRScreenSetSize(ScreenPtr pScreen, CARD16 width, CARD16 height,
         pScreen->DestroyPixmap(oldPixmap);
     }
 
-    lorieRegisterBuffer(LORIE_BUFFER_FROM_PIXMAP(pScreenPtr->devPrivate));
+    if (pvfb->glamor && oldBuffer) {
+        LorieBuffer_detachFromGlamorGL(oldBuffer, true);
+        lorieUnregisterBuffer(oldBuffer);
+        LorieBuffer_release(oldBuffer);
+    }
+    lorieRegisterBuffer(lorieRootBuffer());
 
     pScreen->ResizeWindow(pScreen->root, 0, 0, width, height, NULL);
     RegionReset(&pScreen->root->winSize, &box);
@@ -883,6 +945,7 @@ void lorieChoreographerFrameCallback(__unused long t, AChoreographer* d) {
 
 static Bool lorieScreenInit(ScreenPtr pScreen, unused int argc, unused char **argv) {
     static int eventFd = -1;
+    Bool glamor = pvfb->glamor;
     pScreenPtr = pScreen;
 
     if (eventFd == -1)
@@ -904,19 +967,23 @@ static Bool lorieScreenInit(ScreenPtr pScreen, unused int argc, unused char **ar
           || !(pScreen->CreateScreenResources = lorieCreateScreenResources) // Simply replace unneeded function
           || !(!pvfb->dri3 || dri3_screen_init(pScreen, &lorieDri3Info))
           || !fbPictureInit(pScreen, 0, 0)
-          || !exaDriverInit(pScreen, &lorieExa)
+          || !lorieAccelInit(pScreen)
           || !lorieRandRInit(pScreen)
           || !miPointerInitialize(pScreen, &loriePointerSpriteFuncs, &loriePointerCursorFuncs, TRUE)
           || !fbCreateDefColormap(pScreen)
           || !present_screen_init(pScreen, &loriePresentInfo))
         return FALSE;
 
+    log(INFO, "glamor is %sabled", glamor ? "en" : "dis");
+
     pvfb->CloseScreen = pScreen->CloseScreen;
     pvfb->SetWindowPixmap = pScreenPtr->SetWindowPixmap;
     pScreen->CloseScreen = lorieCloseScreen;
     pScreen->SaveScreen = lorieSaveScreen;
-    pScreen->SetWindowPixmap = lorieSetWindowPixmap;
-    lorieRenderInit(pScreen);
+    if (!glamor) {
+        pScreen->SetWindowPixmap = lorieSetWindowPixmap;
+        lorieRenderInit(pScreen);
+    }
 
     ShmRegisterFbFuncs(pScreen);
     miSyncShmScreenInit(pScreen);
@@ -1054,6 +1121,9 @@ Bool lorieTryScheduleGpuCopy(PixmapPtr pixmap, PixmapPtr dst, RegionPtr update, 
     int numRects, i;
     uint32_t writeIndex, readIndex;
 
+    if (pvfb->glamor)
+        return FALSE;
+
     if (pvfb->gpuPresentDisabled || pvfb->root.legacyDrawing) {
         gpuCopyAttempts++;
         gpuCopyFallbackOther++;
@@ -1160,6 +1230,8 @@ Bool lorieGpuCopyIsDone(uint64_t serial) {
 }
 
 Bool loriePixmapIsGpuOnly(PixmapPtr pixmap) {
+    if (pvfb->glamor)
+        return FALSE;
     LoriePixmapPriv *priv = LORIE_PIXMAP_PRIV_FROM_PIXMAP(pixmap);
     return priv && priv->gpuOnly;
 }
@@ -1180,13 +1252,14 @@ void lorieGpuCopyAck(PixmapPtr pixmap, void *dst_buffer) {
 }
 
 Bool loriePresentFlip(__unused RRCrtcPtr crtc, __unused uint64_t event_id, __unused uint64_t target_msc, PixmapPtr pixmap, __unused Bool sync_flip) {
-    LoriePixmapPriv* priv = (LoriePixmapPriv*) exaGetPixmapDriverPrivate(pixmap);
+    LoriePixmapPriv* priv = pvfb->glamor ? LORIE_GLAMOR_PRIV_FROM_PIXMAP(pixmap) : (LoriePixmapPriv*) exaGetPixmapDriverPrivate(pixmap);
     if (!priv || !priv->buffer || priv->mem ||
         pvfb->root.width != pixmap->drawable.width || pvfb->root.height != pixmap->drawable.height)
         return FALSE;
 
     // Regular buffers can not be shared to activity, we must explicitly convert LorieBuffer to FD or AHardwareBuffer
-    lorieEnsureGpuSampleable(pixmap, pvfb->root.legacyDrawing ? LORIEBUFFER_FD : LORIEBUFFER_AHARDWAREBUFFER);
+    if (!pvfb->glamor)
+        lorieEnsureGpuSampleable(pixmap, pvfb->root.legacyDrawing ? LORIEBUFFER_FD : LORIEBUFFER_AHARDWAREBUFFER);
 
     const LorieBuffer_Desc *desc = LorieBuffer_description(priv->buffer);
     if (!desc)
@@ -1622,6 +1695,75 @@ static ExaDriverRec lorieExa = {
         .ModifyPixmapHeader = lorieModifyPixmapHeader,
 };
 
+int lorieCopyFenceExport(void) {
+    return pvfb->glamor ? lorieGlamorExportFence() : -1;
+}
+
+Bool lorieCopyFenceSignaled(int fd) {
+    struct pollfd pfd = {.fd = fd, .events = POLLIN};
+    return poll(&pfd, 1, 0) != 0;
+}
+
+static PixmapPtr lorieGlamorCreatePixmap(ScreenPtr screen, int width, int height, int depth, unsigned usage) {
+    PixmapPtr pixmap;
+    LoriePixmapPriv *priv;
+
+    if (usage != CREATE_PIXMAP_USAGE_BACKING_PIXMAP || width <= 0 || height <= 0 || (depth != 24 && depth != 32) || !getenv("TX11_RGBA_BACKING"))
+        return lorieGlamorSavedCreatePixmap(screen, width, height, depth, usage);
+
+    pixmap = lorieGlamorSavedCreatePixmap(screen, width, height, depth, GLAMOR_CREATE_PIXMAP_NO_TEXTURE);
+    priv = pixmap ? calloc(1, sizeof(LoriePixmapPriv)) : NULL;
+    if (priv)
+        priv->buffer = LorieBuffer_allocate(width, height, depth == 32 ? AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM : AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM, LORIEBUFFER_AHARDWAREBUFFER);
+    if (!priv || !priv->buffer) {
+        free(priv);
+        if (pixmap)
+            screen->DestroyPixmap(pixmap);
+        return lorieGlamorSavedCreatePixmap(screen, width, height, depth, usage);
+    }
+
+    LorieBuffer_setRgbaContent(priv->buffer);
+    LorieBuffer_attachToGlamorGL(priv->buffer);
+    glamor_set_pixmap_texture(pixmap, LorieBuffer_getGlamorGLTextureId(priv->buffer));
+    lorieGlamorMarkRgba(pixmap);
+    dixSetPrivate(&pixmap->devPrivates, &lorieGlamorBufferKey, priv);
+    if (lorieServerDebugEnabled)
+        log(INFO, "Created RGBA backing pixmap %dx%d depth %d", width, height, depth);
+    return pixmap;
+}
+
+static Bool lorieGlamorDestroyPixmap(PixmapPtr pixmap) {
+    ScreenPtr screen = pixmap->drawable.pScreen;
+    LoriePixmapPriv *priv = pixmap->refcnt == 1 ? dixLookupPrivate(&pixmap->devPrivates, &lorieGlamorBufferKey) : NULL;
+    Bool ret;
+
+    screen->DestroyPixmap = lorieGlamorSavedDestroyPixmap;
+    ret = screen->DestroyPixmap(pixmap);
+    lorieGlamorSavedDestroyPixmap = screen->DestroyPixmap;
+    screen->DestroyPixmap = lorieGlamorDestroyPixmap;
+
+    if (priv) {
+        if (priv->buffer)
+            LorieBuffer_detachFromGlamorGL(priv->buffer, false);
+        lorieExaDestroyPixmap(screen, priv);
+    }
+    return ret;
+}
+
+static Bool lorieAccelInit(ScreenPtr screen) {
+    if (!pvfb->glamor)
+        return exaDriverInit(screen, &lorieExa);
+
+    if (!lorieGlamorInit(screen) || !dixRegisterPrivateKey(&lorieGlamorBufferKey, PRIVATE_PIXMAP, 0))
+        return FALSE;
+
+    lorieGlamorSavedDestroyPixmap = screen->DestroyPixmap;
+    screen->DestroyPixmap = lorieGlamorDestroyPixmap;
+    lorieGlamorSavedCreatePixmap = screen->CreatePixmap;
+    screen->CreatePixmap = lorieGlamorCreatePixmap;
+    return TRUE;
+}
+
 static LorieBuffer *lorieReceiveSocketBuffer(int fd, AHardwareBuffer_Desc *desc) {
     AHardwareBuffer *ahb = NULL;
     struct stat info;
@@ -1653,62 +1795,85 @@ static LorieBuffer *lorieReceiveSocketBuffer(int fd, AHardwareBuffer_Desc *desc)
 }
 
 static PixmapPtr loriePixmapFromFds(ScreenPtr screen, CARD8 num_fds, const int *fds, CARD16 width, CARD16 height,
-                                    const CARD32 *strides, const CARD32 *offsets, CARD8 depth, __unused CARD8 bpp, CARD64 modifier) {
+                                    const CARD32 *strides, const CARD32 *offsets, CARD8 depth, CARD8 bpp, CARD64 modifier) {
 #define fail(msg, ...) do { log(ERROR, msg, ##__VA_ARGS__); goto fail; } while(0)
 #define check(cond, msg, ...) if ((cond)) fail(msg, ##__VA_ARGS__)
     const CARD64 AHARDWAREBUFFER_SOCKET_FD = LORIE_AHARDWAREBUFFER_SOCKET_FD;
     const CARD64 AHARDWAREBUFFER_FLIPPED_SOCKET_FD = LORIE_AHARDWAREBUFFER_FLIPPED_SOCKET_FD;
     const CARD64 AHARDWAREBUFFER_SOCKET_FD_RGBA = LORIE_AHARDWAREBUFFER_SOCKET_FD_RGBA;
     const CARD64 RAW_MMAPPABLE_FD = LORIE_RAW_MMAPPABLE_FD;
+    const Bool glamor = pvfb->glamor;
+    const Bool rawFd = modifier == DRM_FORMAT_MOD_INVALID || modifier == DRM_FORMAT_MOD_LINEAR || modifier == RAW_MMAPPABLE_FD;
     AHardwareBuffer_Desc desc = {0};
     PixmapPtr pixmap = NullPixmap;
     LoriePixmapPriv *priv = NULL;
+    CARD32 stride = strides[0];
 
     check(num_fds > 1, "DRI3: More than 1 fd");
-    check(modifier != RAW_MMAPPABLE_FD && modifier != AHARDWAREBUFFER_SOCKET_FD && modifier != AHARDWAREBUFFER_FLIPPED_SOCKET_FD &&
-          modifier != AHARDWAREBUFFER_SOCKET_FD_RGBA &&
-          modifier != DRM_FORMAT_MOD_INVALID && modifier != DRM_FORMAT_MOD_LINEAR, "DRI3: Modifier is not RAW_MMAPPABLE_FD or AHARDWAREBUFFER_SOCKET_FD");
+    check(!rawFd && modifier != AHARDWAREBUFFER_SOCKET_FD && modifier != AHARDWAREBUFFER_FLIPPED_SOCKET_FD &&
+          modifier != AHARDWAREBUFFER_SOCKET_FD_RGBA, "DRI3: Modifier is not RAW_MMAPPABLE_FD or AHARDWAREBUFFER_SOCKET_FD");
 
-    pixmap = screen->CreatePixmap(screen, 0, 0, depth, 0);
+    pixmap = glamor && !rawFd ? screen->CreatePixmap(screen, width, height, depth, GLAMOR_CREATE_PIXMAP_NO_TEXTURE)
+                              : screen->CreatePixmap(screen, 0, 0, depth, 0);
     check(!pixmap, "DRI3: failed to create pixmap");
 
-    priv = exaGetPixmapDriverPrivate(pixmap);
+    priv = glamor ? calloc(1, sizeof(LoriePixmapPriv)) : exaGetPixmapDriverPrivate(pixmap);
     check(!priv, "DRI3: failed to obtain pixmap private");
 
     priv->imported = true;
+    priv->flipped = modifier == AHARDWAREBUFFER_FLIPPED_SOCKET_FD;
 
-    if (modifier == DRM_FORMAT_MOD_INVALID || modifier == DRM_FORMAT_MOD_LINEAR || modifier == RAW_MMAPPABLE_FD) {
-        check(!(priv->buffer = LorieBuffer_wrapFileDescriptor(width, strides[0]/4, height, AHARDWAREBUFFER_FORMAT_B8G8R8A8_UNORM, fds[0], offsets[0])), "DRI3: LorieBuffer_wrapAHardwareBuffer failed.");
-        screen->ModifyPixmapHeader(pixmap, width, height, 0, 0, strides[0], NULL);
-        if (lorieServerDebugEnabled)
-            log(INFO, "DRI3: imported raw fd, modifier %llu, %ux%u stride %u", (unsigned long long) modifier, width, height, (unsigned) strides[0]);
-        return pixmap;
-    }
-
-    if (modifier == AHARDWAREBUFFER_SOCKET_FD || modifier == AHARDWAREBUFFER_FLIPPED_SOCKET_FD || modifier == AHARDWAREBUFFER_SOCKET_FD_RGBA) {
-        priv->flipped = modifier == AHARDWAREBUFFER_FLIPPED_SOCKET_FD;
+    if (rawFd) {
+        check(!(priv->buffer = LorieBuffer_wrapFileDescriptor(width, strides[0]/4, height, AHARDWAREBUFFER_FORMAT_B8G8R8A8_UNORM, fds[0], offsets[0])), "DRI3: LorieBuffer_wrapFileDescriptor failed.");
+    } else {
         check(!(priv->buffer = lorieReceiveSocketBuffer(fds[0], &desc)), "DRI3: failed to import AHardwareBuffer");
+        stride = desc.stride * 4;
         if (modifier == AHARDWAREBUFFER_SOCKET_FD_RGBA) {
             check(desc.format == AHARDWAREBUFFER_FORMAT_B8G8R8A8_UNORM, "DRI3: AHARDWAREBUFFER_SOCKET_FD_RGBA: AHardwareBuffer must be R8G8B8A8 or R8G8B8X8");
             LorieBuffer_setRgbaContent(priv->buffer);
         }
 
-        void *probe = NULL;
-        priv->gpuOnly = !lorieLockSucceeded(LorieBuffer_lock(priv->buffer, &probe), probe);
-        if (!priv->gpuOnly)
-            LorieBuffer_unlock(priv->buffer);
+        if (!glamor) {
+            void *probe = NULL;
+            priv->gpuOnly = !lorieLockSucceeded(LorieBuffer_lock(priv->buffer, &probe), probe);
+            if (!priv->gpuOnly)
+                LorieBuffer_unlock(priv->buffer);
+        }
 
         check(desc.width < width || desc.height < height, "DRI3: AHardwareBuffer %ux%u is smaller than pixmap %ux%u", desc.width, desc.height, width, height);
-        screen->ModifyPixmapHeader(pixmap, width, height, 0, 0, desc.stride * 4, NULL);
-        if (lorieServerDebugEnabled)
-            log(INFO, "DRI3: imported AHardwareBuffer, modifier %llu, %ux%u stride %u%s", (unsigned long long) modifier, desc.width, desc.height, desc.stride, priv->gpuOnly ? ", not lockable" : "");
     }
+
+    if (glamor && !rawFd) {
+        LorieBuffer_attachToGlamorGL(priv->buffer);
+        if (LorieBuffer_isRgba(priv->buffer))
+            lorieGlamorSwapRedBlue(LorieBuffer_getGlamorGLTextureId(priv->buffer));
+        glamor_set_pixmap_texture(pixmap, LorieBuffer_getGlamorGLTextureId(priv->buffer));
+        if (LorieBuffer_isRgba(priv->buffer))
+            lorieGlamorAttachShadow(pixmap);
+        dixSetPrivate(&pixmap->devPrivates, &lorieGlamorBufferKey, priv);
+    } else if (glamor) {
+        priv->mem = LorieBuffer_description(priv->buffer)->data;
+        screen->ModifyPixmapHeader(pixmap, width, height, depth, bpp, stride, priv->mem);
+        dixSetPrivate(&pixmap->devPrivates, &lorieGlamorBufferKey, priv);
+    } else {
+        screen->ModifyPixmapHeader(pixmap, width, height, 0, 0, stride, NULL);
+    }
+
+    if (lorieServerDebugEnabled)
+        log(INFO, "DRI3: imported %s, modifier %llu, %ux%u stride %u%s",
+            rawFd ? "raw fd" : "AHardwareBuffer", (unsigned long long) modifier, width, height, stride,
+            priv->gpuOnly ? ", not lockable" : "");
 
     return pixmap;
 
     fail:
     if (pixmap)
         screen->DestroyPixmap(pixmap);
+    if (glamor && priv) {
+        if (priv->buffer)
+            LorieBuffer_release(priv->buffer);
+        free(priv);
+    }
 
     return NULL;
 }
