@@ -564,15 +564,26 @@ static EGLImage importDmabuf(int fd, int stride, int height, off_t offset, uint3
     return image;
 }
 
+// Rows of the AHardwareBuffer as big as the dma-buf, or 0 if there is none. Qualcomm's gralloc takes a handle
+// only if its dma-buf has exactly the size of the layout, and Turnip pads the height to a multiple of 4.
+static int wrappedRows(int fd, int stride, int height) {
+    if (stride <= 0 || height <= 0)
+        return 0;
+    off_t size = lseek(fd, 0, SEEK_END), pitch = (off_t) stride * 4, page = (off_t) getpagesize();
+    off_t rows = size > 0 ? size / pitch : 0;
+    return rows >= height && rows < height + 64 && page > 0 && (rows * pitch + page - 1) / page * page == size ? (int) rows : 0;
+}
+
 // An AHardwareBuffer of the given layout whose handle has its dma-buf replaced with fd
 static AHardwareBuffer* wrapDmabuf(int fd, int stride, int height) {
     AHardwareBuffer_Desc desc = { .width = (uint32_t) stride, .height = (uint32_t) height, .layers = 1,
             .format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM, .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE };
     AHardwareBuffer *shell = NULL, *wrapped = NULL;
     WireBuffer wire;
-    int sockets[2], replaced = 0;
+    off_t size = (off_t) stride * height * 4;
+    int sockets[2], i = 0;
 
-    if (!__builtin_available(android 26, *))
+    if (stride <= 0 || height <= 0 || !__builtin_available(android 26, *))
         return NULL;
 
     if (AHardwareBuffer_allocate(&desc, &shell))
@@ -585,14 +596,13 @@ static AHardwareBuffer* wrapDmabuf(int fd, int stride, int height) {
     if (!flattened)
         return NULL;
 
-    for (int i = 0; i < wire.count; i++)
-        if (isDmabuf(wire.fds[i])) {
-            close(wire.fds[i]);
-            wire.fds[i] = dup(fd);
-            replaced++;
-        }
+    while (i < wire.count && !(isDmabuf(wire.fds[i]) && lseek(wire.fds[i], 0, SEEK_END) >= size))
+        i++;
 
-    if (replaced == 1 && !socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets)) {
+    if (i < wire.count && !socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets)) {
+        close(wire.fds[i]);
+        wire.fds[i] = dup(fd);
+
         char control[CMSG_SPACE(sizeof(wire.fds))] = {0};
         struct iovec iov = { .iov_base = wire.data, .iov_len = (size_t) wire.size };
         struct msghdr message = { .msg_iov = &iov, .msg_iovlen = 1, .msg_control = control, .msg_controllen = CMSG_SPACE((size_t) wire.count * sizeof(int)) };
@@ -631,14 +641,18 @@ static EGLImage importWrappedDmabuf(int fd, int stride, int height) {
 }
 
 static EGLImage importFd(LorieBuffer* buffer) {
-    if (__atomic_load_n(&fdImport, __ATOMIC_ACQUIRE) == FD_IMPORT_SWAP)
-        return buffer->offset ? NULL : importWrappedDmabuf(buffer->fd, buffer->desc.stride, buffer->desc.height);
+    if (__atomic_load_n(&fdImport, __ATOMIC_ACQUIRE) == FD_IMPORT_SWAP) {
+        if (buffer->offset)
+            return NULL;
+        int rows = wrappedRows(buffer->fd, buffer->desc.stride, buffer->desc.height);
+        return rows > 0 ? importWrappedDmabuf(buffer->fd, buffer->desc.stride, rows) : NULL;
+    }
 
     uint32_t fourcc = buffer->desc.format == AHARDWAREBUFFER_FORMAT_B8G8R8A8_UNORM ? DRM_FORMAT_XRGB8888 : DRM_FORMAT_XBGR8888;
     return importDmabuf(buffer->fd, buffer->desc.stride, buffer->desc.height, buffer->offset, fourcc);
 }
 
-#define PROBE_SIZE 64
+#define PROBE_SIZE 256
 #define PROBE_PIXEL(x, y) (0xFF000000u | ((uint32_t) (x) << 8) | (uint32_t) (y) | 0x00A50000u)
 
 // Reads the image back through the GPU and compares it with the probe pattern, destroys the image
@@ -1001,7 +1015,21 @@ __LIBC_HIDDEN__ bool LorieBuffer_canImport(LorieBuffer* buffer) {
     while (probeState.running)
         pthread_cond_wait(&probeState.done, &probeState.lock);
     pthread_mutex_unlock(&probeState.lock);
-    return __atomic_load_n(&fdImport, __ATOMIC_ACQUIRE) != FD_IMPORT_NONE;
+
+    int mode = __atomic_load_n(&fdImport, __ATOMIC_ACQUIRE);
+    if (mode == FD_IMPORT_SWAP)
+        return !buffer->offset && wrappedRows(buffer->fd, buffer->desc.stride, buffer->desc.height) > 0;
+
+    return mode != FD_IMPORT_NONE;
+}
+
+__LIBC_HIDDEN__ int LorieBuffer_textureRows(LorieBuffer* buffer) {
+    if (buffer->image && buffer->desc.type == LORIEBUFFER_FD && __atomic_load_n(&fdImport, __ATOMIC_ACQUIRE) == FD_IMPORT_SWAP) {
+        int rows = wrappedRows(buffer->fd, buffer->desc.stride, buffer->desc.height);
+        if (rows > 0)
+            return rows;
+    }
+    return buffer->desc.height;
 }
 
 __LIBC_HIDDEN__ bool LorieBuffer_needsUpload(LorieBuffer* buffer) {
