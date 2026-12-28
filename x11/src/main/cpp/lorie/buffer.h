@@ -185,6 +185,23 @@ void LorieBuffer_attachToGL(LorieBuffer* _Nullable buffer);
 void LorieBuffer_detachFromGL(LorieBuffer* _Nullable buffer);
 
 /**
+ * Attach buffer to the glamor GLES3 context using its own texture id and EGLImage so it never
+ * collides with the renderer context's handle from LorieBuffer_attachToGL.
+ *
+ * @param buffer the buffer to be attached.
+ */
+void LorieBuffer_attachToGlamorGL(LorieBuffer* _Nullable buffer);
+
+/**
+ * Release what LorieBuffer_attachToGlamorGL created. Must be done on the glamor GL thread.
+ * Pass deleteTexture=false when ownership of the texture id was handed to glamor_set_pixmap_texture.
+ *
+ * @param buffer the buffer to be detached.
+ * @param deleteTexture whether to call glDeleteTextures on the glamor texture id.
+ */
+void LorieBuffer_detachFromGlamorGL(LorieBuffer* _Nullable buffer, bool deleteTexture);
+
+/**
  * Call glBindTexture for the buffer.
  *
  * @param buffer the buffer to be bound.
@@ -232,6 +249,15 @@ bool LorieBuffer_needsUpload(LorieBuffer* _Nullable buffer);
  * @return
  */
 unsigned int LorieBuffer_getGLTextureId(LorieBuffer* _Nullable buffer);
+
+/**
+ * Get the glamor GLES3 texture id the buffer is attached to (see LorieBuffer_attachToGlamorGL).
+ * Returns 0 if the buffer was not attached to glamor yet.
+ *
+ * @param buffer
+ * @return
+ */
+unsigned int LorieBuffer_getGlamorGLTextureId(LorieBuffer* _Nullable buffer);
 
 /**
  * Check if the buffer is RGBA.
