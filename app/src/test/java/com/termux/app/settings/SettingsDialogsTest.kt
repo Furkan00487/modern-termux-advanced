@@ -179,5 +179,11 @@ class SettingsDialogsTest {
                 useUnmergedTree = true,
             ).fetchSemanticsNodes().isNotEmpty(),
         )
+        assertTrue(
+            composeRule.onAllNodes(
+                hasScrollAction() and hasAnyAncestor(hasTestTag("extra_keys_config_input_container")),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().isNotEmpty(),
+        )
     }
 }

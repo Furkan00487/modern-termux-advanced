@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
@@ -29,6 +30,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -265,17 +267,19 @@ fun ExpressiveSwitchRow(
         )
     }
     if (!enabled && onDisabledClick != null) {
-        SegmentedListItem(
-            onClick = onDisabledClick,
-            enabled = true,
-            shapes = shapes,
-            colors = disabledLookSegmentedListColors(),
-            leadingContent = leading,
-            supportingContent = supporting,
-            trailingContent = trailing,
-            content = titleContent,
-            modifier = modifier,
-        )
+        CompositionLocalProvider(LocalRippleConfiguration provides null) {
+            SegmentedListItem(
+                onClick = onDisabledClick,
+                enabled = true,
+                shapes = shapes,
+                colors = disabledLookSegmentedListColors(),
+                leadingContent = leading,
+                supportingContent = supporting,
+                trailingContent = trailing,
+                content = titleContent,
+                modifier = modifier,
+            )
+        }
     } else {
         SegmentedListItem(
             checked = checked,
