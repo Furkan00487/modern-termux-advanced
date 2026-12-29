@@ -1,6 +1,7 @@
 package com.termux.app.ui
 
 import android.app.Application
+import android.graphics.Rect as AndroidRect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -8,6 +9,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -34,6 +36,7 @@ import com.termux.x11.ui.X11ToolbarDockPosition
 import com.termux.x11.ui.X11ToolbarStateHolder
 import com.termux.x11.ui.X11_TOOLBAR_PAGE_EXTRA_KEYS
 import com.termux.x11.ui.X11_TOOLBAR_PAGE_TEXT_INPUT
+import com.termux.x11.ui.resolveBackedPictureRect
 import com.termux.x11.ui.resolveX11ExtraKeyColors
 import com.termux.x11.utils.TermuxX11ExtraKeys
 import org.junit.Assert.assertEquals
@@ -442,5 +445,75 @@ class X11TerminalToolbarTest {
         listOf("CTRL", "HOME", "SHIFT", "PGUP", "LONGKEY").forEach { key ->
             composeRule.onNodeWithTag("x11_extra_key_$key").assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun resolveBackedPictureRectIntersectsWithToolbarBounds() {
+        assertNull(resolveBackedPictureRect(null, 400f, 80f))
+        assertNull(resolveBackedPictureRect(AndroidRect(), 400f, 80f))
+        assertNull(resolveBackedPictureRect(AndroidRect(0, 0, 100, 50), 0f, 80f))
+        assertNull(resolveBackedPictureRect(AndroidRect(0, -100, 400, -10), 400f, 80f))
+
+        assertEquals(
+            Rect(40f, 0f, 360f, 80f),
+            resolveBackedPictureRect(AndroidRect(40, -50, 360, 120), 400f, 80f),
+        )
+        assertEquals(
+            Rect(0f, 0f, 400f, 80f),
+            resolveBackedPictureRect(AndroidRect(-20, -20, 420, 100), 400f, 80f),
+        )
+    }
+
+    @Test
+    fun stateHolderCopiesPictureRectAndClearsWhenEmpty() {
+        val stateHolder = X11ToolbarStateHolder()
+        assertNull(stateHolder.pictureRect)
+
+        val mutable = AndroidRect(10, 0, 200, 60)
+        stateHolder.updatePictureRect(mutable)
+        assertEquals(AndroidRect(10, 0, 200, 60), stateHolder.pictureRect)
+
+        mutable.set(0, 0, 500, 500)
+        assertEquals(AndroidRect(10, 0, 200, 60), stateHolder.pictureRect)
+
+        stateHolder.updatePictureRect(AndroidRect())
+        assertNull(stateHolder.pictureRect)
+
+        stateHolder.updatePictureRect(AndroidRect(0, 0, 120, 40))
+        stateHolder.updatePictureRect(null)
+        assertNull(stateHolder.pictureRect)
+    }
+
+    @Test
+    fun translucentToolbarWithPartialAndZeroOpacityRendersCleanly() {
+        val stateHolder = X11ToolbarStateHolder()
+        stateHolder.updateMatrix(createDefaultInfo())
+        stateHolder.toolbarOpacity = 0.5f
+        stateHolder.updatePictureRect(AndroidRect(60, 0, 340, 75))
+
+        composeRule.setContent {
+            ModernTermuxTheme {
+                Box(modifier = Modifier.width(412.dp).height(75.dp)) {
+                    X11TerminalToolbar(
+                        stateHolder = stateHolder,
+                        onExtraKeyClick = {},
+                        onSpecialButtonStateChanged = { _, _ -> },
+                        onSendText = { true },
+                        onPageChanged = {},
+                        onTextInputFocusChanged = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("x11_terminal_toolbar_root").assertIsDisplayed()
+        composeRule.onNodeWithTag("x11_extra_key_ESC").assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            stateHolder.toolbarOpacity = 0f
+            stateHolder.updatePictureRect(AndroidRect(0, 0, 200, 75))
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("x11_extra_key_ESC").assertIsDisplayed()
     }
 }

@@ -324,8 +324,15 @@ public class MainActivity extends AppCompatActivity {
         }
         lorieView.setOnKeyListener(mLorieKeyListener);
 
-        lorieView.setCallback((screenWidth, screenHeight, inputTransform) ->
-                mInputHandler.handleInputTransformChanged(screenWidth, screenHeight, inputTransform));
+        ComposeView toolbar = getTerminalToolbarComposeView();
+        View.OnLayoutChangeListener onMoved = (v, l, t, r, b, oldL, oldT, oldR, oldB) -> updateToolbarBacking();
+        toolbar.addOnLayoutChangeListener(onMoved);
+        lorieView.addOnLayoutChangeListener(onMoved);
+
+        lorieView.setCallback((screenWidth, screenHeight, inputTransform) -> {
+            mInputHandler.handleInputTransformChanged(screenWidth, screenHeight, inputTransform);
+            updateToolbarBacking();
+        });
 
         displayManager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         orientationListener = new OrientationEventListener(this) {
@@ -722,11 +729,25 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private float getToolbarAlpha() {
-        return isInPictureInPictureMode ? 0.f : isToolbarReservingSpace() ? 1.f : ((float) prefs.opacityEKBar.get()) / 100f;
+        return isInPictureInPictureMode ? 0.f : 1.f;
     }
 
     private void updateToolbarAlpha() {
         mToolbarStateHolder.setToolbarAlpha(getToolbarAlpha());
+        mToolbarStateHolder.setToolbarOpacity(((float) prefs.opacityEKBar.get()) / 100f);
+    }
+
+    private void updateToolbarBacking() {
+        LorieView lorieView = getLorieView();
+        ComposeView toolbar = getTerminalToolbarComposeView();
+        if (lorieView == null || toolbar == null)
+            return;
+        int[] view = new int[2], location = new int[2];
+        lorieView.getLocationInWindow(view);
+        toolbar.getLocationInWindow(location);
+        Rect picture = lorieView.getInputViewport();
+        picture.offset(view[0] - location[0], view[1] - location[1]);
+        mToolbarStateHolder.updatePictureRect(picture);
     }
 
     public void onToolbarPageChanged() {
@@ -908,6 +929,7 @@ public class MainActivity extends AppCompatActivity {
         if (!imeShown && prefs.hideEKBarWithoutIme.get())
             setTerminalToolbarView();
         updateToolbarAlpha();
+        updateToolbarBacking();
     }
 
     static final String PREF_FLOATING_KBD_POS_X_RATIO = "floatingKeyboardPosXRatio";

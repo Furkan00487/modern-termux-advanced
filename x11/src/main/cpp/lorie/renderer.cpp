@@ -665,6 +665,10 @@ void Renderer::setWindow(ANativeWindow* newWin, jobject jsfc) {
         pthread_cond_wait(&stateChangeFinishCond, &stateLock);
 
     pthread_mutex_unlock(&stateLock);
+
+    // The expected size was dropped above, and the view may have been written before the window came.
+    if (newWin)
+        applyView();
 }
 
 void Renderer::releaseWinAndSurface(ANativeWindow** anw, jobject* jsfc, EGLSurface *esfc) {
@@ -1305,6 +1309,17 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
     drawnScaleX = (float) renderViewportW / logicalSourceWidth;
     drawnScaleY = (float) renderViewportH / logicalSourceHeight;
     float sourceLeft = panSourceLeft, sourceTop = panSourceTop;
+
+    // A see-through keyboard or bar shows what is under it, so the rows left are drawn there too.
+    int room = surfaceH - renderViewportY - renderViewportH;
+    if (room > 0) {
+        float rowsLeft = (float) desc->height - sourceTop - sourceHeight;
+        int below = (int) fmaxf(0.f, fminf((float) room, rowsLeft * (float) renderViewportH / sourceHeight));
+        float grown = (float) (renderViewportH + below) / (float) renderViewportH;
+        sourceHeight *= grown;
+        logicalSourceHeight *= grown;
+        renderViewportH += below;
+    }
 
     glDisable(GL_SCISSOR_TEST);
     glViewport(0, 0, surfaceW, surfaceH);

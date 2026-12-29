@@ -1,5 +1,6 @@
 package com.termux.x11.ui
 
+import android.graphics.Rect as AndroidRect
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewConfiguration
@@ -62,14 +63,19 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -186,6 +192,21 @@ fun x11ExtraKeyIcon(key: String): ImageVector? = when (key) {
     else -> null
 }
 
+fun resolveBackedPictureRect(
+    picture: AndroidRect?,
+    toolbarWidth: Float,
+    toolbarHeight: Float,
+): Rect? {
+    if (picture == null || picture.isEmpty || toolbarWidth <= 0f || toolbarHeight <= 0f) {
+        return null
+    }
+    val left = picture.left.toFloat().coerceAtLeast(0f)
+    val top = picture.top.toFloat().coerceAtLeast(0f)
+    val right = picture.right.toFloat().coerceAtMost(toolbarWidth)
+    val bottom = picture.bottom.toFloat().coerceAtMost(toolbarHeight)
+    return if (right > left && bottom > top) Rect(left, top, right, bottom) else null
+}
+
 /**
  * Snapshot-backed state holder for the Compose X11 extra keys toolbar.
  */
@@ -196,6 +217,22 @@ class X11ToolbarStateHolder {
     var dockPosition by mutableStateOf(X11ToolbarDockPosition.BOTTOM)
 
     var toolbarAlpha by mutableFloatStateOf(1f)
+
+    var toolbarOpacity by mutableFloatStateOf(1f)
+
+    var pictureRect by mutableStateOf<AndroidRect?>(null)
+        private set
+
+    fun updatePictureRect(rect: AndroidRect?) {
+        if (rect == null || rect.isEmpty) {
+            if (pictureRect != null) {
+                pictureRect = null
+            }
+            return
+        }
+        if (pictureRect == rect) return
+        pictureRect = AndroidRect(rect)
+    }
 
     var currentPage by mutableIntStateOf(X11_TOOLBAR_PAGE_EXTRA_KEYS)
 
@@ -395,12 +432,44 @@ fun X11TerminalToolbar(
         { button -> stateHolder.longPressSpecialButton(button, latestOnSpecialChanged) }
     }
 
+    val layerPaint = remember { Paint() }
+
     // Keep physical arrow keys and swipe axes strictly LTR regardless of system locale.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             modifier = modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = stateHolder.toolbarAlpha }
+                .drawWithContent {
+                    val opacity = stateHolder.toolbarOpacity.coerceIn(0f, 1f)
+                    if (opacity >= 1f) {
+                        drawContent()
+                        return@drawWithContent
+                    }
+                    val backed = resolveBackedPictureRect(stateHolder.pictureRect, size.width, size.height)
+                    if (backed == null) {
+                        drawContent()
+                        return@drawWithContent
+                    }
+                    val fullBounds = Rect(0f, 0f, size.width, size.height)
+                    drawIntoCanvas { canvas ->
+                        if (opacity > 0f) {
+                            layerPaint.alpha = opacity
+                            canvas.save()
+                            canvas.clipRect(backed, ClipOp.Intersect)
+                            canvas.saveLayer(backed, layerPaint)
+                            drawContent()
+                            canvas.restore()
+                            canvas.restore()
+                        }
+                        if (backed != fullBounds) {
+                            canvas.save()
+                            canvas.clipRect(backed, ClipOp.Difference)
+                            drawContent()
+                            canvas.restore()
+                        }
+                    }
+                }
                 .background(MaterialTheme.colorScheme.background)
                 .testTag("x11_terminal_toolbar_root"),
         ) {
