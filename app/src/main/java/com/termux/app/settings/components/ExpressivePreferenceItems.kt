@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
@@ -29,10 +30,12 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,22 +72,43 @@ fun SettingsSegmentedGroup(
 }
 
 @Composable
-fun expressiveSegmentedListColors(): ListItemColors = ListItemDefaults.segmentedColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-    contentColor = MaterialTheme.colorScheme.onSurface,
-    leadingContentColor = MaterialTheme.colorScheme.primary,
-    trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-    disabledLeadingContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-    disabledTrailingContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-    disabledSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-    selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    selectedLeadingContentColor = MaterialTheme.colorScheme.primary,
-    selectedTrailingContentColor = MaterialTheme.colorScheme.primary,
-    selectedSupportingContentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+fun expressiveSegmentedListColors(
+    highlightFraction: Float = 0f,
+): ListItemColors {
+    val clamped = highlightFraction.coerceIn(0f, 1f)
+    val baseContainer = MaterialTheme.colorScheme.surfaceContainer
+    val baseSelected = MaterialTheme.colorScheme.primaryContainer
+    val baseDisabled = MaterialTheme.colorScheme.surfaceContainerLowest
+    val target = MaterialTheme.colorScheme.primary
+    val container = if (clamped > 0f) lerp(baseContainer, target, clamped * 0.30f) else baseContainer
+    val selected = if (clamped > 0f) lerp(baseSelected, target, clamped * 0.30f) else baseSelected
+    val disabled = if (clamped > 0f) lerp(baseDisabled, target, clamped * 0.30f) else baseDisabled
+    return ListItemDefaults.segmentedColors(
+        containerColor = container,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        leadingContentColor = MaterialTheme.colorScheme.primary,
+        trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        disabledContainerColor = disabled,
+        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        disabledLeadingContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        disabledTrailingContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        disabledSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+        selectedContainerColor = selected,
+        selectedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedLeadingContentColor = MaterialTheme.colorScheme.primary,
+        selectedTrailingContentColor = MaterialTheme.colorScheme.primary,
+        selectedSupportingContentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+    )
+}
+
+@Composable
+private fun disabledLookSegmentedListColors(): ListItemColors = ListItemDefaults.segmentedColors(
+    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+    contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+    leadingContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+    trailingContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+    supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
 )
 
 @Composable
@@ -211,42 +235,65 @@ fun ExpressiveSwitchRow(
     summary: String? = null,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    highlightFraction: Float = 0f,
+    onDisabledClick: (() -> Unit)? = null,
 ) {
-    SegmentedListItem(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-        colors = expressiveSegmentedListColors(),
-        leadingContent = icon?.let {
-            { LeadingIconBadge(icon = it, selected = checked && enabled, enabled = enabled) }
-        },
-        supportingContent = if (!summary.isNullOrBlank()) {
-            {
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        } else {
-            null
-        },
-        trailingContent = {
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                enabled = enabled,
-                colors = expressiveSwitchColors(),
-            )
-        },
-        content = {
+    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+    val leading: (@Composable () -> Unit)? = icon?.let {
+        { LeadingIconBadge(icon = it, selected = checked && enabled, enabled = enabled) }
+    }
+    val supporting: (@Composable () -> Unit)? = if (!summary.isNullOrBlank()) {
+        {
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
+                text = summary,
+                style = MaterialTheme.typography.bodyMedium,
             )
-        },
-        modifier = modifier,
-    )
+        }
+    } else {
+        null
+    }
+    val trailing: @Composable () -> Unit = {
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = expressiveSwitchColors(),
+        )
+    }
+    val titleContent: @Composable () -> Unit = {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+    if (!enabled && onDisabledClick != null) {
+        CompositionLocalProvider(LocalRippleConfiguration provides null) {
+            SegmentedListItem(
+                onClick = onDisabledClick,
+                enabled = true,
+                shapes = shapes,
+                colors = disabledLookSegmentedListColors(),
+                leadingContent = leading,
+                supportingContent = supporting,
+                trailingContent = trailing,
+                content = titleContent,
+                modifier = modifier,
+            )
+        }
+    } else {
+        SegmentedListItem(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            shapes = shapes,
+            colors = expressiveSegmentedListColors(highlightFraction = highlightFraction),
+            leadingContent = leading,
+            supportingContent = supporting,
+            trailingContent = trailing,
+            content = titleContent,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -260,12 +307,13 @@ fun ExpressiveChoiceRow(
     summary: String? = null,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    highlightFraction: Float = 0f,
 ) {
     SegmentedListItem(
         onClick = onClick,
         enabled = enabled,
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-        colors = expressiveSegmentedListColors(),
+        colors = expressiveSegmentedListColors(highlightFraction = highlightFraction),
         leadingContent = icon?.let {
             { LeadingIconBadge(icon = it, enabled = enabled) }
         },

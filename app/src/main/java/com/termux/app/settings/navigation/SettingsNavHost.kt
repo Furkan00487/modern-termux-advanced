@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +62,7 @@ import com.termux.app.settings.data.SearchControlType
 import com.termux.app.settings.data.SettingsSearchIndex
 import com.termux.app.settings.data.TermuxSettingsRepository
 import com.termux.app.settings.data.X11SettingsRepository
+import com.termux.app.settings.screens.PreferenceHighlightRequest
 import com.termux.app.settings.screens.SettingsDetailPlaceholderPane
 import com.termux.app.settings.screens.SettingsRootListPane
 import com.termux.app.settings.screens.TermuxAboutScreen
@@ -135,6 +137,8 @@ fun SettingsNavHost(
     }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showAppLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingX11Highlight by remember { mutableStateOf<PreferenceHighlightRequest?>(null) }
+    var nextHighlightId by remember { mutableIntStateOf(0) }
 
     val initialDetailRoute: SettingsRoute? = remember(launchTarget) {
         when {
@@ -378,6 +382,8 @@ fun SettingsNavHost(
                         onSetList = x11Repo::setListOrString,
                         onSetDisplayScale = x11Repo::setDisplayScale,
                         onSetCustomResolution = x11Repo::setCustomResolution,
+                        highlightRequest = pendingX11Highlight,
+                        onHighlightConsumed = { pendingX11Highlight = null },
                     )
                 }
 
@@ -391,6 +397,14 @@ fun SettingsNavHost(
                         onSetBoolean = x11Repo::setBoolean,
                         onSetList = x11Repo::setListOrString,
                         onSetInt = x11Repo::setInt,
+                        onExplainDisplayResolutionMode = {
+                            nextHighlightId += 1
+                            pendingX11Highlight = PreferenceHighlightRequest(
+                                key = "displayResolutionMode",
+                                id = nextHighlightId,
+                            )
+                            backStack.pushChildDetail(SettingsRoute.X11Output)
+                        },
                     )
                 }
 

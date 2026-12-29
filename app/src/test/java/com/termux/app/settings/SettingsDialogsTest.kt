@@ -4,6 +4,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performFirstLinkClick
@@ -152,5 +155,35 @@ class SettingsDialogsTest {
 
         assertEquals(listOf(TermuxConstants.TERMUX_LEGACY_WIKI_TOUCH_KEYBOARD_URL), callbackOpened)
         assertTrue(uriHandlerOpened.isEmpty())
+    }
+
+    @Test
+    fun extraKeysConfigDialogSeparatesInputAndDescriptionScrollArea() {
+        composeRule.setContent {
+            ModernTermuxTheme {
+                ExtraKeysConfigDialog(
+                    initialConfig = "[['ESC', 'TAB'], ['CTRL', 'ALT']]",
+                    onSave = {},
+                    onReset = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("extra_keys_config_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("extra_keys_config_desc_container").assertIsDisplayed()
+        composeRule.onNodeWithTag("extra_keys_config_desc").assertIsDisplayed()
+        assertTrue(
+            composeRule.onAllNodes(
+                hasScrollAction() and hasAnyAncestor(hasTestTag("extra_keys_config_desc_container")),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            composeRule.onAllNodes(
+                hasScrollAction() and hasAnyAncestor(hasTestTag("extra_keys_config_input_container")),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().isNotEmpty(),
+        )
     }
 }

@@ -1,5 +1,7 @@
 package com.termux.app.settings.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
@@ -37,12 +41,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.termux.R
@@ -69,6 +76,78 @@ private data class ChoiceDialogState(
     val selectedValue: String,
 )
 
+data class PreferenceHighlightRequest(
+    val key: String,
+    val id: Int,
+)
+
+private const val HIGHLIGHT_FLASH_COUNT = 3
+private const val HIGHLIGHT_STEP_DURATION_MS = 250
+
+@Stable
+private class PreferenceHighlightState(
+    private val listState: LazyListState,
+    private val itemIndexForKey: (String) -> Int?,
+) {
+    private var nextId = 0
+    private var localRequest by mutableStateOf<PreferenceHighlightRequest?>(null)
+    private var activeKey by mutableStateOf<String?>(null)
+    private val alpha = Animatable(0f)
+
+    fun trigger(key: String) {
+        nextId += 1
+        localRequest = PreferenceHighlightRequest(key = key, id = nextId)
+    }
+
+    fun currentRequest(externalRequest: PreferenceHighlightRequest?): PreferenceHighlightRequest? = localRequest ?: externalRequest
+
+    suspend fun run(
+        request: PreferenceHighlightRequest,
+        isExternal: Boolean,
+        onExternalConsumed: () -> Unit,
+    ) {
+        val targetIndex = itemIndexForKey(request.key)
+        if (targetIndex != null) {
+            listState.animateScrollToItem(targetIndex)
+        }
+        activeKey = request.key
+        try {
+            alpha.snapTo(0f)
+            repeat(HIGHLIGHT_FLASH_COUNT) {
+                alpha.animateTo(1f, animationSpec = tween(HIGHLIGHT_STEP_DURATION_MS))
+                alpha.animateTo(0f, animationSpec = tween(HIGHLIGHT_STEP_DURATION_MS))
+            }
+        } finally {
+            activeKey = null
+            if (isExternal) {
+                onExternalConsumed()
+            } else if (localRequest?.id == request.id) {
+                localRequest = null
+            }
+        }
+    }
+
+    fun fractionFor(key: String): Float = if (activeKey == key) alpha.value else 0f
+}
+
+@Composable
+private fun rememberPreferenceHighlightState(
+    listState: LazyListState,
+    externalRequest: PreferenceHighlightRequest?,
+    onExternalConsumed: () -> Unit,
+    itemIndexForKey: (String) -> Int?,
+): PreferenceHighlightState {
+    val state = remember(listState) { PreferenceHighlightState(listState, itemIndexForKey) }
+    val request = state.currentRequest(externalRequest)
+    val isExternal = request != null && request === externalRequest
+    LaunchedEffect(request, isExternal) {
+        if (request != null) {
+            state.run(request, isExternal, onExternalConsumed)
+        }
+    }
+    return state
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun X11OutputScreen(
@@ -80,8 +159,17 @@ fun X11OutputScreen(
     onSetDisplayScale: (Int) -> Int,
     onSetCustomResolution: (String) -> ResolutionUpdateResult,
     modifier: Modifier = Modifier,
+    highlightRequest: PreferenceHighlightRequest? = null,
+    onHighlightConsumed: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    val highlightState = rememberPreferenceHighlightState(
+        listState = listState,
+        externalRequest = highlightRequest,
+        onExternalConsumed = onHighlightConsumed,
+        itemIndexForKey = { key -> if (key == "displayResolutionMode") 0 else null },
+    )
     var activeChoice by remember { mutableStateOf<ChoiceDialogState?>(null) }
     var showCustomResDialog by remember { mutableStateOf(false) }
 
@@ -113,6 +201,7 @@ fun X11OutputScreen(
         },
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -142,6 +231,8 @@ fun X11OutputScreen(
                             icon = Icons.Rounded.DisplaySettings,
                             index = idx++,
                             count = displayItemsCount,
+                            highlightFraction = highlightState.fractionFor("displayResolutionMode"),
+                            modifier = Modifier.testTag("pref_displayResolutionMode"),
                             onClick = {
                                 activeChoice = ChoiceDialogState(
                                     key = "displayResolutionMode",
@@ -214,6 +305,7 @@ fun X11OutputScreen(
                             checked = state.effectiveAdjustResolution,
                             enabled = state.isDisplayStretchEnabled,
                             onCheckedChange = { onSetBoolean("adjustResolution", it) },
+                            onDisabledClick = { highlightState.trigger("displayResolutionMode") },
                             icon = Icons.Rounded.ScreenRotation,
                             index = idx++,
                             count = displayItemsCount,
@@ -228,6 +320,7 @@ fun X11OutputScreen(
                             checked = state.effectiveDisplayStretch,
                             enabled = state.isDisplayStretchEnabled,
                             onCheckedChange = { onSetBoolean("displayStretch", it) },
+                            onDisabledClick = { highlightState.trigger("displayResolutionMode") },
                             icon = Icons.Rounded.AspectRatio,
                             index = idx,
                             count = displayItemsCount,
@@ -357,8 +450,16 @@ fun X11PointerScreen(
     onSetList: (String, String) -> Unit,
     onSetInt: (String, Int) -> Unit,
     modifier: Modifier = Modifier,
+    onExplainDisplayResolutionMode: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    val highlightState = rememberPreferenceHighlightState(
+        listState = listState,
+        externalRequest = null,
+        onExternalConsumed = {},
+        itemIndexForKey = { key -> if (key == "touchMode") 0 else null },
+    )
     var activeChoice by remember { mutableStateOf<ChoiceDialogState?>(null) }
 
     val touchCount = 3 + if (state.stylusAvailable) 3 else 0
@@ -380,6 +481,7 @@ fun X11PointerScreen(
         },
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -398,6 +500,8 @@ fun X11PointerScreen(
                             icon = Icons.Rounded.TouchApp,
                             index = idx++,
                             count = touchCount,
+                            highlightFraction = highlightState.fractionFor("touchMode"),
+                            modifier = Modifier.testTag("pref_touchMode"),
                             onClick = {
                                 activeChoice = ChoiceDialogState(
                                     key = "touchMode",
@@ -416,6 +520,13 @@ fun X11PointerScreen(
                             checked = state.effectiveScaleTouchpad,
                             enabled = state.isScaleTouchpadEnabled,
                             onCheckedChange = { onSetBoolean("scaleTouchpad", it) },
+                            onDisabledClick = {
+                                if (state.touchMode != "1") {
+                                    highlightState.trigger("touchMode")
+                                } else {
+                                    onExplainDisplayResolutionMode()
+                                }
+                            },
                             icon = Icons.Rounded.AspectRatio,
                             index = idx++,
                             count = touchCount,
@@ -455,6 +566,7 @@ fun X11PointerScreen(
                             checked = state.effectiveShowMouseHelper,
                             enabled = state.isMouseHelperEnabled,
                             onCheckedChange = { onSetBoolean("showMouseHelper", it) },
+                            onDisabledClick = { highlightState.trigger("touchMode") },
                             icon = Icons.Rounded.Mouse,
                             index = idx,
                             count = touchCount,
@@ -566,6 +678,13 @@ fun X11KeyboardScreen(
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    val highlightState = rememberPreferenceHighlightState(
+        listState = listState,
+        externalRequest = null,
+        onExternalConsumed = {},
+        itemIndexForKey = { key -> if (key == "dexMetaKeyCapture") 1 else null },
+    )
     var activeChoice by remember { mutableStateOf<ChoiceDialogState?>(null) }
 
     Scaffold(
@@ -584,6 +703,7 @@ fun X11KeyboardScreen(
         },
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -667,6 +787,8 @@ fun X11KeyboardScreen(
                                 summary = stringResource(X11R.string.lorie_pref_dexMetaKeyCapture_summary),
                                 checked = state.dexMetaKeyCapture,
                                 onCheckedChange = { onSetBoolean("dexMetaKeyCapture", it) },
+                                highlightFraction = highlightState.fractionFor("dexMetaKeyCapture"),
+                                modifier = Modifier.testTag("pref_dexMetaKeyCapture"),
                                 icon = Icons.Rounded.Tv,
                                 index = 0,
                                 count = 2,
@@ -681,6 +803,7 @@ fun X11KeyboardScreen(
                                 checked = state.effectivePauseKeyInterceptingWithEsc,
                                 enabled = state.isPauseEscEnabled,
                                 onCheckedChange = { onSetBoolean("pauseKeyInterceptingWithEsc", it) },
+                                onDisabledClick = { highlightState.trigger("dexMetaKeyCapture") },
                                 icon = Icons.Rounded.Keyboard,
                                 index = 1,
                                 count = 2,
@@ -717,6 +840,13 @@ fun X11ExtraKeysBarScreen(
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    val highlightState = rememberPreferenceHighlightState(
+        listState = listState,
+        externalRequest = null,
+        onExternalConsumed = {},
+        itemIndexForKey = { key -> if (key == "hideEKBarWithoutIme") 0 else null },
+    )
     var activeChoice by remember { mutableStateOf<ChoiceDialogState?>(null) }
     var showExtraKeysDialog by remember { mutableStateOf(false) }
 
@@ -736,6 +866,7 @@ fun X11ExtraKeysBarScreen(
         },
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -758,6 +889,11 @@ fun X11ExtraKeysBarScreen(
                             checked = state.effectiveAdjustHeightForEK,
                             enabled = state.isAdjustHeightForEkEnabled,
                             onCheckedChange = { onSetBoolean("adjustHeightForEK", it) },
+                            onDisabledClick = if (state.hideEKBarWithoutImeAvailable) {
+                                { highlightState.trigger("hideEKBarWithoutIme") }
+                            } else {
+                                null
+                            },
                             icon = Icons.Rounded.AspectRatio,
                             index = idx++,
                             count = layoutCount,
@@ -768,6 +904,8 @@ fun X11ExtraKeysBarScreen(
                                 summary = stringResource(X11R.string.lorie_pref_hideEKBarWithoutIme_summary),
                                 checked = state.hideEKBarWithoutIme,
                                 onCheckedChange = { onSetBoolean("hideEKBarWithoutIme", it) },
+                                highlightFraction = highlightState.fractionFor("hideEKBarWithoutIme"),
+                                modifier = Modifier.testTag("pref_hideEKBarWithoutIme"),
                                 icon = Icons.Rounded.Keyboard,
                                 index = idx++,
                                 count = layoutCount,
