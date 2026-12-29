@@ -41,6 +41,7 @@ void lorieWakeServer(void);
 void lorieRecheckGpuCopies(void);
 void lorieChoreographerFrameCallback(__unused long t, AChoreographer* d);
 Bool lorieGlamorInit(ScreenPtr screen);
+void lorieGlamorSetExtra(Bool enabled);
 void lorieGlamorPublishRootSync(void);
 void lorieGlamorWaitRootSync(void);
 int lorieGlamorExportFence(void);
@@ -48,6 +49,10 @@ void lorieGlamorSwapRedBlue(unsigned int texture);
 void lorieGlamorResolve(unsigned int sourceTexture, unsigned int destinationTexture, int width, int height, const void *boxes, int count, int flags);
 void lorieGlamorAttachShadow(void *pixmap);
 void lorieGlamorMarkRgba(void *pixmap);
+void *lorieGlamorCreateTextureFbo(void *pixmap, unsigned int tex, int width, int height);
+void lorieGlamorSwapPixmapFbo(void *pixmap, void *newFbo);
+void *lorieGlamorDetachPixmapFbo(void *pixmap);
+void lorieGlamorDestroyDetachedFbo(void *fbo);
 void lorieGlamorDumpStats(void);
 void lorieActivityConnected(void);
 void lorieSendSharedServerState(int memfd);
@@ -213,6 +218,9 @@ struct lorie_renderer_state {
 
     /* ID of root window texture to be drawn. */
     uint64_t rootWindowTextureID;
+
+    /* ID of the glamor root ring buffer currently being sampled by Renderer (0 when idle). */
+    volatile uint64_t glamorReadingBufferId;
 
     /* A signal to renderer to update root window texture content from shared fragment if needed */
     volatile uint8_t drawRequested;

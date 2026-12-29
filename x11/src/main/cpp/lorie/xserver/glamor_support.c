@@ -12,6 +12,7 @@
 
 #include "glamor_priv.h"
 #include "lorie.h"
+#include "glamor_root_ring.h"
 
 #define glog(...) __android_log_print(ANDROID_LOG_ERROR, "lorie-glamor", __VA_ARGS__)
 
@@ -23,6 +24,11 @@ struct lorieGlFunctions lorieGl;
 static PFNEGLWAITSYNCKHRPROC lorieEglWaitSync;
 static PFNEGLCLIENTWAITSYNCKHRPROC lorieEglClientWaitSync;
 static EGLSyncKHR lorieRootSync = EGL_NO_SYNC_KHR;
+static Bool lorieGlamorExtraEnabled = FALSE;
+
+void lorieGlamorSetExtra(Bool enabled) {
+    lorieGlamorExtraEnabled = enabled;
+}
 
 int epoxy_gl_version(void) {
     int major = 0, minor = 0;
@@ -277,7 +283,7 @@ static void lorieGlamorCopyFull(unsigned int source, unsigned int destination, i
 glamor_pixmap_fbo *lorieGlamorFboForReadback(glamor_pixmap_fbo *fbo) {
     if (!fbo->shadow)
         return fbo;
-    if (!fbo->shadow_valid) {
+    if (lorieGlamorShouldRefreshShadow(lorieGlamorExtraEnabled, fbo->shadow_valid, fbo->shadow_dirty)) {
         lorieGlamorCopyFull(fbo->tex, fbo->shadow->tex, fbo->width, fbo->height, 0);
         fbo->shadow_valid = TRUE;
     }
@@ -382,7 +388,7 @@ glamor_pixmap_fbo *lorieGlamorFboForWrite(glamor_pixmap_fbo *fbo) {
         stagingValid = FALSE;
     if (!fbo->shadow)
         return fbo;
-    if (!fbo->shadow_valid) {
+    if (lorieGlamorShouldRefreshShadow(lorieGlamorExtraEnabled, fbo->shadow_valid, fbo->shadow_dirty)) {
         lorieGlamorCopyFull(fbo->tex, fbo->shadow->tex, fbo->width, fbo->height, 0);
         fbo->shadow_valid = TRUE;
     }
@@ -396,6 +402,90 @@ void lorieGlamorFboForRead(glamor_pixmap_fbo *fbo) {
     lorieGlamorCopyFull(fbo->shadow->tex, fbo->tex, fbo->width, fbo->height, 1);
     fbo->shadow_dirty = FALSE;
     fbo->shadow_valid = FALSE;
+}
+
+void *lorieGlamorCreateTextureFbo(void *pixmapPtr, unsigned int tex, int width, int height) {
+    PixmapPtr pixmap = pixmapPtr;
+    const struct glamor_format *f = glamor_format_for_pixmap(pixmap);
+    glamor_pixmap_fbo *fbo;
+    GLint savedFramebuffer;
+    GLuint fb = 0;
+    GLenum status;
+
+    if (!pixmap || !tex || width <= 0 || height <= 0)
+        return NULL;
+
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &savedFramebuffer);
+    glGenFramebuffers(1, &fb);
+    glBindFramebuffer(GL_FRAMEBUFFER, fb);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, savedFramebuffer);
+
+    if (status != GL_FRAMEBUFFER_COMPLETE) {
+        glDeleteFramebuffers(1, &fb);
+        glog("direct root FBO incomplete: 0x%x", status);
+        return NULL;
+    }
+
+    fbo = calloc(1, sizeof(*fbo));
+    if (!fbo) {
+        glDeleteFramebuffers(1, &fb);
+        return NULL;
+    }
+    fbo->tex = tex;
+    fbo->fb = fb;
+    fbo->width = width;
+    fbo->height = height;
+    fbo->is_red = f && f->format == GL_RED;
+    fbo->rgba = TRUE;
+    return fbo;
+}
+
+void lorieGlamorSwapPixmapFbo(void *pixmapPtr, void *newFboPtr) {
+    PixmapPtr pixmap = pixmapPtr;
+    glamor_pixmap_private *priv = pixmap ? glamor_get_pixmap_private(pixmap) : NULL;
+    glamor_pixmap_fbo *newFbo = newFboPtr;
+    glamor_pixmap_fbo *old;
+
+    if (!priv)
+        return;
+
+    old = glamor_pixmap_detach_fbo(priv);
+    if (old == stagingOwner)
+        stagingValid = FALSE;
+    if (newFbo) {
+        priv->type = GLAMOR_TEXTURE_ONLY;
+        glamor_pixmap_attach_fbo(pixmap, newFbo);
+    }
+}
+
+void *lorieGlamorDetachPixmapFbo(void *pixmapPtr) {
+    PixmapPtr pixmap = pixmapPtr;
+    glamor_pixmap_private *priv = pixmap ? glamor_get_pixmap_private(pixmap) : NULL;
+    glamor_pixmap_fbo *old;
+
+    if (!priv)
+        return NULL;
+
+    old = glamor_pixmap_detach_fbo(priv);
+    if (old == stagingOwner)
+        stagingValid = FALSE;
+    return old;
+}
+
+void lorieGlamorDestroyDetachedFbo(void *fboPtr) {
+    glamor_pixmap_fbo *fbo = fboPtr;
+    if (!fbo)
+        return;
+    if (fbo == stagingOwner) {
+        stagingOwner = NULL;
+        stagingValid = FALSE;
+    }
+    if (fbo->fb)
+        glDeleteFramebuffers(1, &fbo->fb);
+    /* fbo->tex belongs to LorieBuffer and is deleted by LorieBuffer_detachFromGlamorGL(..., true). */
+    free(fbo);
 }
 
 void lorieGlamorAttachShadow(void *pixmapPtr) {

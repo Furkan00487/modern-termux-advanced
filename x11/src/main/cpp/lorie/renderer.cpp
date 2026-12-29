@@ -1332,6 +1332,23 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
 
     // We should signal X server to not use root window while we actively copy it
     lockServerState(this);
+    // Re-check rootWindowTextureID under lock so glamor's triple-buffer ring never races our pick.
+    if (rootWindowTextureID != desc->id) {
+        pthread_spin_lock(&bufferLock);
+        LorieBuffer *latest = LorieBufferList_findById(&buffers, rootWindowTextureID);
+        if (!latest)
+            latest = LorieBufferList_findById(&removedBuffers, rootWindowTextureID);
+        pthread_spin_unlock(&bufferLock);
+        if (latest) {
+            const LorieBuffer_Desc *latestDesc = LorieBuffer_description(latest);
+            if (latestDesc && latestDesc->height == expectedH &&
+                (latestDesc->width == alignedExpectedW || latestDesc->width == expectedW)) {
+                buffer = latest;
+                desc = latestDesc;
+            }
+        }
+    }
+    __atomic_store_n(&glamorReadingBufferId, desc->id, __ATOMIC_RELEASE);
     // Share this draw's flush+fence below instead of a separate round trip per frame.
     uint64_t gpuCopySerial = applyPendingGpuCopiesLocked();
     if (drawRequested)
@@ -1360,6 +1377,7 @@ void Renderer::redrawLocked(bool* waitingForBuffers) {
     // Wait until root window drawing is finished before giving control back to X server
     if (fence != EGL_NO_SYNC_KHR)
         waitForFence(egl_display, fence, 0);
+    __atomic_store_n(&glamorReadingBufferId, 0, __ATOMIC_RELEASE);
     if (gpuCopySerial) {
         __atomic_store_n(&gpuCopyQueue.completedSerial, gpuCopySerial, __ATOMIC_RELEASE);
         notifyGpuCopyDone();

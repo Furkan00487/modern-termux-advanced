@@ -45,6 +45,7 @@
 
 #include "lorie.h"
 #include "dri3_safety.h"
+#include "glamor_root_ring.h"
 #include "rgba_swizzle.h"
 
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
@@ -78,8 +79,26 @@ static dri3_screen_info_rec lorieDri3Info;
 static ExaDriverRec lorieExa;
 static void loriePrepareAccessReg(PixmapPtr pPix, int index, RegionPtr reg);
 static void lorieRenderInit(ScreenPtr pScreen);
+typedef struct {
+    LorieBuffer *buffers[LORIE_GLAMOR_ROOT_RING_SIZE];
+    void *fbos[LORIE_GLAMOR_ROOT_RING_SIZE];
+    RegionRec pendingDamage[LORIE_GLAMOR_ROOT_RING_SIZE];
+    int writeSlot;
+    int lastPresentedSlot;
+    int width, height;
+    Bool active;
+} LorieGlamorRootRing;
+
 static LorieBuffer *lorieGlamorRootBuffer;
-#define lorieRootBuffer() (pvfb->glamor ? lorieGlamorRootBuffer : LORIE_BUFFER_FROM_PIXMAP(pScreenPtr->devPrivate))
+static LorieGlamorRootRing lorieGlamorRing;
+static inline LorieBuffer *lorieGlamorActiveRootBuffer(void) {
+    if (lorieGlamorRing.active) {
+        int idx = lorieGlamorRing.lastPresentedSlot >= 0 ? lorieGlamorRing.lastPresentedSlot : lorieGlamorRing.writeSlot;
+        return lorieGlamorRing.buffers[idx];
+    }
+    return lorieGlamorRootBuffer;
+}
+#define lorieRootBuffer() (pvfb->glamor ? lorieGlamorActiveRootBuffer() : LORIE_BUFFER_FROM_PIXMAP(pScreenPtr->devPrivate))
 static DevPrivateKeyRec lorieGlamorBufferKey;
 static DestroyPixmapProcPtr lorieGlamorSavedDestroyPixmap;
 static CreatePixmapProcPtr lorieGlamorSavedCreatePixmap;
@@ -107,6 +126,7 @@ typedef struct {
 
     Bool dri3;
     Bool glamor;
+    Bool glamorExtra;
     Bool gpuPresentDisabled;
 
     uint64_t vblank_interval;
@@ -349,6 +369,8 @@ void ddxUseMsg(void) {
     ErrorF("-check-drawing         run server only able to draw some test image (for testing if rendering root window works or not),\n");
     ErrorF("-disable-gpu-present   disable offloading Present copies to the GPU, always use the CPU path\n");
     ErrorF("-glamor, -no-glamor    enable or disable glamor (GPU 2D acceleration), disabled by default\n");
+    ErrorF("-glamor-extra          enable experimental glamor root ring, flip guard, and shadow refresh (cannot be used with -glamor)\n");
+    ErrorF("                       (TX11_RGBA_BACKING=1 enables RGBA backing pixmaps; 0/empty disables)\n");
     ErrorF("-tag tag               open this display in a separate Android window identified by tag\n");
 }
 
@@ -404,8 +426,28 @@ int ddxProcessArgument(unused int argc, unused char *argv[], unused int i) {
         return 1;
     }
 
-    if (strcmp(argv[i], "-glamor") == 0 || strcmp(argv[i], "-no-glamor") == 0) {
-        pvfb->glamor = strcmp(argv[i], "-glamor") == 0;
+    if (strcmp(argv[i], "-glamor") == 0) {
+        if (pvfb->glamorExtra) {
+            UseMsg();
+            FatalError("-glamor and -glamor-extra are mutually exclusive\n");
+        }
+        pvfb->glamor = TRUE;
+        return 1;
+    }
+
+    if (strcmp(argv[i], "-glamor-extra") == 0) {
+        if (pvfb->glamor && !pvfb->glamorExtra) {
+            UseMsg();
+            FatalError("-glamor and -glamor-extra are mutually exclusive\n");
+        }
+        pvfb->glamor = TRUE;
+        pvfb->glamorExtra = TRUE;
+        return 1;
+    }
+
+    if (strcmp(argv[i], "-no-glamor") == 0) {
+        pvfb->glamor = FALSE;
+        pvfb->glamorExtra = FALSE;
         return 1;
     }
 
@@ -623,18 +665,79 @@ static void lorieMarkDamagedRows(RegionPtr region) {
     }
 }
 
+static void lorieDestroyGlamorRootRing(LorieGlamorRootRing *ring) {
+    if (!ring)
+        return;
+    for (int i = 0; i < LORIE_GLAMOR_ROOT_RING_SIZE; i++) {
+        if (ring->fbos[i]) {
+            lorieGlamorDestroyDetachedFbo(ring->fbos[i]);
+            ring->fbos[i] = NULL;
+        }
+        if (ring->buffers[i]) {
+            LorieBuffer_detachFromGlamorGL(ring->buffers[i], true);
+            if (ring->active)
+                lorieUnregisterBuffer(ring->buffers[i]);
+            LorieBuffer_release(ring->buffers[i]);
+            ring->buffers[i] = NULL;
+        }
+        if (ring->active)
+            RegionUninit(&ring->pendingDamage[i]);
+    }
+    memset(ring, 0, sizeof(*ring));
+}
+
 static void lorieCollectDamage(void) {
     PixmapPtr root = pScreenPtr && pScreenPtr->root ? pScreenPtr->GetWindowPixmap(pScreenPtr->root) : NULL;
     LoriePixmapPriv* priv = root && !pvfb->glamor ? exaGetPixmapDriverPrivate(root) : NULL;
+    Bool hasDamage = RegionNotEmpty(DamageRegion(pvfb->damage));
 
-    if ((!pvfb->glamor && (!priv || !priv->buffer)) || !RegionNotEmpty(DamageRegion(pvfb->damage)))
+    if ((!pvfb->glamor && (!priv || !priv->buffer)) || !hasDamage)
         return;
 
     if (pvfb->glamor) {
         RegionPtr damage = DamageRegion(pvfb->damage);
-        lorieGlamorResolve(glamor_get_pixmap_texture(pScreenPtr->devPrivate), LorieBuffer_getGlamorGLTextureId(lorieGlamorRootBuffer),
-                           pvfb->root.width, pvfb->root.height, RegionRects(damage), RegionNumRects(damage), 2);
-        lorieGlamorPublishRootSync();
+        Bool isRootFlipped = pvfb->glamorExtra && root && pScreenPtr && root != pScreenPtr->devPrivate;
+        if (!pvfb->glamorExtra || lorieGlamorRingShouldResolveRoot(true, isRootFlipped, true)) {
+            if (lorieGlamorRing.active) {
+                int prevSlot = lorieGlamorRing.writeSlot;
+                uint64_t slotIds[LORIE_GLAMOR_ROOT_RING_SIZE] = {0};
+                uint64_t readingId;
+                int nextSlot;
+
+                for (int i = 0; i < LORIE_GLAMOR_ROOT_RING_SIZE; i++)
+                    slotIds[i] = lorieGlamorRing.buffers[i] ? LorieBuffer_description(lorieGlamorRing.buffers[i])->id : 0;
+
+                lorieGlamorPublishRootSync();
+
+                pthread_mutex_lock(&pvfb->state->lock);
+                lorieGlamorRing.lastPresentedSlot = prevSlot;
+                pvfb->state->rootWindowTextureID = slotIds[prevSlot];
+                readingId = __atomic_load_n(&pvfb->state->glamorReadingBufferId, __ATOMIC_ACQUIRE);
+                pthread_mutex_unlock(&pvfb->state->lock);
+
+                nextSlot = lorieGlamorRingPickNextSlot(prevSlot, prevSlot, readingId, slotIds);
+                if (nextSlot >= 0 && nextSlot != prevSlot) {
+                    for (int i = 0; i < LORIE_GLAMOR_ROOT_RING_SIZE; i++) {
+                        if (i != prevSlot)
+                            RegionUnion(&lorieGlamorRing.pendingDamage[i], &lorieGlamorRing.pendingDamage[i], damage);
+                    }
+                    if (RegionNotEmpty(&lorieGlamorRing.pendingDamage[nextSlot])) {
+                        lorieGlamorResolve(LorieBuffer_getGlamorGLTextureId(lorieGlamorRing.buffers[prevSlot]),
+                                           LorieBuffer_getGlamorGLTextureId(lorieGlamorRing.buffers[nextSlot]),
+                                           lorieGlamorRing.width, lorieGlamorRing.height,
+                                           RegionRects(&lorieGlamorRing.pendingDamage[nextSlot]),
+                                           RegionNumRects(&lorieGlamorRing.pendingDamage[nextSlot]), 0);
+                        RegionEmpty(&lorieGlamorRing.pendingDamage[nextSlot]);
+                    }
+                    lorieGlamorSwapPixmapFbo(pScreenPtr->devPrivate, lorieGlamorRing.fbos[nextSlot]);
+                    lorieGlamorRing.writeSlot = nextSlot;
+                }
+            } else {
+                lorieGlamorResolve(glamor_get_pixmap_texture(pScreenPtr->devPrivate), LorieBuffer_getGlamorGLTextureId(lorieGlamorRootBuffer),
+                                   pvfb->root.width, pvfb->root.height, RegionRects(damage), RegionNumRects(damage), 2);
+                lorieGlamorPublishRootSync();
+            }
+        }
     } else {
         const LorieBuffer_Desc *desc = LorieBuffer_description(priv->buffer);
         if (desc && desc->type == LORIEBUFFER_AHARDWAREBUFFER) {
@@ -698,8 +801,13 @@ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
     lorieCollectDamage();
 
     if (pvfb->state->drawRequested || pvfb->state->cursor.moved || pvfb->state->cursor.updated) {
-        if (buffer)
+        Bool ringOwnsRootId = pvfb->glamor && lorieGlamorRing.active && root && pScreenPtr && root == pScreenPtr->devPrivate;
+        if (ringOwnsRootId) {
+            if (!pvfb->state->rootWindowTextureID && buffer)
+                pvfb->state->rootWindowTextureID = LorieBuffer_description(buffer)->id;
+        } else if (buffer) {
             pvfb->state->rootWindowTextureID = LorieBuffer_description(buffer)->id;
+        }
 
         // Sending signal about pending root window changes to renderer thread.
         // We do not explicitly lock the pvfb->state->lock here because we do not want to wait
@@ -737,9 +845,55 @@ static CARD32 lorieHeartbeat(unused OsTimerPtr timer, unused CARD32 time, unused
 
 static PixmapPtr lorieCreateRootPixmap(ScreenPtr pScreen, int width, int height) {
     PixmapPtr pixmap;
+    Bool ringOk = TRUE;
 
     if (!pvfb->glamor)
         return pScreen->CreatePixmap(pScreen, width, height, pScreen->rootDepth, CREATE_PIXMAP_USAGE_LORIEBUFFER_BACKED);
+
+    if (pvfb->glamorExtra) {
+        pixmap = pScreen->CreatePixmap(pScreen, width, height, pScreen->rootDepth, GLAMOR_CREATE_PIXMAP_NO_TEXTURE);
+        if (!pixmap)
+            return NULL;
+
+        memset(&lorieGlamorRing, 0, sizeof(lorieGlamorRing));
+        for (int i = 0; i < LORIE_GLAMOR_ROOT_RING_SIZE; i++) {
+            LorieBuffer *buf = LorieBuffer_allocate(width, height, AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM, LORIEBUFFER_AHARDWAREBUFFER);
+            if (!buf) {
+                ringOk = FALSE;
+                break;
+            }
+            LorieBuffer_attachToGlamorGL(buf);
+            LorieBuffer_setRgbaContent(buf);
+            unsigned int tex = LorieBuffer_getGlamorGLTextureId(buf);
+            void *fbo = tex ? lorieGlamorCreateTextureFbo(pixmap, tex, width, height) : NULL;
+            lorieGlamorRing.buffers[i] = buf;
+            lorieGlamorRing.fbos[i] = fbo;
+            if (!fbo) {
+                ringOk = FALSE;
+                break;
+            }
+        }
+
+        if (ringOk) {
+            for (int i = 0; i < LORIE_GLAMOR_ROOT_RING_SIZE; i++) {
+                RegionNull(&lorieGlamorRing.pendingDamage[i]);
+                lorieRegisterBuffer(lorieGlamorRing.buffers[i]);
+            }
+            lorieGlamorRing.width = width;
+            lorieGlamorRing.height = height;
+            lorieGlamorRing.writeSlot = 0;
+            lorieGlamorRing.lastPresentedSlot = -1;
+            lorieGlamorRing.active = TRUE;
+            lorieGlamorSwapPixmapFbo(pixmap, lorieGlamorRing.fbos[0]);
+            if (lorieServerDebugEnabled)
+                log(INFO, "glamor: direct triple-buffer root enabled (%dx%d)", width, height);
+            return pixmap;
+        }
+
+        log(INFO, "glamor: direct triple-buffer root unavailable, falling back to resolve blit");
+        lorieDestroyGlamorRootRing(&lorieGlamorRing);
+        pScreen->DestroyPixmap(pixmap);
+    }
 
     pixmap = pScreen->CreatePixmap(pScreen, width, height, pScreen->rootDepth, 0);
     lorieGlamorRootBuffer = LorieBuffer_allocate(width, height, AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM, LORIEBUFFER_AHARDWAREBUFFER);
@@ -773,10 +927,16 @@ static Bool lorieCreateScreenResources(ScreenPtr pScreen) {
 static Bool lorieCloseScreen(ScreenPtr pScreen) {
     pScreenPtr = NULL;
     if (pvfb->glamor) {
-        LorieBuffer_detachFromGlamorGL(lorieGlamorRootBuffer, true);
-        lorieUnregisterBuffer(lorieGlamorRootBuffer);
-        LorieBuffer_release(lorieGlamorRootBuffer);
-        lorieGlamorRootBuffer = NULL;
+        if (lorieGlamorRing.active) {
+            if (pScreen->devPrivate)
+                lorieGlamorDetachPixmapFbo(pScreen->devPrivate);
+            lorieDestroyGlamorRootRing(&lorieGlamorRing);
+        } else if (lorieGlamorRootBuffer) {
+            LorieBuffer_detachFromGlamorGL(lorieGlamorRootBuffer, true);
+            lorieUnregisterBuffer(lorieGlamorRootBuffer);
+            LorieBuffer_release(lorieGlamorRootBuffer);
+            lorieGlamorRootBuffer = NULL;
+        }
     } else {
         pScreen->DestroyPixmap(pScreen->devPrivate);
         pScreen->devPrivate = NULL;
@@ -840,6 +1000,9 @@ static Bool lorieRRScreenSetSize(ScreenPtr pScreen, CARD16 width, CARD16 height,
 
     oldPixmap = pScreen->GetScreenPixmap(pScreen);
     oldBuffer = lorieGlamorRootBuffer;
+    lorieGlamorRootBuffer = NULL;
+    LorieGlamorRootRing oldRing = lorieGlamorRing;
+    memset(&lorieGlamorRing, 0, sizeof(lorieGlamorRing));
     newPixmap = lorieCreateRootPixmap(pScreen, width, height);
     pScreen->SetScreenPixmap(newPixmap);
     if (pvfb->damage) {
@@ -861,15 +1024,26 @@ static Bool lorieRRScreenSetSize(ScreenPtr pScreen, CARD16 width, CARD16 height,
             FreeScratchGC(gc);
         }
         TraverseTree(pScreen->root, lorieSetPixmapVisitWindow, oldPixmap);
+        if (pvfb->glamor && oldRing.active)
+            lorieGlamorDetachPixmapFbo(oldPixmap);
         pScreen->DestroyPixmap(oldPixmap);
     }
 
-    if (pvfb->glamor && oldBuffer) {
-        LorieBuffer_detachFromGlamorGL(oldBuffer, true);
-        lorieUnregisterBuffer(oldBuffer);
-        LorieBuffer_release(oldBuffer);
+    if (pvfb->glamor) {
+        if (oldRing.active)
+            lorieDestroyGlamorRootRing(&oldRing);
+        if (oldBuffer) {
+            LorieBuffer_detachFromGlamorGL(oldBuffer, true);
+            lorieUnregisterBuffer(oldBuffer);
+            LorieBuffer_release(oldBuffer);
+        }
     }
     lorieRegisterBuffer(lorieRootBuffer());
+    if (pvfb->glamor && lorieGlamorRing.active && lorieRootBuffer()) {
+        pthread_mutex_lock(&pvfb->state->lock);
+        pvfb->state->rootWindowTextureID = LorieBuffer_description(lorieRootBuffer())->id;
+        pthread_mutex_unlock(&pvfb->state->lock);
+    }
 
     pScreen->ResizeWindow(pScreen->root, 0, 0, width, height, NULL);
     RegionReset(&pScreen->root->winSize, &box);
@@ -974,7 +1148,7 @@ static Bool lorieScreenInit(ScreenPtr pScreen, unused int argc, unused char **ar
           || !present_screen_init(pScreen, &loriePresentInfo))
         return FALSE;
 
-    log(INFO, "glamor is %sabled", glamor ? "en" : "dis");
+    log(INFO, "glamor is %sabled%s", glamor ? "en" : "dis", pvfb->glamorExtra ? " (extra)" : "");
 
     pvfb->CloseScreen = pScreen->CloseScreen;
     pvfb->SetWindowPixmap = pScreenPtr->SetWindowPixmap;
@@ -1708,7 +1882,11 @@ static PixmapPtr lorieGlamorCreatePixmap(ScreenPtr screen, int width, int height
     PixmapPtr pixmap;
     LoriePixmapPriv *priv;
 
-    if (usage != CREATE_PIXMAP_USAGE_BACKING_PIXMAP || width <= 0 || height <= 0 || (depth != 24 && depth != 32) || !getenv("TX11_RGBA_BACKING"))
+    const char *rgbaBacking = getenv("TX11_RGBA_BACKING");
+    Bool rgbaBackingEnabled = lorieGlamorEnvFlagEnabled(rgbaBacking);
+
+    if (usage != CREATE_PIXMAP_USAGE_BACKING_PIXMAP || width <= 0 || height <= 0 || (depth != 24 && depth != 32) ||
+        !rgbaBackingEnabled)
         return lorieGlamorSavedCreatePixmap(screen, width, height, depth, usage);
 
     pixmap = lorieGlamorSavedCreatePixmap(screen, width, height, depth, GLAMOR_CREATE_PIXMAP_NO_TEXTURE);
@@ -1754,6 +1932,7 @@ static Bool lorieAccelInit(ScreenPtr screen) {
     if (!pvfb->glamor)
         return exaDriverInit(screen, &lorieExa);
 
+    lorieGlamorSetExtra(pvfb->glamorExtra);
     if (!lorieGlamorInit(screen) || !dixRegisterPrivateKey(&lorieGlamorBufferKey, PRIVATE_PIXMAP, 0))
         return FALSE;
 
@@ -1848,6 +2027,8 @@ static PixmapPtr loriePixmapFromFds(ScreenPtr screen, CARD8 num_fds, const int *
         if (LorieBuffer_isRgba(priv->buffer))
             lorieGlamorSwapRedBlue(LorieBuffer_getGlamorGLTextureId(priv->buffer));
         glamor_set_pixmap_texture(pixmap, LorieBuffer_getGlamorGLTextureId(priv->buffer));
+        if (modifier == AHARDWAREBUFFER_SOCKET_FD_RGBA)
+            lorieGlamorMarkRgba(pixmap);
         if (LorieBuffer_isRgba(priv->buffer))
             lorieGlamorAttachShadow(pixmap);
         dixSetPrivate(&pixmap->devPrivates, &lorieGlamorBufferKey, priv);
