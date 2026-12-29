@@ -48,21 +48,22 @@
 | **Klavye Düzenleri (XKB)** | Harici paket kurulumu veya manuel ayar gerektirir | **Dahili XKB arşivi (`xkb.zip`)** ilk açılışta otomatik kurulur |
 | **Mikrofon ve Ses** | İzin sorunları, harici script arayışı | **Doğrudan `RECORD_AUDIO` izni** + `termux-setup-microphone` scripti |
 | **Görsel Tema ve Vurgu** | Standart koyu gri/siyah tema | **Neon Camgöbeği (`#00E5FF`)** modern tema ve simgeler |
-| **Paket İmzası** | Genellikle imzasız veya genel test anahtarlarıyla sunulur | **GitHub Actions üzerinde** özel Release Keystore ile çift imzalı (v2 & v3) |
+| **Paket İmzası** | Genellikle imzasız veya genel test anahtarlarıyla sunulur | **GitHub Actions üzerinde** özel Release Keystore ile imzalı (v2, v3 & v3.2) |
 | **Açılış Mesajı (MOTD)** | Standart İngilizce metin | **Modern Türkçe MOTD**, her sürüm yükseltmesinde otomatik eşitlenir |
 
 ---
 
 ## Temel Özellikler
 
-- **Dahili X11 Ekran Sunucusu:** Termux:X11 motoru doğrudan uygulamanın içerisine gömülmüştür. Yan uygulama kurma, izin karmaşası veya imza uyuşmazlığı yaşanmaz.
-- **Dahili GPU Donanım Hızlandırma Desteği:** X11 Tercihlerinde varsayılan olarak açık gelen GPU desteği ile X11 DRI3/Present `AHardwareBuffer` (`ABGR8888`/`ARGB8888`, modifier `1255`) sıfır-kopya tampon aktarımı sunulur; doğrudan Mali/Adreno Vulkan istemcileri ve donanıma uyumlu Mesa Zink OpenGL köprüsü tam performansla çalışır.
+- **Dahili X11 Ekran Sunucusu:** Termux:X11 motoru (`xserver 26.1.0`) doğrudan uygulamanın içerisine gömülmüştür. Yan uygulama kurma, izin karmaşası veya imza uyuşmazlığı yaşanmaz.
+- **Dahili GPU Donanım Hızlandırma Desteği:** X11 Tercihlerinde varsayılan olarak açık gelen GPU desteği ile X11 DRI3/Present `AHardwareBuffer` (`ABGR8888`/`ARGB8888`, modifier `1255`) sıfır-kopya tampon aktarımı, donanıma uyumlu Mesa Zink OpenGL köprüsü ve isteğe bağlı `-glamor` modu (varsayılanı kapalı) sunulur.
 - **Dinamik Bildirim Çubuğu Simgesi:** Kalıcı servis bildirimi mevcut çalışma alanınızı gösterir: X11 ekranı aktifken Neon Cyan `X_`, terminal oturumlarında ise Neon Cyan `>_` simgesi görüntülenir.
-- **Sürüklenebilen X11 yüzen klavye butonu:** **Sadece yüzen klavye butonu** modu seçildiğinde ek tuş çubuğu gizlenir; tek dokunuşla sistem klavyesini açıp kapatan ve sürüklendiği konumu oransal olarak hatırlayan kompakt bir buton görünür.
+- **Sürüklenebilen X11 yüzen klavye butonu ve klavyeye bağlı gizleme:** **Sadece yüzen klavye butonu** modu seçildiğinde ek tuş çubuğu gizlenir; tek dokunuşla sistem klavyesini açıp kapatan ve sürüklendiği konumu oransal olarak hatırlayan kompakt bir buton görünür. Android 11+ cihazlarda ek tuş çubuğu klavye kapalıyken otomatik gizlenecek şekilde ayarlanabilir.
+- **Terminal `scroll-lock-default` ayarı:** `~/.termux/termux.properties` içinde `scroll-lock-default=true` (varsayılan: `false`) ayarlanarak yeni terminal oturumlarının `SCROLL` kilidi açık başlaması sağlanabilir.
 - **Pil Dostu Olay Güdümlü Yaşam Döngüsü:** Termux:X11'deki işlemciyi yoran 200 milisaniyelik `serverWatchdog` yoklama döngüsü tamamen kaldırılmıştır. `onActivityResumed` ve `onActivityPaused` yaşam döngüsüyle sıfır ek yükle çalışır.
 - **Kullanıma Hazır Ses ve Mikrofon:** Uygulama `RECORD_AUDIO` iznine sahiptir; ses kaydı ve çalma işlemleri için `termux-setup-microphone` komutu dahili olarak sunulur.
 - **Önceden Paketlenmiş XKB Klavye Yapılandırması:** X11 klavye haritaları doğrudan varlıklar (assets) içerisine gömülmüştür ve `$PREFIX/share/` altına otomatik açılır.
-- **İmzalı ve Güvenli Tekil Sürümler:** Her sürüm GitHub Actions üzerinde arm64-v8a mimarisine özel olarak derlenir ve v2/v3 şemalarıyla doğrulanır.
+- **İmzalı ve Güvenli Tekil Sürümler:** Her sürüm GitHub Actions üzerinde arm64-v8a mimarisine özel olarak derlenir ve v2, v3 ve v3.2 imza şemalarıyla doğrulanır.
 
 ---
 
@@ -165,11 +166,12 @@ Terminalin sol gezinme çekmecesi X11 ortamı için özel kontroller içerir:
 
 - **Çekmeceyi Açma:** Terminal ekranını sol kenardan sağa kaydırın veya çekmece çubuğuna dokunun.
 - **X11 Butonuna Dokunma (Tek Tık):** Neon Cyan `X_` butonuna tek dokunuş grafik X11 ekranını anında ön plana getirir.
-- **X11 Butonuna Uzun Basma (`onLongClick`):** `X_` butonuna basılı tuttuğunuzda doğrudan **X11 Tercihleri** (`LoriePreferences`) açılır. Buradan:
+- **X11 Butonuna Uzun Basma:** `X_` butonuna basılı tuttuğunuzda doğrudan **X11 Tercihleri** (`LoriePreferences`) açılır. Buradan:
   - Ekran çözünürlüğü, ölçekleme ve DPI ayarlarını,
   - Dokunmatik modlarını (İzleme dörtgeni / Trackpad, Doğrudan Dokunma veya Sanal Fare),
   - Yazılımsal ve Donanımsal işleme (Renderer) seçeneklerini,
-  - Sanal klavye ve ek tuş çubuğu davranışlarını yapılandırabilirsiniz.
+  - Sanal klavye davranışlarını, Android 11+ klavyeye bağlı gizleme ayarını ve ek tuş çubuğu düzenini (kısa ekran/klavye yüksekliğine uyum sağlayan ve uzun satırları kırmadan kaydırılan JSON penceresiyle) yapılandırabilirsiniz.
+  - Devre dışı bağımlı ayarlara dokunduğunuzda ilgili önkoşul ayarına kaydırılır ve o kontrol vurgulanır.
 
 ---
 
@@ -181,6 +183,9 @@ Modern Termux, `$PREFIX/bin` içerisine otomatik olarak şu araçları yerleşti
 Gömülü motor ve yerel kütüphaneleri kullanarak X11 görüntü sunucusunu başlatır:
 ```bash
 termux-x11 :0 [seçenekler]
+
+# İsteğe bağlı Glamor modu (varsayılanı kapalı):
+termux-x11 :0 -glamor
 ```
 
 ### `termux-x11-preference`
@@ -216,7 +221,7 @@ Android sistemine yayın (broadcast) göndererek mikrofon izni isteme iletişim 
 Modern Termux, **Android 7.0 veya daha yeni** bir sürüm ve **`arm64-v8a`** işlemci mimarisi gerektirir.
 
 1. [En Son Sürümler (Releases)](https://github.com/Furkan00487/modern-termux-advanced/releases/latest) sayfasını açın.
-2. `termux-app_<surum>-apt-android-7-github-release_arm64-v8a.apk` ve ilgili `..._sha256sums.txt` dosyasını indirin.
+2. `termux-app-advanced_v<surum>-apt-android-7-github-release_arm64-v8a.apk` ve ilgili `termux-app-advanced_v<surum>-apt-android-7-github-release_sha256sums.txt` dosyasını indirin.
 3. [İndirmeyi doğrulayın](#indirilen-dosyayı-doğrulama) ve APK dosyasını kurun.
 
 ### Diğer Termux Sürümleriyle Uyumluluk
@@ -239,20 +244,21 @@ Geçiş yapmak için:
 Dosyaların bulunduğu dizinde SHA-256 sağlama toplamını kontrol edin:
 
 ```bash
-sha256sum -c termux-app_<surum>-apt-android-7-github-release_sha256sums.txt
+sha256sum -c termux-app-advanced_v<surum>-apt-android-7-github-release_sha256sums.txt
 ```
 
 APK imzasını `apksigner` ile kontrol edin:
 
 ```bash
-apksigner verify --verbose termux-app_<surum>-apt-android-7-github-release_arm64-v8a.apk
+apksigner verify --verbose termux-app-advanced_v<surum>-apt-android-7-github-release_arm64-v8a.apk
 ```
 
-Çıktıda hem **v2** hem de **v3** imza şemalarının geçerli (`true`) olduğu görülmelidir:
+Çıktıda **v2**, **v3** ve **v3.2** (hibrit PQC) imza şemalarının geçerli (`true`) olduğu görülmelidir:
 
 ```
 Verified using v2 scheme (APK Signature Scheme v2): true
 Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.2 scheme (APK Signature Scheme v3.2): true
 ```
 
 ---
@@ -278,7 +284,7 @@ cd modern-termux-advanced
 ./gradlew downloadBootstraps assembleRelease
 ```
 
-Yerel X11 bileşenleri alt modül (submodule) olarak bağlandığından depoyu `--recurse-submodules` parametresiyle klonlayın. CI üzerindeki sürüm imzalama adımı `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD` ve `KEYSTORE_ALIAS` secret'larını kullanır. Yerel derlemede bu anahtarlar bulunmadığında `assembleRelease` imzasız APK üretir; bu APK'yı cihazınıza yüklemeden önce kendi anahtarınızla imzalamanız gerekir.
+Yerel X11 bileşenleri alt modül (submodule) olarak bağlandığından depoyu `--recurse-submodules` parametresiyle klonlayın. CI üzerindeki sürüm imzalama adımı `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYSTORE_ALIAS`, `V32_KEYSTORE_BASE64`, `V32_KEYSTORE_PASSWORD`, `LINEAGE_CLASSICAL_BASE64` ve `LINEAGE_PQC_BASE64` secret'larını kullanır (v2, v3 ve v3.2 hibrit PQC imzalama için). Yerel derlemede bu anahtarlar bulunmadığında `assembleRelease` imzasız APK üretir; bu APK'yı cihazınıza yüklemeden önce kendi anahtarınızla imzalamanız gerekir.
 
 ---
 
@@ -313,7 +319,7 @@ adb logcat -s "termux:*"
 
 - Değişikliklerinizi odaklı tutun ve PR açmadan önce `./gradlew testDebugUnitTest` komutunu çalıştırın.
 - Commit mesajlarında [Conventional Commits](https://www.conventionalcommits.org) standardını kullanın (örn. `feat: dinamik bildirim ikonu eklendi`).
-- Yeni bir sürüm hazırlarken `app/build.gradle.kts` ve alt modül `build.gradle.kts` dosyalarındaki `versionCode` (+1 artış) ve `versionName` (SemVer `major.minor.patch`) değerlerini güncelleyin.
+- Yeni bir sürüm hazırlarken `gradle.properties` dosyasındaki `appVersionCode` (+1 artış) ve `appVersionName` (SemVer `major.minor.patch`) değerlerini güncelleyin (`app/build.gradle.kts` ve kütüphane modülleri bu değerleri buradan okur).
 - Modüler mimariyi korumak adına ortak yardımcı sınıfları `termux-shared` kütüphanesi içerisine yerleştirin.
 
 ---

@@ -48,21 +48,22 @@
 | **Keyboard Layouts (XKB)** | Requires external repository setup or manual packaging | **Bundled XKB archive (`xkb.zip`)** auto-extracted on launch |
 | **Microphone & Audio** | Manual permission debugging, external script hunting | **Native `RECORD_AUDIO` permission** + `termux-setup-microphone` |
 | **UI Theme & Accent** | Default dark grey/black scheme | **Neon Cyan (`#00E5FF`)** accent theme and custom modern icons |
-| **Release Signing** | Often distributed as unsigned or public test keys | **Signed in GitHub Actions** with dedicated private release key (v2 & v3) |
+| **Release Signing** | Often distributed as unsigned or public test keys | **Signed in GitHub Actions** with dedicated private release key (v2, v3 & v3.2) |
 | **Welcome Banner (MOTD)** | English default | **Modern Turkish MOTD** synchronized on app upgrade |
 
 ---
 
 ## Key Features
 
-- **Integrated X11 display server:** The complete Termux:X11 display server is built into the application package. No companion APKs or signature mismatch headaches.
-- **Out-of-the-box GPU Hardware Acceleration:** Built-in hardware acceleration preference enabled by default, supporting X11 DRI3/Present `AHardwareBuffer` zero-copy buffer import (`ABGR8888`/`ARGB8888`, modifier `1255`) for direct Mali/Adreno Vulkan clients as well as vendor-aware Mesa Zink OpenGL bridging.
+- **Integrated X11 display server:** The complete Termux:X11 display server (`xserver 26.1.0`) is built into the application package. No companion APKs or signature mismatch headaches.
+- **Out-of-the-box GPU Hardware Acceleration:** Built-in hardware acceleration preference enabled by default, supporting X11 DRI3/Present `AHardwareBuffer` zero-copy buffer import (`ABGR8888`/`ARGB8888`, modifier `1255`) for direct Mali/Adreno Vulkan clients, vendor-aware Mesa Zink OpenGL bridging, and opt-in `-glamor` mode (disabled by default).
 - **Dynamic status bar icon:** The persistent foreground notification icon dynamically reflects current activity: Neon Cyan `X_` while the X11 screen is active, and `>_` when in terminal sessions.
-- **Draggable X11 floating keyboard button:** Selecting **Floating keyboard button only** replaces the extra-keys bar with a compact circular button that toggles the soft keyboard on tap and clamps/persists its dragged position proportionally.
+- **Draggable X11 floating keyboard button & IME-linked bar:** Selecting **Floating keyboard button only** replaces the extra-keys bar with a compact circular button that toggles the soft keyboard on tap and clamps/persists its dragged position proportionally. On Android 11+, the extra-keys bar can also hide automatically when the soft keyboard is closed.
+- **Terminal `scroll-lock-default` property:** Set `scroll-lock-default=true` in `~/.termux/termux.properties` (default: `false`) to start new terminal sessions with `SCROLL` lock enabled.
 - **Battery-friendly event-driven lifecycle:** The legacy 200 ms `serverWatchdog` polling thread has been completely removed. State changes hook into `onActivityResumed` and `onActivityPaused` with zero continuous CPU wakeups.
 - **Audio and microphone ready:** Includes the Android `RECORD_AUDIO` permission out of the box and bundles `termux-setup-microphone` to request runtime audio permissions instantly.
 - **Pre-bundled XKB configuration:** Keyboard layouts are packed directly in the app assets and auto-installed into `$PREFIX/share/`, eliminating `xkbcomp` missing errors.
-- **Signed single-asset releases:** Release workflows produce an authentic signed APK (`arm64-v8a`) verified with APK Signature Scheme v2 and v3.
+- **Signed single-asset releases:** Release workflows produce an authentic signed APK (`arm64-v8a`) verified with APK Signature Scheme v2, v3, and v3.2.
 
 ---
 
@@ -169,7 +170,8 @@ The terminal navigation drawer includes dedicated controls for the graphical env
   - Display resolution, scaling mode, and DPI.
   - Touch input modes (Trackpad mode, Simulated Touchscreen, or Direct Mouse).
   - Software vs Hardware rendering options.
-  - Soft keyboard behaviors and extra key bindings.
+  - Soft keyboard behaviors, Android 11+ keyboard-linked hiding, and extra key bindings (with a scrollable JSON editor that fits short screens and does not wrap long lines).
+  - Tapping a disabled dependent switch scrolls to and highlights the prerequisite setting.
 
 ---
 
@@ -181,6 +183,9 @@ Modern Termux installs helper commands directly into `$PREFIX/bin`:
 Starts the native Termux:X11 display server daemon using the embedded APK and libraries:
 ```bash
 termux-x11 :0 [options]
+
+# Optional Glamor mode (disabled by default):
+termux-x11 :0 -glamor
 ```
 
 ### `termux-x11-preference`
@@ -216,7 +221,7 @@ Refreshes and displays the dynamic MOTD banner with live Battery, RAM, and Stora
 Modern Termux requires **Android 7.0 or later** and currently targets **`arm64-v8a`** architecture.
 
 1. Navigate to the [latest release](https://github.com/Furkan00487/modern-termux-advanced/releases/latest).
-2. Download `termux-app_<version>-apt-android-7-github-release_arm64-v8a.apk` and its corresponding `..._sha256sums.txt` file.
+2. Download `termux-app-advanced_v<version>-apt-android-7-github-release_arm64-v8a.apk` and its corresponding `termux-app-advanced_v<version>-apt-android-7-github-release_sha256sums.txt` file.
 3. [Verify the download integrity](#verifying-a-download), then install the APK on your device.
 
 ### Compatibility with Other Termux Builds
@@ -239,19 +244,20 @@ To switch to Modern Termux:
 Check the SHA-256 checksum from the directory containing both files:
 
 ```bash
-sha256sum -c termux-app_<version>-apt-android-7-github-release_sha256sums.txt
+sha256sum -c termux-app-advanced_v<version>-apt-android-7-github-release_sha256sums.txt
 ```
 
 Verify the APK signature with `apksigner` (from the Android SDK build tools or the Termux `apksigner` package):
 
 ```bash
-apksigner verify --verbose termux-app_<version>-apt-android-7-github-release_arm64-v8a.apk
+apksigner verify --verbose termux-app-advanced_v<version>-apt-android-7-github-release_arm64-v8a.apk
 ```
 
-The output will confirm validity under both **Scheme v2** and **Scheme v3**:
+The output will confirm validity under **Scheme v2**, **Scheme v3**, and **Scheme v3.2** (hybrid PQC):
 ```
 Verified using v2 scheme (APK Signature Scheme v2): true
 Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.2 scheme (APK Signature Scheme v3.2): true
 ```
 
 ---
@@ -277,7 +283,7 @@ cd modern-termux-advanced
 ./gradlew downloadBootstraps assembleRelease
 ```
 
-Native X11 modules are linked as submodules, so clone with `--recurse-submodules`. Release signing in CI uses the `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, and `KEYSTORE_ALIAS` secrets. In local environments without these variables, `assembleRelease` produces an unsigned APK.
+Native X11 modules are linked as submodules, so clone with `--recurse-submodules`. Release signing in CI uses `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYSTORE_ALIAS`, `V32_KEYSTORE_BASE64`, `V32_KEYSTORE_PASSWORD`, `LINEAGE_CLASSICAL_BASE64`, and `LINEAGE_PQC_BASE64` secrets (for v2, v3, and v3.2 hybrid PQC signing). In local environments without these variables, `assembleRelease` produces an unsigned APK.
 
 ---
 
@@ -312,7 +318,7 @@ adb logcat -s "termux:*"
 
 - Keep pull requests focused and run `./gradlew testDebugUnitTest` prior to opening a PR.
 - Follow [Conventional Commits](https://www.conventionalcommits.org) (e.g. `feat: add dynamic notification icon`, `fix: handle null service instance`).
-- When releasing a new version, bump `versionCode` (+1 integer) and `versionName` (SemVer `major.minor.patch`) in `app/build.gradle.kts` and submodule `build.gradle.kts` files.
+- When releasing a new version, bump `appVersionCode` (+1 integer) and `appVersionName` (SemVer `major.minor.patch`) in `gradle.properties` (`app/build.gradle.kts` and library modules read these values from there).
 - Place shared utilities in `termux-shared` to maintain modular separation.
 
 ---
