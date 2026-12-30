@@ -239,7 +239,8 @@ class TermuxToolbarStateHolder {
     /**
      * Read whether [button] is currently active or locked.
      *
-     * Returns `null` if [button] is not present in the current matrix.
+     * Returns `null` if [button] is not registered in [specialButtonStates].
+     * Returns `false` if [button] is absent from the current matrix or inactive.
      * When [autoSetInactive] is `true`, a one-shot [SpecialKeyVisualState.ACTIVE] key is reset
      * to [SpecialKeyVisualState.INACTIVE], while a [SpecialKeyVisualState.LOCKED] key remains locked.
      */
@@ -247,9 +248,10 @@ class TermuxToolbarStateHolder {
         button: SpecialButton,
         autoSetInactive: Boolean,
     ): Boolean? {
-        if (button !in registeredSpecialButtons) return null
-        val current = specialButtonStates[button] ?: SpecialKeyVisualState.INACTIVE
-        if (current == SpecialKeyVisualState.INACTIVE) return false
+        val current = specialButtonStates[button] ?: return null
+        if (button !in registeredSpecialButtons || current == SpecialKeyVisualState.INACTIVE) {
+            return false
+        }
         if (autoSetInactive && current == SpecialKeyVisualState.ACTIVE) {
             updateSpecialButtonState(button, SpecialKeyVisualState.INACTIVE)
         }

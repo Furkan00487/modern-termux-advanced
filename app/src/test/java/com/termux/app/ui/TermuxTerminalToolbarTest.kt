@@ -148,8 +148,12 @@ class TermuxTerminalToolbarTest {
         assertEquals(SpecialKeyVisualState.INACTIVE, stateHolder.getSpecialButtonState(SpecialButton.CTRL))
         assertFalse(stateHolder.readSpecialButton(SpecialButton.CTRL, autoSetInactive = true) == true)
 
-        // Unregistered special button returns null.
-        assertNull(stateHolder.readSpecialButton(SpecialButton.FN, autoSetInactive = true))
+        // Known default special buttons absent from the matrix return false (no logError spam).
+        assertEquals(false, stateHolder.readSpecialButton(SpecialButton.FN, autoSetInactive = true))
+        assertEquals(false, stateHolder.readSpecialButton(SpecialButton.SHIFT, autoSetInactive = true))
+
+        // Truly unregistered special button returns null.
+        assertNull(stateHolder.readSpecialButton(SpecialButton("UNKNOWN_TEST_KEY"), autoSetInactive = true))
     }
 
     @Test
