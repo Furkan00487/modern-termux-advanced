@@ -56,6 +56,9 @@ import com.termux.x11.utils.SamsungDexUtils;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.LongConsumer;
+import java.util.function.Predicate;
 import java.util.regex.PatternSyntaxException;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -71,6 +74,16 @@ public class LorieView extends FrameLayout implements InputStub {
 
     public interface Callback {
         void inputTransformChanged(int screenWidth, int screenHeight, Matrix inputTransform);
+    }
+
+    // It is used in native code
+    @Keep private void clientConnectedStateChanged() {
+        connectionListener.run();
+    }
+
+    // It is used in native code
+    @Keep private void serverHeartbeat(long uptimeMillis) {
+        heartbeatListener.accept(uptimeMillis);
     }
 
     private ClipboardManager clipboard;
@@ -108,7 +121,17 @@ public class LorieView extends FrameLayout implements InputStub {
     private boolean clipboardSyncEnabled = false;
     private boolean hardwareKbdScancodesWorkaround = false;
     private final InputMethodManager mIMM = (InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-    private final MainActivity activity = MainActivity.findActivity(getContext());
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Consumer<Surface> surfaceConsumer = surface -> {}, cursorSurfaceConsumer = surface -> {};
+    private Predicate<KeyEvent> keyHandler = event -> false;
+    private Consumer<Runnable> ctrlAltSuppressor = Runnable::run;
+    private Runnable inputDevicesRefresher = () -> {};
+    private Runnable textCommitListener = () -> {};
+    private Runnable connectionListener = () -> {};
+    private LongConsumer heartbeatListener = uptimeMillis -> {};
+    private Consumer<Boolean> sleepInhibitListener = inhibited -> {};
+    private Runnable screenSaverResetListener = () -> {};
+    private Prefs prefs;
     private Callback mCallback;
     private final Point p = new Point();
     private final Rect contentInsets = new Rect();
@@ -201,13 +224,6 @@ public class LorieView extends FrameLayout implements InputStub {
             LorieView.this.sendKeyEvent(0, k, false);
         }
 
-        void sendKeysWithoutCtrlAlt(Runnable keys) {
-            if (activity.mExtraKeys != null)
-                activity.mExtraKeys.withoutCtrlAlt(keys);
-            else
-                keys.run();
-        }
-
         @Override public boolean deleteSurroundingText(int beforeLength, int afterLength) {
             if (requestedPos != -1 && requestedPos > currentPos && beforeLength > 0) {
                 // sometimes gboard sees following whitespace and wants to remove it.
@@ -224,7 +240,7 @@ public class LorieView extends FrameLayout implements InputStub {
                 keyReleaseHandler.removeMessages(KeyEvent.KEYCODE_DEL);
             }
 
-            sendKeysWithoutCtrlAlt(() -> {
+            ctrlAltSuppressor.accept(() -> {
                 for (int i=0; i<beforeLength; i++)
                     sendKey(KeyEvent.KEYCODE_DEL);
                 for (int i=0; i<afterLength; i++)
@@ -265,8 +281,7 @@ public class LorieView extends FrameLayout implements InputStub {
 
             currentComposingText = reuse ? newText : null;
 
-            if (activity.useTermuxEKBarBehaviour && activity.mExtraKeys != null)
-                activity.mExtraKeys.unsetSpecialKeys();
+            textCommitListener.run();
             commitedText = true;
             return true;
         }
@@ -277,9 +292,9 @@ public class LorieView extends FrameLayout implements InputStub {
             if (mBatchEditNesting == 0) { // outside of batchedit so most likely cursor control
                 if (start == end) {
                     if (start < 1)
-                        sendKeysWithoutCtrlAlt(() -> sendKey(KeyEvent.KEYCODE_DPAD_LEFT));
+                        ctrlAltSuppressor.accept(() -> sendKey(KeyEvent.KEYCODE_DPAD_LEFT));
                     else if (start > 1)
-                        sendKeysWithoutCtrlAlt(() -> sendKey(KeyEvent.KEYCODE_DPAD_RIGHT));
+                        ctrlAltSuppressor.accept(() -> sendKey(KeyEvent.KEYCODE_DPAD_RIGHT));
                 }
 
                 mIMM.updateSelection(LorieView.this, -1, -1, -1, -1);
@@ -391,7 +406,7 @@ public class LorieView extends FrameLayout implements InputStub {
         @Override public void surfaceCreated(@NonNull SurfaceHolder holder) {}
 
         @Override public void surfaceChanged(@NonNull SurfaceHolder holder, int f, int width, int height) {
-            activity.windowChanged(holder.getSurface());
+            surfaceConsumer.accept(holder.getSurface());
             width = getMeasuredWidth();
             height = getMeasuredHeight();
 
@@ -400,18 +415,18 @@ public class LorieView extends FrameLayout implements InputStub {
         }
 
         @Override public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-            activity.windowChanged(null);
+            surfaceConsumer.accept(null);
         }
     };
     private final SurfaceHolder.Callback mCursorSurfaceCallback = new SurfaceHolder.Callback() {
         @Override public void surfaceCreated(@NonNull SurfaceHolder holder) {}
 
         @Override public void surfaceChanged(@NonNull SurfaceHolder holder, int f, int width, int height) {
-            activity.cursorWindowChanged(holder.getSurface());
+            cursorSurfaceConsumer.accept(holder.getSurface());
         }
 
         @Override public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-            activity.cursorWindowChanged(null);
+            cursorSurfaceConsumer.accept(null);
         }
     };
 
@@ -458,6 +473,32 @@ public class LorieView extends FrameLayout implements InputStub {
         mNativeContext = 0;
     }
 
+    public void setSurfaceConsumers(Consumer<Surface> picture, Consumer<Surface> cursor) {
+        surfaceConsumer = picture != null ? picture : surface -> {};
+        cursorSurfaceConsumer = cursor != null ? cursor : surface -> {};
+    }
+
+    /** {@code withoutCtrlAlt} runs the given keys with Ctrl and Alt of the extra keys released. */
+    public void setKeyHandlers(Predicate<KeyEvent> handler, Consumer<Runnable> withoutCtrlAlt, Runnable textCommitted) {
+        keyHandler = handler != null ? handler : event -> false;
+        ctrlAltSuppressor = withoutCtrlAlt != null ? withoutCtrlAlt : Runnable::run;
+        textCommitListener = textCommitted != null ? textCommitted : () -> {};
+    }
+
+    public void setInputDevicesRefresher(Runnable refresher) {
+        inputDevicesRefresher = refresher != null ? refresher : () -> {};
+    }
+
+    public void setServerListeners(Runnable connectionChanged, LongConsumer heartbeat) {
+        connectionListener = connectionChanged != null ? connectionChanged : () -> {};
+        heartbeatListener = heartbeat != null ? heartbeat : uptimeMillis -> {};
+    }
+
+    public void setScreenSaverListeners(Consumer<Boolean> sleepInhibited, Runnable screenSaverReset) {
+        sleepInhibitListener = sleepInhibited != null ? sleepInhibited : inhibited -> {};
+        screenSaverResetListener = screenSaverReset != null ? screenSaverReset : () -> {};
+    }
+
     public void setCallback(Callback callback) {
         mCallback = callback;
         triggerCallback();
@@ -467,8 +508,8 @@ public class LorieView extends FrameLayout implements InputStub {
     void sendSurface() {
         Surface surface = pictureView.getHolder().getSurface();
         Surface cursorSurface = cursorView.getHolder().getSurface();
-        activity.windowChanged(surface != null && surface.isValid() ? surface : null);
-        activity.cursorWindowChanged(cursorSurface != null && cursorSurface.isValid() ? cursorSurface : null);
+        surfaceConsumer.accept(surface != null && surface.isValid() ? surface : null);
+        cursorSurfaceConsumer.accept(cursorSurface != null && cursorSurface.isValid() ? cursorSurface : null);
         updateViewport();
     }
 
@@ -548,7 +589,6 @@ public class LorieView extends FrameLayout implements InputStub {
     }
 
     void getDimensionsFromSettings(int width, int height) {
-        Prefs prefs = activity.prefs;
         int w = width;
         int h = height;
         switch(prefs.displayResolutionMode.get()) {
@@ -613,7 +653,7 @@ public class LorieView extends FrameLayout implements InputStub {
 
         if (getDisplay() == null || getDisplay().getDisplayId() == Display.DEFAULT_DISPLAY)
             name = "builtin";
-        else if (SamsungDexUtils.checkDeXEnabled(activity))
+        else if (SamsungDexUtils.checkDeXEnabled(getContext()))
             name = "dex";
         else
             name = "external";
@@ -625,7 +665,7 @@ public class LorieView extends FrameLayout implements InputStub {
     @SuppressWarnings("unused")
     private void setRendererViewport(int viewportLeft, int viewportTop, int viewportWidth, int viewportHeight,
                                             float sourceLeft, float sourceTop, float sourceWidth, float sourceHeight) {
-        MainActivity.handler.post(() -> {
+        handler.post(() -> {
             inputViewport.set(viewportLeft, viewportTop, viewportLeft + viewportWidth, viewportTop + viewportHeight);
             inputSourceLeft = sourceLeft;
             inputSourceTop = sourceTop;
@@ -673,8 +713,6 @@ public class LorieView extends FrameLayout implements InputStub {
     }
 
     private void updateViewport() {
-        Prefs prefs = activity.prefs;
-
         int surfaceW = getMeasuredWidth(), surfaceH = getMeasuredHeight();
         // Views the insets reserve room for are hidden while the dimensions are frozen.
         Rect insets = dimensionsFrozen ? NO_INSETS : contentInsets;
@@ -766,7 +804,7 @@ public class LorieView extends FrameLayout implements InputStub {
         if (hardwareKbdScancodesWorkaround)
             return false;
 
-        return activity.handleKey(event);
+        return keyHandler.test(event);
     }
 
     @Override
@@ -784,13 +822,15 @@ public class LorieView extends FrameLayout implements InputStub {
     ClipboardManager.OnPrimaryClipChangedListener clipboardListener = this::handleClipboardChange;
 
     public void reloadPreferences(Prefs p) {
+        prefs = p;
         String filtering = p.displayFilteringMode.get();
         setFiltering(mNativeContext, "nearest".equals(filtering) ? GLES20.GL_NEAREST : GLES20.GL_LINEAR);
         setFollowCursorPan(mNativeContext, p.zoomFollowsCursor.get());
         hardwareKbdScancodesWorkaround = p.hardwareKbdScancodesWorkaround.get();
         clipboardSyncEnabled = p.clipboardEnable.get();
         setClipboardSyncEnabled(mNativeContext, clipboardSyncEnabled, clipboardSyncEnabled);
-        activity.mInputHandler.refreshInputDevices();
+        inputDevicesRefresher.run();
+        updateViewport();
     }
 
     // It is used in native code
@@ -856,12 +896,12 @@ public class LorieView extends FrameLayout implements InputStub {
         } else
             clipboard.removePrimaryClipChangedListener(clipboardListener);
 
-        activity.mInputHandler.refreshInputDevices();
+        inputDevicesRefresher.run();
     }
 
     @Override
     public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
-        if (activity.prefs.enforceCharBasedInput.get())
+        if (prefs.enforceCharBasedInput.get())
             outAttrs.inputType = InputType.TYPE_NULL;
         else
             outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_NORMAL;
@@ -975,15 +1015,13 @@ public class LorieView extends FrameLayout implements InputStub {
     @Keep
     @SuppressWarnings("unused")
     private void setAppSleepInhibited(boolean inhibited) {
-        if (activity != null)
-            activity.setX11SleepInhibited(inhibited);
+        sleepInhibitListener.accept(inhibited);
     }
 
     @Keep
     @SuppressWarnings("unused")
     private void onX11ScreenSaverReset() {
-        if (activity != null)
-            activity.onX11ScreenSaverReset();
+        screenSaverResetListener.run();
     }
 
     /** The portion of the X11 screen currently visible, in X11 screen coordinates. */

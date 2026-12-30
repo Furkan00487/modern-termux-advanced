@@ -281,7 +281,7 @@ public class TermuxX11IntegrationTest {
         if (!lorieViewFile.exists()) lorieViewFile = new File("x11/src/main/java/com/termux/x11/LorieView.java");
         assertTrue("LorieView.java exists", lorieViewFile.exists());
         String lorieViewSrc = new String(java.nio.file.Files.readAllBytes(lorieViewFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-        assertTrue(lorieViewSrc.contains("activity.windowChanged("));
+        assertTrue(lorieViewSrc.contains("surfaceConsumer.accept("));
         assertTrue(lorieViewSrc.contains("void sendSurface()"));
         assertFalse(lorieViewSrc.contains("private native void surfaceChanged(long ptr, Surface surface)"));
 
@@ -289,7 +289,8 @@ public class TermuxX11IntegrationTest {
         if (!mainActivityFile.exists()) mainActivityFile = new File("x11/src/main/java/com/termux/x11/MainActivity.java");
         assertTrue("MainActivity.java exists", mainActivityFile.exists());
         String mainActivitySrc = new String(java.nio.file.Files.readAllBytes(mainActivityFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-        assertTrue(mainActivitySrc.contains("void windowChanged(Surface surface)"));
+        assertTrue(mainActivitySrc.contains("lorieView.setSurfaceConsumers("));
+        assertTrue(mainActivitySrc.contains("service.windowChanged(surface)"));
         assertTrue(mainActivitySrc.contains("void onServerHeartbeat(long timestamp)"));
         assertTrue(mainActivitySrc.contains("surfacePending"));
         assertFalse("200 ms serverWatchdog polling loop must stay removed",
@@ -417,12 +418,12 @@ public class TermuxX11IntegrationTest {
         assertTrue(lorieViewSrc.contains("pictureView.invalidate()"));
         assertTrue(lorieViewSrc.contains("applyLegacyCursorGeometry(surface)"));
         assertTrue(lorieViewSrc.contains("getCursorState(long ptr, int[] state)"));
-        assertTrue(lorieViewSrc.contains("activity.cursorWindowChanged("));
+        assertTrue(lorieViewSrc.contains("cursorSurfaceConsumer.accept("));
 
         File mainActivityFile = new File("../x11/src/main/java/com/termux/x11/MainActivity.java");
         if (!mainActivityFile.exists()) mainActivityFile = new File("x11/src/main/java/com/termux/x11/MainActivity.java");
         String mainActivitySrc = new String(java.nio.file.Files.readAllBytes(mainActivityFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-        assertTrue(mainActivitySrc.contains("void cursorWindowChanged(Surface surface)"));
+        assertTrue(mainActivitySrc.contains("lorieView.setSurfaceConsumers("));
         assertTrue(mainActivitySrc.contains("service.cursorWindowChanged(surface)"));
         assertFalse(mainActivitySrc.contains("serverStalled"));
 

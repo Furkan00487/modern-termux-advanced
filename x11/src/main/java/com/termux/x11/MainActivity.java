@@ -43,7 +43,6 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.OrientationEventListener;
 import android.view.PointerIcon;
-import android.view.Surface;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
@@ -114,7 +113,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean x11SleepInhibited = false;
     private final Runnable screenIdleTimeoutCheck = this::checkScreenIdleTimeout;
     private final Runnable preferencesChangedRunnable = this::onPreferencesChangedCallback;
-    @Keep private long lastServerHeartbeat; // Kept for JNI activity.cpp compatibility
+    private long lastServerHeartbeat;
     private boolean surfacePending;
     /** Aspect ratios outside of the range the device is configured with are rejected by the system. */
     private static final float MIN_PIP_ASPECT_RATIO = getSystemDimenFloat("config_pictureInPictureMinAspectRatio", 1.f / 2.39f);
@@ -298,6 +297,46 @@ public class MainActivity extends AppCompatActivity {
         View lorieParent = (View) lorieView.getParent();
 
         mInputHandler = new TouchInputHandler(this, new InputEventSender(this, lorieView));
+        // The X server draws into the surfaces itself.
+        lorieView.setSurfaceConsumers(surface -> {
+            if (service == null) {
+                surfacePending = true;
+                return;
+            }
+
+            try {
+                service.windowChanged(surface);
+                surfacePending = false;
+            } catch (RemoteException e) {
+                surfacePending = true;
+                Log.e("MainActivity", "Failed to hand the surface over to the X server", e);
+            }
+        }, surface -> {
+            if (service == null) {
+                surfacePending = true;
+                return;
+            }
+
+            try {
+                service.cursorWindowChanged(surface);
+            } catch (RemoteException e) {
+                surfacePending = true;
+                Log.e("MainActivity", "Failed to hand the cursor surface over to the X server", e);
+            }
+        });
+        lorieView.setKeyHandlers(this::handleKey, keys -> {
+            if (mExtraKeys != null)
+                mExtraKeys.withoutCtrlAlt(keys);
+            else
+                keys.run();
+        }, () -> {
+            if (useTermuxEKBarBehaviour && mExtraKeys != null)
+                mExtraKeys.unsetSpecialKeys();
+        });
+        lorieView.setInputDevicesRefresher(mInputHandler::refreshInputDevices);
+        lorieView.setServerListeners(this::clientConnectedStateChanged, this::onServerHeartbeat);
+        lorieView.setScreenSaverListeners(this::setX11SleepInhibited, this::onX11ScreenSaverReset);
+        lorieView.reloadPreferences(prefs);
         mLorieKeyListener = (v, k, e) -> {
             InputDevice dev = e.getDevice();
             boolean result = mInputHandler.sendKeyEvent(e);
@@ -534,37 +573,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** The X server draws into the surface itself. */
-    void windowChanged(Surface surface) {
-        if (service == null) {
-            surfacePending = true;
-            return;
-        }
-
-        try {
-            service.windowChanged(surface);
-            surfacePending = false;
-        } catch (RemoteException e) {
-            surfacePending = true;
-            Log.e("MainActivity", "Failed to hand the surface over to the X server", e);
-        }
-    }
-
-    void cursorWindowChanged(Surface surface) {
-        if (service == null) {
-            surfacePending = true;
-            return;
-        }
-
-        try {
-            service.cursorWindowChanged(surface);
-        } catch (RemoteException e) {
-            surfacePending = true;
-            Log.e("MainActivity", "Failed to hand the cursor surface over to the X server", e);
-        }
-    }
-
-    @Keep
     void onServerHeartbeat(long timestamp) {
         lastServerHeartbeat = timestamp;
         if (surfacePending && service != null && getLorieView().connected())
