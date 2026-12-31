@@ -32,13 +32,16 @@ import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 @Keep @SuppressLint({"StaticFieldLeak", "UnsafeDynamicallyLoadedCode"})
 public class CmdEntryPoint extends ICmdEntryInterface.Stub {
     public static final String ACTION_START = "com.termux.x11.CmdEntryPoint.ACTION_START";
     public static final String EXTRA_DOCUMENT_TAG = "document_tag";
+    static final String ENABLE_GNOME_INHIBIT_ARG = "-enable-gnome-inhibit";
     static final Handler handler;
     public static Context ctx;
     private static boolean hardwareAccelerationEnabled = true;
@@ -68,8 +71,21 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
     }
 
     CmdEntryPoint(String[] args) {
-        if (!start(args))
+        boolean enableGnomeInhibit = hasEnableGnomeInhibitArg(args);
+        String[] serverArgs = enableGnomeInhibit ? stripEnableGnomeInhibitArg(args) : args;
+        if (!start(serverArgs))
             System.exit(1);
+        DbusScreenSaverBridge.startFromEnv(new DbusScreenSaverBridge.BridgeListener() {
+            @Override
+            public void onSleepInhibitedChanged(boolean inhibited) {
+                setDbusSleepInhibited(inhibited);
+            }
+
+            @Override
+            public void onUserActivitySimulated() {
+                triggerScreenSaverReset();
+            }
+        }, enableGnomeInhibit);
     }
 
     // Called from native once OsVendorInit() resolves the "-tag" argument, if any.
@@ -215,6 +231,8 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
     public native ParcelFileDescriptor getXConnection();
     public native ParcelFileDescriptor getLogcatOutput();
     public native void reportFatalError(String message);
+    public static native void setDbusSleepInhibited(boolean inhibited);
+    public static native void triggerScreenSaverReset();
     @CriticalNative private static native boolean connected();
 
     static {
@@ -255,6 +273,54 @@ public class CmdEntryPoint extends ICmdEntryInterface.Stub {
         String[] updated = Arrays.copyOf(baseArgs, baseArgs.length + 1);
         updated[baseArgs.length] = "-disable-gpu-present";
         return updated;
+    }
+
+    public static boolean hasEnableGnomeInhibitArg(String[] args) {
+        if (args == null) {
+            return false;
+        }
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            if ("--".equals(arg)) {
+                return false;
+            }
+            if ("-xstartup".equals(arg) || "-tag".equals(arg)) {
+                i++;
+                continue;
+            }
+            if (ENABLE_GNOME_INHIBIT_ARG.equals(arg)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static String[] stripEnableGnomeInhibitArg(String[] args) {
+        if (args == null || args.length == 0) {
+            return new String[0];
+        }
+        List<String> filtered = new ArrayList<>(args.length);
+        boolean passthrough = false;
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            if (!passthrough && "--".equals(arg)) {
+                passthrough = true;
+                filtered.add(arg);
+                continue;
+            }
+            if (!passthrough && ("-xstartup".equals(arg) || "-tag".equals(arg))) {
+                filtered.add(arg);
+                if (i + 1 < args.length) {
+                    filtered.add(args[++i]);
+                }
+                continue;
+            }
+            if (!passthrough && ENABLE_GNOME_INHIBIT_ARG.equals(arg)) {
+                continue;
+            }
+            filtered.add(arg);
+        }
+        return filtered.toArray(new String[0]);
     }
 
     private static void initEntryPoint() {

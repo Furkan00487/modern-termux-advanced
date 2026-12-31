@@ -72,6 +72,9 @@ void lorieSendSyncReply(uint32_t serial);
 void lorieSendHeartbeat(void);
 void lorieSendScreenSaverState(Bool suspended);
 void lorieSendScreenSaverReset(void);
+void lorieSetDbusSleepInhibited(Bool inhibited);
+void lorieFlushScreenSaverState(void);
+void lorieTriggerScreenSaverReset(void);
 
 typedef struct {
     uint16_t code; // Linux key code that does not fit into X keycode range.

@@ -141,6 +141,7 @@ typedef struct {
 
 ScreenPtr pScreenPtr;
 static lorieScreenInfo lorieScreen = {
+        .eventFd = -1,
         .stateFd = -1,
         .root.width = 1280,
         .root.height = 1024,
@@ -209,11 +210,43 @@ void OsVendorInit(void) {
 }
 
 static Bool lastScreenSaverSuspended = FALSE;
+static Bool dbusSleepInhibited = FALSE;
+
+static Bool lorieEffectiveScreenSaverSuspended(void) {
+    return screenSaverSuspended || __atomic_load_n(&dbusSleepInhibited, __ATOMIC_ACQUIRE);
+}
+
+void lorieFlushScreenSaverState(void) {
+    Bool effective = lorieEffectiveScreenSaverSuspended();
+    if (effective != lastScreenSaverSuspended) {
+        lastScreenSaverSuspended = effective;
+        lorieSendScreenSaverState(effective);
+    }
+}
+
+static void lorieSendScreenSaverResetDebounced(void) {
+    static int64_t lastResetMs = -2000;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    int64_t nowMs = (int64_t) ts.tv_sec * 1000LL + (int64_t) ts.tv_nsec / 1000000LL;
+    if (nowMs - lastResetMs >= 2000LL) {
+        lastResetMs = nowMs;
+        lorieSendScreenSaverReset();
+    }
+}
+
+void lorieSetDbusSleepInhibited(Bool inhibited) {
+    __atomic_store_n(&dbusSleepInhibited, inhibited ? TRUE : FALSE, __ATOMIC_RELEASE);
+}
+
+void lorieTriggerScreenSaverReset(void) {
+    lorieSendScreenSaverResetDebounced();
+}
 
 void lorieActivityConnected(void) {
     pvfb->state->drawRequested = pvfb->state->cursor.updated = true;
     lorieSendSharedServerState(pvfb->stateFd);
-    lastScreenSaverSuspended = screenSaverSuspended;
+    lastScreenSaverSuspended = lorieEffectiveScreenSaverSuspended();
     lorieSendScreenSaverState(lastScreenSaverSuspended);
 }
 
@@ -372,6 +405,7 @@ void ddxUseMsg(void) {
     ErrorF("-glamor-extra          enable experimental glamor root ring, flip guard, and shadow refresh (cannot be used with -glamor)\n");
     ErrorF("                       (TX11_RGBA_BACKING=1 enables RGBA backing pixmaps; 0/empty disables)\n");
     ErrorF("-tag tag               open this display in a separate Android window identified by tag\n");
+    ErrorF("-enable-gnome-inhibit  opt-in org.gnome.SessionManager Inhibit/Uninhibit/IsInhibited D-Bus bridge (disabled by default)\n");
 }
 
 int ddxProcessArgument(unused int argc, unused char *argv[], unused int i) {
@@ -623,24 +657,14 @@ void ddxRequestDone(void) {
 
 static Bool lorieSaveScreen(__unused ScreenPtr pScreen, int on) {
     if (on == SCREEN_SAVER_FORCER || on == SCREEN_SAVER_OFF) {
-        static int64_t lastResetMs = -2000;
-        struct timespec ts;
-        clock_gettime(CLOCK_MONOTONIC, &ts);
-        int64_t nowMs = (int64_t) ts.tv_sec * 1000LL + (int64_t) ts.tv_nsec / 1000000LL;
-        if (nowMs - lastResetMs >= 2000LL) {
-            lastResetMs = nowMs;
-            lorieSendScreenSaverReset();
-        }
+        lorieSendScreenSaverResetDebounced();
     }
     return TRUE;
 }
 
 static void lorieBlockHandler(__unused void *data, __unused void *timeout) {
     ddxRequestDone();
-    if (screenSaverSuspended != lastScreenSaverSuspended) {
-        lastScreenSaverSuspended = screenSaverSuspended;
-        lorieSendScreenSaverState(lastScreenSaverSuspended);
-    }
+    lorieFlushScreenSaverState();
 }
 
 static void lorieMarkDamagedRows(RegionPtr region) {
@@ -1100,7 +1124,8 @@ static Bool lorieRandRInit(ScreenPtr pScreen) {
 
 void lorieWakeServer(void) {
     // Wake the server if it sleeps.
-    eventfd_write(pvfb->eventFd, 1);
+    if (pvfb->eventFd != -1)
+        eventfd_write(pvfb->eventFd, 1);
 }
 
 static void lorieWorkingQueueCallback(int fd, int __unused ready, void __unused *data) {

@@ -718,6 +718,23 @@ static void reportFatalError(JNIEnv *env, __unused jobject cls, jstring message)
     env->ReleaseStringUTFChars(message, chars);
 }
 
+static void setDbusSleepInhibited(__unused JNIEnv *env, __unused jclass cls, jboolean inhibited) {
+    lorieSetDbusSleepInhibited(inhibited ? TRUE : FALSE);
+    QueueWorkProc(+[](__unused ClientPtr pClient, __unused void *closure) -> Bool {
+        lorieFlushScreenSaverState();
+        return TRUE;
+    }, nullptr, nullptr);
+    lorieWakeServer();
+}
+
+static void triggerScreenSaverReset(__unused JNIEnv *env, __unused jclass cls) {
+    QueueWorkProc(+[](__unused ClientPtr pClient, __unused void *closure) -> Bool {
+        lorieTriggerScreenSaverReset();
+        return TRUE;
+    }, nullptr, nullptr);
+    lorieWakeServer();
+}
+
 // Called from OsVendorInit() once the display number and "-tag" argument (if any) are resolved,
 // so the port to knock on and the tag to report back to Java are already known.
 void lorieListenForKnocks(int port, const char *tag) {
@@ -789,6 +806,8 @@ void registerCmdEntryPointNatives(JNIEnv *env) {
             {"cursorWindowChanged", "(Landroid/view/Surface;)V", (void *) &cursorWindowChanged},
             {"getLogcatOutput", "()Landroid/os/ParcelFileDescriptor;", (void *) &getLogcatOutput},
             {"reportFatalError", "(Ljava/lang/String;)V", (void *) &reportFatalError},
+            {"setDbusSleepInhibited", "(Z)V", (void *) &setDbusSleepInhibited},
+            {"triggerScreenSaverReset", "()V", (void *) &triggerScreenSaverReset},
             {"connected", "()Z", (void *) +[]() -> jboolean { return conn_fd != -1; }}, // @CriticalNative
     };
     jclass cls = env->FindClass("com/termux/x11/CmdEntryPoint");

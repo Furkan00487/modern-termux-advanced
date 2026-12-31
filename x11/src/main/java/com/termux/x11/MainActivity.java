@@ -112,7 +112,12 @@ public class MainActivity extends AppCompatActivity {
     private Rect orientationDeniedAt = null;
     private String screenIdleTimeoutArmedMode = null; // numeric screenIdleTimeout mode the pending idle check reflects, or null if none pending
     private boolean x11SleepInhibited = false;
+    private static final long SYSTEM_RESET_PULSE_MS = 1_000L;
     private final Runnable screenIdleTimeoutCheck = this::checkScreenIdleTimeout;
+    private final Runnable endSystemResetPulse = () -> {
+        if (!isFinishing() && !isDestroyed())
+            checkScreenIdleTimeout();
+    };
     private final Runnable preferencesChangedRunnable = this::onPreferencesChangedCallback;
     @Keep private long lastServerHeartbeat; // Kept for JNI activity.cpp compatibility
     private boolean surfacePending;
@@ -393,6 +398,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         handler.removeCallbacks(connectRetry);
         handler.removeCallbacks(screenIdleTimeoutCheck);
+        handler.removeCallbacks(endSystemResetPulse);
         if (mInputHandler != null)
             mInputHandler.onDestroy();
         X11DisplaysDialogHost.hide(findViewById(R.id.x11_dialog_compose_view));
@@ -1067,7 +1073,7 @@ public class MainActivity extends AppCompatActivity {
             getWindow().clearFlags(flag);
     }
 
-    /** Updates active X11/D-Bus sleep inhibition state and re-evaluates keep-screen-on immediately. */
+    /** Updates active sleep inhibition state (X11 ScreenSaverSuspend or D-Bus Inhibit) and re-evaluates keep-screen-on immediately. */
     void setX11SleepInhibited(boolean inhibited) {
         runOnUiThread(() -> {
             if (x11SleepInhibited == inhibited)
@@ -1076,19 +1082,27 @@ public class MainActivity extends AppCompatActivity {
                 LorieView.markUserActivity();
             x11SleepInhibited = inhibited;
             handler.removeCallbacks(screenIdleTimeoutCheck);
+            handler.removeCallbacks(endSystemResetPulse);
             screenIdleTimeoutArmedMode = null;
             checkScreenIdleTimeout();
         });
     }
 
-    /** Refreshes user idle activity when an X11 client explicitly resets the X11 screen saver. */
+    /** Refreshes user idle activity when an X11 or D-Bus client resets the screen saver. */
     void onX11ScreenSaverReset() {
         runOnUiThread(() -> {
             if (redirected || !getLorieView().connected())
                 return;
             LorieView.markUserActivity();
-            if (!x11SleepInhibited) {
-                handler.removeCallbacks(screenIdleTimeoutCheck);
+            if (x11SleepInhibited)
+                return;
+            handler.removeCallbacks(screenIdleTimeoutCheck);
+            handler.removeCallbacks(endSystemResetPulse);
+            if ("system".equals(prefs.screenIdleTimeout.get()) && hasWindowFocus()) {
+                // WMS uses ON_AFTER_RELEASE for FLAG_KEEP_SCREEN_ON, so a brief pulse resets the system timeout.
+                setWindowFlag(FLAG_KEEP_SCREEN_ON, true);
+                handler.postDelayed(endSystemResetPulse, SYSTEM_RESET_PULSE_MS);
+            } else {
                 checkScreenIdleTimeout();
             }
         });
@@ -1117,6 +1131,7 @@ public class MainActivity extends AppCompatActivity {
         boolean connected = getLorieView().connected();
         if (!connected || x11SleepInhibited || "never".equals(mode) || "system".equals(mode)) {
             handler.removeCallbacks(screenIdleTimeoutCheck);
+            handler.removeCallbacks(endSystemResetPulse);
             screenIdleTimeoutArmedMode = null;
             ScreenIdlePolicy.Decision decision = ScreenIdlePolicy.evaluate(connected, x11SleepInhibited, mode, 0, 0);
             setWindowFlag(FLAG_KEEP_SCREEN_ON, decision.keepScreenOn);
