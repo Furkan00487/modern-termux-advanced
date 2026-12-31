@@ -708,6 +708,9 @@ public class TouchInputHandler {
             if (pointerCount != 1 || mSuppressCursorMovement)
                 return false;
 
+            if (e1 != null && mTapDetector.isLongPressActive())
+                return true;
+
             if (mInputStrategy instanceof InputStrategyInterface.TrackpadInputStrategy) {
                 if (mInjector.scaleTouchpad) {
                     distanceX *= mRenderData.scale.x;
@@ -847,6 +850,8 @@ public class TouchInputHandler {
 
         private float mLastFocusX;
         private float mLastFocusY;
+        private boolean mHasLongPressFocus;
+        private int mLongPressPointerId = MotionEvent.INVALID_POINTER_ID;
         @Override
         public boolean onDoubleTapEvent(MotionEvent e) {
             if (e.getPointerCount() == 1) {
@@ -873,6 +878,9 @@ public class TouchInputHandler {
         /** Called when a long-press is triggered for one or more fingers. */
         @Override
         public void onLongPress(int pointerCount, float x, float y) {
+            mHasLongPressFocus = false;
+            mLongPressPointerId = MotionEvent.INVALID_POINTER_ID;
+
             int button = mouseButtonFromPointerCount(pointerCount);
             if (button == InputStub.BUTTON_UNDEFINED) {
                 return;
@@ -886,6 +894,30 @@ public class TouchInputHandler {
 
             if (mInputStrategy.onPressAndHold(button, false))
                 mIsDragging = true;
+        }
+
+        /**
+         * Called for each move once a long-press has already fired, so cursor movement continues
+         * without waiting for GestureDetector's own touch-slop to clear.
+         */
+        @Override
+        public void onLongPressMove(int pointerCount, MotionEvent e) {
+            if (pointerCount != 1) {
+                mHasLongPressFocus = false;
+                mLongPressPointerId = MotionEvent.INVALID_POINTER_ID;
+                return;
+            }
+
+            int pointerId = e.getPointerId(0);
+            float x = e.getX();
+            float y = e.getY();
+            if (mHasLongPressFocus && pointerId == mLongPressPointerId)
+                onScroll(null, e, mLastFocusX - x, mLastFocusY - y);
+
+            mLastFocusX = x;
+            mLastFocusY = y;
+            mLongPressPointerId = pointerId;
+            mHasLongPressFocus = true;
         }
 
         /** Maps the number of fingers in a tap or long-press gesture to a mouse-button. */

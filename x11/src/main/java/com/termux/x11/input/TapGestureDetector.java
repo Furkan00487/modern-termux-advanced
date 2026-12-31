@@ -39,6 +39,16 @@ public class TapGestureDetector {
          * @param y The y coordinate of the initial finger tapped.
          */
         void onLongPress(int pointerCount, float x, float y);
+
+        /**
+         * Notified on each move once a long-touch has already fired for the current gesture, so
+         * movement after a long-press can continue without re-clearing GestureDetector's own
+         * touch-slop.
+         *
+         * @param pointerCount The current number of pointers in the event.
+         * @param e The move event.
+         */
+        void onLongPressMove(int pointerCount, MotionEvent e);
     }
 
     /** The listener to which notifications are sent. */
@@ -68,6 +78,9 @@ public class TapGestureDetector {
     /** Set to true whenever motion is detected in the gesture, or a long-touch is triggered. */
     private boolean mTapCancelled;
 
+    /** Set to true once a long-touch notification has fired for the current gesture. */
+    private boolean mLongPressActive;
+
     /** @noinspection NullableProblems*/
     // This static inner class holds a WeakReference to the outer object, to avoid triggering the
     // lint HandlerLeak warning.
@@ -82,8 +95,9 @@ public class TapGestureDetector {
         @Override
         public void handleMessage(Message message) {
             TapGestureDetector detector = mDetector.get();
-            if (detector != null) {
+            if (detector != null && detector.mInitialPoint != null) {
                 detector.mTapCancelled = true;
+                detector.mLongPressActive = true;
                 detector.mListener.onLongPress(detector.mPointerCount, detector.mInitialPoint.x, detector.mInitialPoint.y);
                 detector.mInitialPoint = null;
             }
@@ -118,11 +132,11 @@ public class TapGestureDetector {
                 break;
 
             case MotionEvent.ACTION_MOVE:
-                if (!mTapCancelled) {
-                    if (trackMoveEvent(event)) {
-                        cancelLongTouchNotification();
-                        mTapCancelled = true;
-                    }
+                if (mLongPressActive) {
+                    mListener.onLongPressMove(event.getPointerCount(), event);
+                } else if (!mTapCancelled && trackMoveEvent(event)) {
+                    cancelLongTouchNotification();
+                    mTapCancelled = true;
                 }
                 break;
 
@@ -131,6 +145,7 @@ public class TapGestureDetector {
                 if (!mTapCancelled)
                     mListener.onTap(mPointerCount, mInitialPoint.x, mInitialPoint.y);
                 mInitialPoint = null;
+                mLongPressActive = false;
                 break;
 
             case MotionEvent.ACTION_POINTER_UP:
@@ -140,6 +155,7 @@ public class TapGestureDetector {
 
             case MotionEvent.ACTION_CANCEL:
                 cancelLongTouchNotification();
+                mLongPressActive = false;
                 break;
 
             default:
@@ -200,12 +216,18 @@ public class TapGestureDetector {
         return false;
     }
 
+    /** True once a long-touch notification has fired for the current gesture. */
+    public boolean isLongPressActive() {
+        return mLongPressActive;
+    }
+
     /** Cleans up any stored data for the gesture. */
     private void reset() {
         cancelLongTouchNotification();
         mPointerCount = 0;
         mInitialPositions.clear();
         mTapCancelled = false;
+        mLongPressActive = false;
     }
 
     /** Cancels any pending long-touch notifications from the message-queue. */
