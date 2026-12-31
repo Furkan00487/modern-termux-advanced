@@ -1,6 +1,5 @@
 package com.termux.x11.ui
 
-import android.graphics.Rect as AndroidRect
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewConfiguration
@@ -123,6 +122,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
+import android.graphics.Rect as AndroidRect
 
 private const val MIN_LONG_PRESS_DURATION_MS = 200L
 private const val MAX_LONG_PRESS_DURATION_MS = 3000L

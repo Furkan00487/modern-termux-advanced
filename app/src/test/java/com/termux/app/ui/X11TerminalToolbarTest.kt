@@ -1,7 +1,6 @@
 package com.termux.app.ui
 
 import android.app.Application
-import android.graphics.Rect as AndroidRect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -48,6 +47,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import android.graphics.Rect as AndroidRect
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
