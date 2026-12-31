@@ -104,6 +104,8 @@
     <string name="lorie_pref_enforceCharBasedInput_summary">Kelime önerilerini, tahminli yazmayı ve CJK dillerini devre dışı bırakır</string>
 
     <string name="lorie_pref_clipboardEnable">Pano paylaşımı</string>
+    <string name="lorie_pref_bellBehaviour">X11 zili</string>
+    <string name="lorie_pref_bellBehaviour_summary">X11 zil istekleri için eylem (titreşim yoksa ses çalar)</string>
     <string name="lorie_pref_requestNotificationPermission">Bildirim izni iste</string>
     <string name="lorie_pref_xrMode">Meta Oculus XR modu</string>
     <string name="lorie_pref_configureResponseToUserActions">Kullanıcı eylemlerine yanıtı yapılandır</string>

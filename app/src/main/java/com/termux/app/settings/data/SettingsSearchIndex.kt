@@ -765,6 +765,18 @@ object SettingsSearchIndex {
                 keywords = "clipboard copy paste pano paylaşım",
             ),
         )
+        add(
+            SettingsSearchEntry(
+                key = "bellBehaviour",
+                title = context.getString(X11R.string.lorie_pref_bellBehaviour),
+                summary = x11.labelForChoice("bellBehaviour", x11.bellBehaviour),
+                section = SettingsSection.X11,
+                categoryTitle = otherCat,
+                targetRoute = SettingsRoute.X11Other,
+                controlType = SearchControlType.CHOICE,
+                keywords = "bell beep vibrate haptic ring zil titreşim ses",
+            ),
+        )
         if (x11.notificationPermissionVisible) {
             add(
                 SettingsSearchEntry(

@@ -4,6 +4,7 @@
 -keep class com.termux.x11.LorieView {
     native <methods>;
     void resetIme();
+    void ringBell();
 }
 
 -keep class com.termux.x11.LorieView$CriticalNativeProbe {

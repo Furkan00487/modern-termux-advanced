@@ -17,7 +17,9 @@
 #include <libgen.h>
 #include <cerrno>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <ctime>
 extern "C" {
 #define class lorie_reserved_class
 #define public lorie_reserved_public
@@ -39,6 +41,7 @@ extern "C" {
 static int argc = 0;
 static char** argv = nullptr;
 __LIBC_HIDDEN__ volatile int conn_fd = -1;
+static bool bellEnabled = false;
 extern DeviceIntPtr lorieMouse, lorieTouch, lorieKeyboard, loriePen, lorieEraser;
 extern ScreenPtr pScreenPtr;
 extern "C" int ucs2keysym(long ucs);
@@ -433,6 +436,9 @@ void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
             case EVENT_CLIPBOARD_ENABLE:
                 lorieEnableClipboardSync(e.clipboardEnable.enable);
                 break;
+            case EVENT_BELL_ENABLE:
+                __atomic_store_n(&bellEnabled, e.bellEnable.enable != 0, __ATOMIC_RELEASE);
+                break;
             case EVENT_CLIPBOARD_ANNOUNCE:
                 QueueWorkProc(+[](__unused ClientPtr pClient, __unused void *closure) -> Bool {
                     // This must be done only on X server thread.
@@ -645,6 +651,22 @@ extern "C" void lorieSendScreenSaverReset(void) {
         lorieEvent e = { .type = EVENT_SCREENSAVER_RESET };
         write(conn_fd, &e, sizeof(e));
     }
+}
+
+extern "C" void DDXRingBell(int volume, __unused int pitch, __unused int duration) {
+    static int64_t lastBellMs = -250;
+    if (!__atomic_load_n(&bellEnabled, __ATOMIC_ACQUIRE) || !volume || conn_fd == -1)
+        return;
+
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    int64_t nowMs = (int64_t) ts.tv_sec * 1000LL + (int64_t) ts.tv_nsec / 1000000LL;
+    if (nowMs - lastBellMs < 250LL)
+        return;
+    lastBellMs = nowMs;
+
+    lorieEvent e = { .type = EVENT_RING_BELL };
+    write(conn_fd, &e, sizeof(e));
 }
 
 int lorieCreateXConnection(void) {

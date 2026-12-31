@@ -71,4 +71,9 @@
         <item>Sadece yüzen klavye butonu</item>
         <item>Kapalı</item>
     </string-array>
+    <string-array name="bellBehaviourEntries">
+        <item>Kapalı</item>
+        <item>Titreşim</item>
+        <item>Ses</item>
+    </string-array>
 </resources>

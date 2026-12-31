@@ -1001,12 +1001,14 @@ fun X11OtherScreen(
     showBackButton: Boolean,
     onBack: () -> Unit,
     onSetBoolean: (String, Boolean) -> Unit,
+    onSetList: (String, String) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenUserActions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val totalCount = 3 + if (state.notificationPermissionVisible) 1 else 0
+    var activeChoice by remember { mutableStateOf<ChoiceDialogState?>(null) }
+    val totalCount = 4 + if (state.notificationPermissionVisible) 1 else 0
 
     Scaffold(
         modifier = modifier
@@ -1044,6 +1046,22 @@ fun X11OtherScreen(
                             index = idx++,
                             count = totalCount,
                         )
+                        val bellTitle = stringResource(X11R.string.lorie_pref_bellBehaviour)
+                        ExpressiveChoiceRow(
+                            title = bellTitle,
+                            summary = stringResource(X11R.string.lorie_pref_bellBehaviour_summary),
+                            currentLabel = state.labelForChoice("bellBehaviour", state.bellBehaviour),
+                            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                            index = idx++,
+                            count = totalCount,
+                            onClick = {
+                                activeChoice = ChoiceDialogState(
+                                    key = "bellBehaviour",
+                                    title = bellTitle,
+                                    selectedValue = state.bellBehaviour,
+                                )
+                            },
+                        )
                         if (state.notificationPermissionVisible) {
                             ExpressiveActionRow(
                                 title = stringResource(X11R.string.lorie_pref_requestNotificationPermission),
@@ -1075,6 +1093,16 @@ fun X11OtherScreen(
                 }
             }
         }
+    }
+
+    activeChoice?.let { choice ->
+        ChoicePickerDialog(
+            title = choice.title,
+            options = state.choiceOptionsByKey[choice.key].orEmpty(),
+            selectedValue = choice.selectedValue,
+            onSelect = { selected -> onSetList(choice.key, selected) },
+            onDismiss = { activeChoice = null },
+        )
     }
 }
 

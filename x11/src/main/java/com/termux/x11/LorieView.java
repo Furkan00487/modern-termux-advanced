@@ -16,11 +16,19 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Region;
 import android.graphics.drawable.ColorDrawable;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.opengl.GLES20;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
+import android.os.SystemClock;
+import android.os.VibrationAttributes;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.text.Editable;
 import android.text.InputType;
 import android.util.AttributeSet;
@@ -45,6 +53,7 @@ import android.view.inputmethod.SurroundingText;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import android.widget.FrameLayout;
 
@@ -107,6 +116,12 @@ public class LorieView extends FrameLayout implements InputStub {
     private long mNativeContext;
     private boolean clipboardSyncEnabled = false;
     private boolean hardwareKbdScancodesWorkaround = false;
+    private static final long[] BELL_PATTERN = { 0, 80, 60, 80 };
+    private static final long BELL_MIN_INTERVAL_MS = 250L;
+    private String bellBehaviour = "off";
+    private long lastBellUptimeMs = -BELL_MIN_INTERVAL_MS;
+    @Nullable private ToneGenerator activeBellTone = null;
+    private final Runnable releaseBellToneRunnable = this::releaseBellTone;
     private final InputMethodManager mIMM = (InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
     private final MainActivity activity = MainActivity.findActivity(getContext());
     private Callback mCallback;
@@ -453,6 +468,7 @@ public class LorieView extends FrameLayout implements InputStub {
         super.onDetachedFromWindow();
         Choreographer.getInstance().removeFrameCallback(cursorPlacer);
         clearPendingInputs();
+        releaseBellTone();
         liveCtrlPressed = false;
         nativeDestroy(mNativeContext);
         mNativeContext = 0;
@@ -788,6 +804,8 @@ public class LorieView extends FrameLayout implements InputStub {
         setFiltering(mNativeContext, "nearest".equals(filtering) ? GLES20.GL_NEAREST : GLES20.GL_LINEAR);
         setFollowCursorPan(mNativeContext, p.zoomFollowsCursor.get());
         hardwareKbdScancodesWorkaround = p.hardwareKbdScancodesWorkaround.get();
+        bellBehaviour = p.bellBehaviour.get();
+        setBellEnabled(mNativeContext, !"off".equals(bellBehaviour));
         clipboardSyncEnabled = p.clipboardEnable.get();
         setClipboardSyncEnabled(mNativeContext, clipboardSyncEnabled, clipboardSyncEnabled);
         activity.mInputHandler.refreshInputDevices();
@@ -892,10 +910,104 @@ public class LorieView extends FrameLayout implements InputStub {
         }, 10);
     }
 
+    /**
+     * X11 bell (XBell/XKB), forwarded from the X server over the native connection.
+     * It is called from native code, not from Java.
+     * @noinspection unused
+     */
+    @Keep void ringBell() {
+        if ("off".equals(bellBehaviour))
+            return;
+
+        long now = SystemClock.uptimeMillis();
+        if (now - lastBellUptimeMs < BELL_MIN_INTERVAL_MS)
+            return;
+        lastBellUptimeMs = now;
+
+        if (!"beep".equals(bellBehaviour)) {
+            try {
+                Vibrator vibrator = getDefaultVibrator(getContext());
+                if (vibrator != null && vibrator.hasVibrator()) {
+                    vibrateBell(vibrator);
+                    return;
+                }
+            } catch (RuntimeException e) {
+                Log.w("LorieView", "Failed to vibrate for bell", e);
+            }
+        }
+
+        playBellTone();
+    }
+
+    @Nullable
+    private static Vibrator getDefaultVibrator(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager manager = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            return manager != null ? manager.getDefaultVibrator() : null;
+        }
+        return getLegacyVibrator(context);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Vibrator getLegacyVibrator(Context context) {
+        return (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+    }
+
+    private static void vibrateBell(Vibrator vibrator) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(
+                    VibrationEffect.createWaveform(BELL_PATTERN, -1),
+                    new VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_NOTIFICATION).build());
+            return;
+        }
+        AudioAttributes attributes = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrateBellWithAudioAttributes(vibrator, VibrationEffect.createWaveform(BELL_PATTERN, -1), attributes);
+        } else {
+            vibrateBellLegacy(vibrator, attributes);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void vibrateBellWithAudioAttributes(Vibrator vibrator, VibrationEffect effect, AudioAttributes attributes) {
+        vibrator.vibrate(effect, attributes);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void vibrateBellLegacy(Vibrator vibrator, AudioAttributes attributes) {
+        vibrator.vibrate(BELL_PATTERN, -1, attributes);
+    }
+
+    private void playBellTone() {
+        releaseBellTone();
+        try {
+            ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, ToneGenerator.MAX_VOLUME);
+            activeBellTone = tone;
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 150);
+            postDelayed(releaseBellToneRunnable, 200);
+        } catch (RuntimeException e) {
+            releaseBellTone();
+            Log.w("LorieView", "Failed to play bell tone", e);
+        }
+    }
+
+    private void releaseBellTone() {
+        removeCallbacks(releaseBellToneRunnable);
+        ToneGenerator tone = activeBellTone;
+        activeBellTone = null;
+        if (tone != null) {
+            tone.release();
+        }
+    }
+
     @FastNative private native long nativeInit();
     @FastNative private native void nativeDestroy(long ptr);
     @FastNative private native void setFiltering(long ptr, int filtering);
     @FastNative private native void setClipboardSyncEnabled(long ptr, boolean enabled, boolean ignored);
+    @FastNative private native void setBellEnabled(long ptr, boolean enabled);
     @FastNative private native void sendClipboardAnnounce(long ptr);
     private native void sendClipboardEvent(long ptr, byte[] text);
     @FastNative private native void sendWindowChange(long ptr, int width, int height, int framerate, String name);

@@ -168,4 +168,14 @@
         <item>floating</item>
         <item>off</item>
     </string-array>
+    <string-array name="bellBehaviourEntries">
+        <item>Off</item>
+        <item>Vibrate</item>
+        <item>Beep</item>
+    </string-array>
+    <string-array name="bellBehaviourValues">
+        <item>off</item>
+        <item>vibrate</item>
+        <item>beep</item>
+    </string-array>
 </resources>

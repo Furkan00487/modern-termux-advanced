@@ -43,6 +43,8 @@ static struct {
     jfieldID lastServerHeartbeat;
 } MainActivity = {nullptr};
 
+static jmethodID lorieViewRingBell = nullptr;
+
 static struct {
     jclass self;
     jmethodID forName;
@@ -72,6 +74,7 @@ struct LorieViewResources {
     jobject activity = nullptr; // global ref to the owning MainActivity
     volatile int connFd = -1;
     bool destroyed = true;
+    bool bellEnabled = false;
 
     LorieViewResources(JNIEnv* callerEnv, jobject view);
     ~LorieViewResources();
@@ -163,6 +166,7 @@ static jlong nativeInit(JNIEnv *env, jobject thiz) {
         MainActivity.setRendererViewport = FindMethodOrDie(env, viewClass, "setRendererViewport", "(IIIIFFFF)V", JNI_FALSE);
         MainActivity.setAppSleepInhibited = FindMethodOrDie(env, viewClass, "setAppSleepInhibited", "(Z)V", JNI_FALSE);
         MainActivity.onX11ScreenSaverReset = FindMethodOrDie(env, viewClass, "onX11ScreenSaverReset", "()V", JNI_FALSE);
+        lorieViewRingBell = FindMethodOrDie(env, viewClass, "ringBell", "()V", JNI_FALSE);
         env->DeleteLocalRef(viewClass);
     }
 
@@ -325,6 +329,10 @@ int LorieViewResources::xcallback(int fd, int events) {
                     env->CallVoidMethod(thiz, MainActivity.onX11ScreenSaverReset);
                     break;
                 }
+                case EVENT_RING_BELL: {
+                    env->CallVoidMethod(thiz, lorieViewRingBell);
+                    break;
+                }
             }
         }
 
@@ -347,6 +355,7 @@ void LorieViewResources::connect(jint fd) {
     if ((connFd = fd) != -1) {
         ALooper_addFd(ALooper_forThread(), fd, 0, ALOOPER_EVENT_INPUT | ALOOPER_EVENT_ERROR | ALOOPER_EVENT_HANGUP,
                       +[](int fd, int events, void* data) -> int { return ((LorieViewResources*) data)->xcallback(fd, events); }, this);
+        sendEvent(this, .bellEnable = { .t = EVENT_BELL_ENABLE, .enable = bellEnabled });
 
         log(DEBUG, "XCB connection is successfull");
     }
@@ -525,6 +534,12 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, __unused void *reserved) {
             {"setClipboardSyncEnabled", "(JZZ)V", (void *) +[](__unused JNIEnv* env, __unused jobject cls, jlong ptr, jboolean enable, __unused jboolean ignored) {
                 auto* r = (LorieViewResources*) ptr;
                 sendEvent(r, .clipboardEnable = { .t = EVENT_CLIPBOARD_ENABLE, .enable = enable });
+            }},
+            {"setBellEnabled", "(JZ)V", (void *) +[](__unused JNIEnv* env, __unused jobject cls, jlong ptr, jboolean enable) {
+                auto* r = (LorieViewResources*) ptr;
+                if (!r || r->destroyed) return;
+                r->bellEnabled = enable;
+                sendEvent(r, .bellEnable = { .t = EVENT_BELL_ENABLE, .enable = enable });
             }},
             {"sendClipboardAnnounce", "(J)V", (void *) +[](__unused JNIEnv *env, __unused jobject thiz, jlong ptr) {
                 auto* r = (LorieViewResources*) ptr;

@@ -125,6 +125,8 @@ typedef enum {
     EVENT_HEARTBEAT,
     EVENT_SCREENSAVER_STATE,
     EVENT_SCREENSAVER_RESET,
+    EVENT_RING_BELL,
+    EVENT_BELL_ENABLE,
 } eventType;
 
 typedef union {
@@ -184,6 +186,10 @@ typedef union {
         uint8_t t;
         uint8_t suspended;
     } screenSaverState;
+    struct {
+        uint8_t t;
+        uint8_t enable;
+    } bellEnable;
 } lorieEvent;
 
 typedef struct { int16_t x1, y1, x2, y2; } LorieGpuCopyRect;

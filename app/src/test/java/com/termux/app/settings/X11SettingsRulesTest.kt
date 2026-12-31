@@ -102,6 +102,21 @@ class X11SettingsRulesTest {
     }
 
     @Test
+    fun bellBehaviourDefaultsToOffAndUpdatesChoiceLabel() {
+        val repo = X11SettingsRepository(context)
+        assertEquals("off", repo.state.value.bellBehaviour)
+        assertEquals("Off", repo.state.value.labelForChoice("bellBehaviour", "off"))
+
+        repo.setListOrString("bellBehaviour", "vibrate")
+        assertEquals("vibrate", repo.state.value.bellBehaviour)
+        assertEquals("Vibrate", repo.state.value.labelForChoice("bellBehaviour", "vibrate"))
+
+        repo.setListOrString("bellBehaviour", "beep")
+        assertEquals("beep", repo.state.value.bellBehaviour)
+        assertEquals("Beep", repo.state.value.labelForChoice("bellBehaviour", "beep"))
+    }
+
+    @Test
     fun screenIdleTimeoutConflictDetection() {
         assertFalse(X11SettingsRules.hasScreenIdleTimeoutConflict("never", 600_000L))
         assertFalse(X11SettingsRules.hasScreenIdleTimeoutConflict("system", 600_000L))

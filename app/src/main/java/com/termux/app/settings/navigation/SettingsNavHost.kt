@@ -444,6 +444,7 @@ fun SettingsNavHost(
                         showBackButton = backStack.size > 1,
                         onBack = ::handleBack,
                         onSetBoolean = x11Repo::setBoolean,
+                        onSetList = x11Repo::setListOrString,
                         onRequestNotificationPermission = ::requestNotifications,
                         onOpenUserActions = { backStack.pushChildDetail(SettingsRoute.X11UserActions) },
                     )

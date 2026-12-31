@@ -116,6 +116,7 @@ data class X11SettingsUiState(
 
     // Other
     val clipboardEnable: Boolean = true,
+    val bellBehaviour: String = "off",
     val storeSecondaryDisplayPreferencesSeparately: Boolean = false,
 
     // EkBar
@@ -302,6 +303,7 @@ class X11SettingsRepository(
             pauseKeyInterceptingWithEsc = prefs.pauseKeyInterceptingWithEsc.get(),
             enforceCharBasedInput = prefs.enforceCharBasedInput.get(),
             clipboardEnable = prefs.clipboardEnable.get(),
+            bellBehaviour = prefs.bellBehaviour.get(),
             storeSecondaryDisplayPreferencesSeparately = prefs.storeSecondaryDisplayPreferencesSeparately.get(),
             adjustHeightForEK = prefs.adjustHeightForEK.get(),
             hideEKBarWithoutIme = prefs.hideEKBarWithoutIme.get(),

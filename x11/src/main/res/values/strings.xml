@@ -104,6 +104,8 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="lorie_pref_enforceCharBasedInput_summary">Disables word suggestions, predictive text, and CJK input</string>
 
     <string name="lorie_pref_clipboardEnable">Clipboard sharing</string>
+    <string name="lorie_pref_bellBehaviour">X11 bell</string>
+    <string name="lorie_pref_bellBehaviour_summary">Action for X11 bell requests (vibrate falls back to beep)</string>
     <string name="lorie_pref_requestNotificationPermission">Request notification permission</string>
     <string name="lorie_pref_xrMode">Meta Oculus XR mode</string>
     <string name="lorie_pref_configureResponseToUserActions">Configure response to user actions</string>
