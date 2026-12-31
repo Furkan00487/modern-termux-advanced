@@ -9,9 +9,7 @@
 
 ---
 
-**Modern Termux** is an enhanced fork of the [Termux](https://github.com/termux/termux-app) Android terminal emulator and Linux environment. It ships with built-in X11 graphical support, event-driven lifecycle management for zero idle CPU drain, dedicated drawer navigation shortcuts, out-of-the-box audio and microphone support, and signed production release builds.
-
-**X11 Draggable Floating Keyboard Button:** Switch **Additional keyboard mode** (`additionalKbdMode`) to **Floating keyboard button only** to hide the extra-keys bar, toggle the soft keyboard with one tap, and drag the button anywhere inside the visible frame (position is saved proportionally across orientation and resolution changes).
+**Modern Termux** is a fork of the [Termux](https://github.com/termux/termux-app) Android terminal emulator and Linux environment. It ships with integrated X11 graphical support, event-driven lifecycle management, drawer navigation shortcuts, audio and microphone support, and signed release builds.
 
 > This project is a fork of [termux/termux-app](https://github.com/termux/termux-app). The terminal emulation engine, Linux shell environment, and package repository ecosystem originate from the upstream Termux project and its contributors.
 
@@ -40,30 +38,32 @@
 
 | Capability / Feature | Upstream Termux | Modern Termux |
 | :--- | :--- | :--- |
-| **X11 Graphical Support** | Requires installing a separate third-party Termux:X11 APK | **Fully integrated `:x11` engine** inside the same app |
-| **Status Bar Icon** | Static terminal icon (`>_`) | **Dynamic status icon**: Automatically switches to `X_` in graphical mode and returns to `>_` |
-| **Battery & CPU Efficiency** | Wakes CPU every 200 ms via `serverWatchdog` loop | **Event-driven**: Watchdog loop eliminated; 0% background overhead |
-| **X11 Navigation & Config** | Manual switching, separate app preference menu | **Drawer quick-switch button** + **Long-press** for instant settings |
-| **X11 Virtual Keyboard** | Extra-keys bar is only On/Off | **3-mode control (`On` / `Floating keyboard button only` / `Off`)** with a draggable position-saving button |
-| **Keyboard Layouts (XKB)** | Requires external repository setup or manual packaging | **Bundled XKB archive (`xkb.zip`)** auto-extracted on launch |
-| **Microphone & Audio** | Manual permission debugging, external script hunting | **Native `RECORD_AUDIO` permission** + `termux-setup-microphone` |
-| **UI Theme & Accent** | Default dark grey/black scheme | **Neon Cyan (`#00E5FF`)** accent theme and custom modern icons |
-| **Release Signing** | Often distributed as unsigned or public test keys | **Signed in GitHub Actions** with dedicated private release key (v2, v3 & v3.2) |
-| **Welcome Banner (MOTD)** | English default | **Modern Turkish MOTD** synchronized on app upgrade |
+| **X11 Graphical Support** | Requires installing a separate third-party Termux:X11 APK | Integrated `:x11` engine inside the same app |
+| **Status Bar Icon** | Static terminal icon (`>_`) | Dynamic status icon: switches to `X_` in graphical mode and returns to `>_` |
+| **Battery & CPU Efficiency** | Wakes CPU every 200 ms via `serverWatchdog` loop | Event-driven: polling loop removed; updates follow activity resume/pause |
+| **X11 Navigation & Config** | Manual switching, separate app preference menu | Drawer quick-switch button + long-press for settings |
+| **X11 Virtual Keyboard** | Extra-keys bar is only On/Off | 3-mode control (`On` / `Floating keyboard button only` / `Off`) with a draggable position-saving button |
+| **Keyboard Layouts (XKB)** | Requires external repository setup or manual packaging | Bundled XKB archive (`xkb.zip`) auto-extracted on launch |
+| **Microphone & Audio** | Manual permission debugging, external script hunting | `RECORD_AUDIO` permission + `termux-setup-microphone` |
+| **UI Theme & Accent** | Default dark grey/black scheme | Neon Cyan (`#00E5FF`) accent theme and custom icons |
+| **Release Signing** | GitHub releases use a public test key; F-Droid uses its own key | Signed in GitHub Actions with a private release key (v2, v3 & v3.2) |
+| **Welcome Banner (MOTD)** | English default | Turkish and English MOTD |
 
 ---
 
 ## Key Features
 
-- **Integrated X11 display server:** The complete Termux:X11 display server (`xserver 26.1.0`) is built into the application package. No companion APKs or signature mismatch headaches.
-- **Out-of-the-box GPU Hardware Acceleration:** Built-in hardware acceleration preference enabled by default, supporting X11 DRI3/Present `AHardwareBuffer` zero-copy buffer import (`ABGR8888`/`ARGB8888`, modifier `1255`) for direct Mali/Adreno Vulkan clients, vendor-aware Mesa Zink OpenGL bridging, and opt-in `-glamor` mode (disabled by default).
+- **Integrated X11 display server:** The Termux:X11 display server (`xserver 26.1.0`) is built into the application package, with no separate companion APK required.
+- **GPU hardware acceleration:** Built-in hardware acceleration preference enabled by default, supporting X11 DRI3/Present `AHardwareBuffer` zero-copy buffer import (`ABGR8888`/`ARGB8888`, modifiers `1255` and `1257`) for direct Mali/Adreno Vulkan clients, vendor-aware Mesa Zink OpenGL bridging, opt-in `-glamor` or experimental `-glamor-extra` mode (both disabled by default; mutually exclusive), and `TX11_RGBA_BACKING=1` for RGBA backing pixmaps (`0` or empty disables it).
+- **D-Bus ScreenSaver inhibit bridge:** When `DBUS_SESSION_BUS_ADDRESS` is set on the server process, `org.freedesktop.ScreenSaver` (`Inhibit`, `UnInhibit`, `SimulateUserActivity`) keeps the screen awake. Passing `-enable-gnome-inhibit` (disabled by default) also handles `org.gnome.SessionManager` (`Inhibit`, `Uninhibit`, `IsInhibited`) for suspend (`4`) and idle (`8`) flags without replacing an existing session manager.
+- **X11 bell preference (`bellBehaviour`):** Disabled by default (`off`). Set it under **X11 Preferences -> Other -> X11 bell** to `vibrate` (falls back to beep if vibration is unavailable) or `beep`.
 - **Dynamic status bar icon:** The persistent foreground notification icon dynamically reflects current activity: Neon Cyan `X_` while the X11 screen is active, and `>_` when in terminal sessions.
-- **Draggable X11 floating keyboard button & IME-linked bar:** Selecting **Floating keyboard button only** replaces the extra-keys bar with a compact circular button that toggles the soft keyboard on tap and clamps/persists its dragged position proportionally. On Android 11+, the extra-keys bar can also hide automatically when the soft keyboard is closed.
+- **Draggable X11 floating keyboard button & IME-linked bar:** Under **Additional key bar** (`additionalKbdMode`), selecting **Floating keyboard button only** replaces the extra-keys bar with a circular button that toggles the soft keyboard on tap and saves its dragged position proportionally across orientation and resolution changes. On Android 11+, the extra-keys bar can also hide automatically when the soft keyboard is closed.
 - **Terminal `scroll-lock-default` property:** Set `scroll-lock-default=true` in `~/.termux/termux.properties` (default: `false`) to start new terminal sessions with `SCROLL` lock enabled.
-- **Battery-friendly event-driven lifecycle:** The legacy 200 ms `serverWatchdog` polling thread has been completely removed. State changes hook into `onActivityResumed` and `onActivityPaused` with zero continuous CPU wakeups.
-- **Audio and microphone ready:** Includes the Android `RECORD_AUDIO` permission out of the box and bundles `termux-setup-microphone` to request runtime audio permissions instantly.
-- **Pre-bundled XKB configuration:** Keyboard layouts are packed directly in the app assets and auto-installed into `$PREFIX/share/`, eliminating `xkbcomp` missing errors.
-- **Signed single-asset releases:** Release workflows produce an authentic signed APK (`arm64-v8a`) verified with APK Signature Scheme v2, v3, and v3.2.
+- **Event-driven lifecycle:** The 200 ms `serverWatchdog` polling thread has been removed. State updates hook into `onActivityResumed` and `onActivityPaused`.
+- **Audio and microphone ready:** Includes the Android `RECORD_AUDIO` permission out of the box and bundles `termux-setup-microphone` to request runtime audio permissions.
+- **Pre-bundled XKB configuration:** Keyboard layouts are packed directly in the app assets and auto-installed into `$PREFIX/share/`, preventing `xkbcomp` missing errors.
+- **Signed single-asset releases:** Release workflows produce a signed APK (`arm64-v8a`) verified with APK Signature Scheme v2, v3, and v3.2.
 
 ---
 
@@ -172,6 +172,7 @@ The terminal navigation drawer includes dedicated controls for the graphical env
   - Software vs Hardware rendering options.
   - Soft keyboard behaviors, Android 11+ keyboard-linked hiding, and extra key bindings (with a scrollable JSON editor that fits short screens and does not wrap long lines).
   - Tapping a disabled dependent switch scrolls to and highlights the prerequisite setting.
+  - Under **Other**, configure **X11 bell** (`bellBehaviour`: `Off`, `Vibrate`, or `Beep`; default `Off`).
 
 ---
 
@@ -186,7 +187,20 @@ termux-x11 :0 [options]
 
 # Optional Glamor mode (disabled by default):
 termux-x11 :0 -glamor
+
+# Experimental Glamor triple-buffer root ring, flip guard, and shadow refresh
+# (cannot be combined with -glamor):
+TX11_RGBA_BACKING=1 termux-x11 :0 -glamor-extra
+
+# D-Bus ScreenSaver bridge (wrap with dbus-run-session so
+# DBUS_SESSION_BUS_ADDRESS reaches the server process):
+dbus-run-session -- termux-x11 :1 -xstartup xfce4-session
+
+# Opt-in org.gnome.SessionManager inhibit bridge (disabled by default):
+dbus-run-session -- termux-x11 :1 -enable-gnome-inhibit -xstartup xfce4-session
 ```
+
+Using `-xstartup "dbus-launch ..."` starts D-Bus in a child process, so its address does not reach the X11 server; wrap `termux-x11` with `dbus-run-session` instead.
 
 ### `termux-x11-preference`
 Inspect and change X11 settings directly from your terminal or shell scripts:
@@ -196,6 +210,9 @@ termux-x11-preference list
 
 # Change preferences (e.g. resolution scale, fullscreen mode):
 termux-x11-preference displayScale:100 fullscreen:true
+
+# Enable X11 bell vibration (off, vibrate, or beep):
+termux-x11-preference bellBehaviour:vibrate
 ```
 
 ### `termux-x11-env`
@@ -212,7 +229,7 @@ termux-x11-env glxgears
 Broadcasts the intent request to prompt the Android system for runtime audio recording permission (`android.permission.RECORD_AUDIO`).
 
 ### `termux-motd-refresh`
-Refreshes and displays the dynamic MOTD banner with live Battery, RAM, and Storage stats if the **Modern Termux:MOTD** companion app is installed. If the companion app is not installed, it outputs a clean, colored error guiding you to install it.
+Refreshes and displays the dynamic MOTD banner with live Battery, RAM, and Storage stats if the **Modern Termux:MOTD** companion app is installed. If it is not installed, it prints a colored error explaining how to install it.
 
 ---
 
@@ -264,35 +281,61 @@ Verified using v3.2 scheme (APK Signature Scheme v3.2): true
 
 ## Upgrading and Uninstalling
 
-- **Upgrading:** Installing a newer release over an existing Modern Termux installation upgrades the app in place and preserves all user files and packages. When `versionCode` increases, Modern Termux automatically refreshes helper scripts (`termux-x11`, `termux-setup-microphone`) and updates the MOTD banner.
+- **Upgrading:** Installing a newer release over an existing Modern Termux installation upgrades the app in place and preserves all user files and packages. When `versionCode` increases, Modern Termux displays the "Updating bootstrap packages…" dialog, refreshes helper scripts (`termux-x11`, `termux-setup-microphone`), and updates the MOTD banner.
 - **Uninstalling:** Remove Modern Termux from **Android Settings** -> **Apps** -> **Modern Termux** -> **Uninstall**. On Android 10+, system Settings offers to **keep app data** (`android:hasFragileUserData="true"`). Only check this if you plan to reinstall the same signed Modern Termux APK. Leave it unchecked when switching to differently signed Termux builds (e.g., Upstream Termux/F-Droid) or freeing storage, otherwise installation fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. To clear kept data later, either reinstall the same signed Modern Termux APK and uninstall it without checking the box, or run `adb uninstall com.termux`.
 
 ---
 
 ## Building from Source
 
+You do not need the CI signing secrets to build locally.
+
+### Prerequisites
+
+- **Git**
+- **JDK 17** (CI uses Temurin 17; the v3.2 signing step separately uses JDK 25 and `build-tools;37.*`)
+- **Android SDK** with `compileSdk` `37` (minor `2`), **NDK `29.0.14206865`**, and **CMake `3.22+`**
+- Set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) in your environment, or add `sdk.dir=/path/to/Android/Sdk` to `local.properties` in the repository root
+
+### Steps
+
 ```bash
-# Clone the repository with its submodules
+# Clone the repository with its native X11 submodules
 git clone --recurse-submodules https://github.com/Furkan00487/modern-termux-advanced.git
 cd modern-termux-advanced
+
+# If you cloned without --recurse-submodules, fetch them now:
+git submodule update --init --recursive
 
 # Run unit tests
 ./gradlew testDebugUnitTest
 
-# Build release APK
+# Build a debug APK (signed automatically with your local debug key)
+./gradlew downloadBootstraps assembleDebug
+
+# Build a release APK
 ./gradlew downloadBootstraps assembleRelease
 ```
 
-Native X11 modules are linked as submodules, so clone with `--recurse-submodules`. Release signing in CI uses `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYSTORE_ALIAS`, `V32_KEYSTORE_BASE64`, `V32_KEYSTORE_PASSWORD`, `LINEAGE_CLASSICAL_BASE64`, and `LINEAGE_PQC_BASE64` secrets (for v2, v3, and v3.2 hybrid PQC signing). In local environments without these variables, `assembleRelease` produces an unsigned APK.
+### Build Outputs and Signing
+
+- **Debug APK:** `app/build/outputs/apk/debug/` (installable directly for testing)
+- **Release APK:** `app/build/outputs/apk/release/`
+- Release signing in CI uses `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYSTORE_ALIAS`, `V32_KEYSTORE_BASE64`, `V32_KEYSTORE_PASSWORD`, `LINEAGE_CLASSICAL_BASE64`, and `LINEAGE_PQC_BASE64` secrets (for v2, v3, and v3.2 hybrid PQC signing).
+- Without those variables locally, `assembleRelease` produces an unsigned APK. Sign it with your own keystore before installing:
+  ```bash
+  apksigner sign --ks /path/to/your.jks --out app-signed.apk app/build/outputs/apk/release/<unsigned>.apk
+  ```
+- A locally signed APK cannot upgrade an official release in place because the signing key differs.
 
 ---
 
 ## Debugging
 
-Modern Termux includes a localized Turkish UI by default. To capture diagnostic logs for troubleshooting:
+Modern Termux follows your device language by default (System default, Turkish, or English can be chosen in Settings). To capture diagnostic logs for troubleshooting:
 
 1. **Open Settings:**
-   - Swipe from the left edge of the terminal and tap the gear icon ⚙️ (**Ayarlar**), or
+   - Swipe from the left edge of the terminal and tap the gear icon (**Ayarlar** / **Settings**), or
    - Long-press anywhere on the terminal window and choose **Ayarlar** (**Settings**).
 2. **Access Log Level:**
    - Tap **Modern Termux**.
@@ -300,7 +343,7 @@ Modern Termux includes a localized Turkish UI by default. To capture diagnostic 
    - Under **Günlük Kaydı (Logging)**, tap **Günlük Düzeyi** (**Log Level**).
 3. **Select Verbosity:**
    - Select **Ayrıntılı (Verbose)** or **Hata Ayıklama (Debug)**.
-   - Always revert back to **Normal** after testing to avoid performance overhead.
+   - Revert back to **Normal** after testing to avoid excessive logging and battery overhead.
 
 View logs from within Termux:
 ```bash

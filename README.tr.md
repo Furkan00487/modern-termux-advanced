@@ -9,9 +9,7 @@
 
 ---
 
-**Modern Termux**, [Termux](https://github.com/termux/termux-app) Android terminal emülatörü ve Linux ortamının gelişmiş bir çatalıdır (fork). Dahili X11 grafik desteği, sıfır boşta CPU tüketimi sağlayan olay güdümlü yaşam döngüsü, çekmecede özel X11 kısayolları, kullanıma hazır ses ve mikrofon altyapısı ve resmi imzalı kararlı sürüm paketleriyle birlikte gelir.
-
-**X11 Sürüklenebilen Yüzen Klavye Butonu:** **Ek tuş çubuğu modu** (`additionalKbdMode`) ayarını **Sadece yüzen klavye butonu** olarak seçerek ek tuş çubuğunu gizleyebilir, tek dokunuşla ekran klavyesini açıp kapatabilir ve butonu görünür alan içinde istediğiniz yere sürükleyebilirsiniz (konumu yön ve çözünürlük değişimlerinde oransal olarak korunur).
+**Modern Termux**, [Termux](https://github.com/termux/termux-app) Android terminal emülatörü ve Linux ortamının bir çatalıdır (fork). Dahili X11 grafik desteği, olay güdümlü yaşam döngüsü, çekmecede X11 kısayolları, ses ve mikrofon altyapısı ve imzalı sürüm paketleriyle gelir.
 
 > Bu proje, [termux/termux-app](https://github.com/termux/termux-app) projesinin bir çatalıdır. Terminal emülasyon motoru, Linux kabuk ortamı ve paket ekosistemi orijinal upstream Termux projesine ve katkıda bulunanlarına aittir.
 
@@ -38,38 +36,40 @@
 
 ## Neden Modern Termux?
 
-| Yetenek / Özellik | Standart Termux | Modern Termux |
+| Yetenek / Özellik | Upstream Termux | Modern Termux |
 | :--- | :--- | :--- |
-| **X11 Grafik Desteği** | Ayrı bir Termux:X11 APK'sı kurmayı gerektirir | **Tek uygulamada dahili `:x11` motoru** |
-| **Durum Çubuğu İkonu** | Sabit terminal ikonu (`>_`) | **Dinamik ikon**: Grafik ekrandayken otomatik `X_` olur, terminalde `>_` simgesine döner |
-| **Pil ve İşlemci Verimliliği** | 200 ms aralıklı `serverWatchdog` döngüsüyle işlemciyi sürekli uyandırır | **Olay güdümlü (Event-driven)**: Watchdog kaldırıldı, %0 arka plan yükü |
-| **X11 Yönetimi ve Ayarlar** | Manuel geçiş, ayrı uygulama ayar menüsü | **Çekmecede tek tıkla geçiş** + **Uzun basarak anında ayarlar** |
-| **X11 Sanal Klavye** | Ek tuş çubuğu yalnızca Açık/Kapalı | **3 modlu kontrol (`Açık` / `Sadece yüzen klavye butonu` / `Kapalı`)** ve konumu korunan sürüklenebilen buton |
-| **Klavye Düzenleri (XKB)** | Harici paket kurulumu veya manuel ayar gerektirir | **Dahili XKB arşivi (`xkb.zip`)** ilk açılışta otomatik kurulur |
-| **Mikrofon ve Ses** | İzin sorunları, harici script arayışı | **Doğrudan `RECORD_AUDIO` izni** + `termux-setup-microphone` scripti |
-| **Görsel Tema ve Vurgu** | Standart koyu gri/siyah tema | **Neon Camgöbeği (`#00E5FF`)** modern tema ve simgeler |
-| **Paket İmzası** | Genellikle imzasız veya genel test anahtarlarıyla sunulur | **GitHub Actions üzerinde** özel Release Keystore ile imzalı (v2, v3 & v3.2) |
-| **Açılış Mesajı (MOTD)** | Standart İngilizce metin | **Modern Türkçe MOTD**, her sürüm yükseltmesinde otomatik eşitlenir |
+| **X11 Grafik Desteği** | Ayrı bir Termux:X11 APK'sı kurmayı gerektirir | Tek uygulamada dahili `:x11` motoru |
+| **Durum Çubuğu İkonu** | Sabit terminal ikonu (`>_`) | Dinamik ikon: grafik ekrandayken `X_`, terminalde `>_` simgesine döner |
+| **Pil ve İşlemci Verimliliği** | 200 ms aralıklı `serverWatchdog` döngüsüyle işlemciyi uyandırır | Olay güdümlü: yoklama döngüsü kaldırıldı; güncellemeler etkinlik yaşam döngüsünü izler |
+| **X11 Yönetimi ve Ayarlar** | Manuel geçiş, ayrı uygulama ayar menüsü | Çekmecede geçiş butonu + uzun basarak ayarlar |
+| **X11 Sanal Klavye** | Ek tuş çubuğu yalnızca Açık/Kapalı | 3 modlu kontrol (`Açık` / `Sadece yüzen klavye butonu` / `Kapalı`) ve konumu korunan sürüklenebilen buton |
+| **Klavye Düzenleri (XKB)** | Harici paket kurulumu veya manuel ayar gerektirir | Dahili XKB arşivi (`xkb.zip`) ilk açılışta otomatik kurulur |
+| **Mikrofon ve Ses** | İzin sorunları, harici script arayışı | `RECORD_AUDIO` izni + `termux-setup-microphone` scripti |
+| **Görsel Tema ve Vurgu** | Standart koyu gri/siyah tema | Neon Camgöbeği (`#00E5FF`) tema ve özel simgeler |
+| **Paket İmzası** | GitHub sürümleri herkese açık test anahtarıyla, F-Droid kendi anahtarıyla imzalanır | GitHub Actions üzerinde özel Release Keystore ile imzalı (v2, v3 & v3.2) |
+| **Açılış Mesajı (MOTD)** | Standart İngilizce metin | Türkçe ve İngilizce MOTD |
 
 ---
 
 ## Temel Özellikler
 
-- **Dahili X11 Ekran Sunucusu:** Termux:X11 motoru (`xserver 26.1.0`) doğrudan uygulamanın içerisine gömülmüştür. Yan uygulama kurma, izin karmaşası veya imza uyuşmazlığı yaşanmaz.
-- **Dahili GPU Donanım Hızlandırma Desteği:** X11 Tercihlerinde varsayılan olarak açık gelen GPU desteği ile X11 DRI3/Present `AHardwareBuffer` (`ABGR8888`/`ARGB8888`, modifier `1255`) sıfır-kopya tampon aktarımı, donanıma uyumlu Mesa Zink OpenGL köprüsü ve isteğe bağlı `-glamor` modu (varsayılanı kapalı) sunulur.
+- **Dahili X11 Ekran Sunucusu:** Termux:X11 motoru (`xserver 26.1.0`) doğrudan uygulama paketine gömülüdür; ayrı bir yan APK gerekmez.
+- **GPU Donanım Hızlandırma Desteği:** X11 Tercihlerinde varsayılan olarak açık gelen GPU desteği ile X11 DRI3/Present `AHardwareBuffer` (`ABGR8888`/`ARGB8888`, modifier `1255` ve `1257`) sıfır-kopya tampon aktarımı, donanıma uyumlu Mesa Zink OpenGL köprüsü, isteğe bağlı `-glamor` veya deneysel `-glamor-extra` modu (ikisi de varsayılan kapalı, birlikte kullanılmaz) ve RGBA backing pixmap için `TX11_RGBA_BACKING=1` (`0` veya boşken kapalı) sunulur.
+- **D-Bus ScreenSaver inhibit köprüsü:** Sunucu sürecinde `DBUS_SESSION_BUS_ADDRESS` tanımlıysa `org.freedesktop.ScreenSaver` (`Inhibit`, `UnInhibit`, `SimulateUserActivity`) istekleri ekranı açık tutar. Varsayılan kapalı `-enable-gnome-inhibit` bayrağı verildiğinde, mevcut bir oturum yöneticisinin yerine geçmeden `org.gnome.SessionManager` (`Inhibit`, `Uninhibit`, `IsInhibited`) için `suspend` (`4`) ve `idle` (`8`) bayrakları da desteklenir.
+- **X11 zili ayarı (`bellBehaviour`):** Varsayılanı kapalıdır (`off`). **X11 Tercihleri -> Diğer -> X11 zili** altından `Titreşim` (`vibrate`, titreşim yoksa sese düşer) veya `Ses` (`beep`) seçilebilir.
 - **Dinamik Bildirim Çubuğu Simgesi:** Kalıcı servis bildirimi mevcut çalışma alanınızı gösterir: X11 ekranı aktifken Neon Cyan `X_`, terminal oturumlarında ise Neon Cyan `>_` simgesi görüntülenir.
-- **Sürüklenebilen X11 yüzen klavye butonu ve klavyeye bağlı gizleme:** **Sadece yüzen klavye butonu** modu seçildiğinde ek tuş çubuğu gizlenir; tek dokunuşla sistem klavyesini açıp kapatan ve sürüklendiği konumu oransal olarak hatırlayan kompakt bir buton görünür. Android 11+ cihazlarda ek tuş çubuğu klavye kapalıyken otomatik gizlenecek şekilde ayarlanabilir.
+- **Sürüklenebilen X11 yüzen klavye butonu ve klavyeye bağlı gizleme:** **Ek tuş çubuğu** (`additionalKbdMode`) ayarında **Sadece yüzen klavye butonu** seçildiğinde ek tuş çubuğu gizlenir; tek dokunuşla sistem klavyesini açıp kapatan ve sürüklendiği konumu yön/çözünürlük değişimlerinde oransal olarak koruyan bir buton görünür. Android 11+ cihazlarda ek tuş çubuğu klavye kapalıyken otomatik gizlenecek şekilde ayarlanabilir.
 - **Terminal `scroll-lock-default` ayarı:** `~/.termux/termux.properties` içinde `scroll-lock-default=true` (varsayılan: `false`) ayarlanarak yeni terminal oturumlarının `SCROLL` kilidi açık başlaması sağlanabilir.
-- **Pil Dostu Olay Güdümlü Yaşam Döngüsü:** Termux:X11'deki işlemciyi yoran 200 milisaniyelik `serverWatchdog` yoklama döngüsü tamamen kaldırılmıştır. `onActivityResumed` ve `onActivityPaused` yaşam döngüsüyle sıfır ek yükle çalışır.
-- **Kullanıma Hazır Ses ve Mikrofon:** Uygulama `RECORD_AUDIO` iznine sahiptir; ses kaydı ve çalma işlemleri için `termux-setup-microphone` komutu dahili olarak sunulur.
+- **Olay güdümlü yaşam döngüsü:** Termux:X11'deki 200 milisaniyelik `serverWatchdog` yoklama döngüsü kaldırılmıştır. Durum güncellemeleri `onActivityResumed` ve `onActivityPaused` yaşam döngüsünü izler.
+- **Ses ve mikrofon desteği:** Uygulama `RECORD_AUDIO` iznine sahiptir; ses kaydı ve çalma işlemleri için `termux-setup-microphone` komutu dahili olarak sunulur.
 - **Önceden Paketlenmiş XKB Klavye Yapılandırması:** X11 klavye haritaları doğrudan varlıklar (assets) içerisine gömülmüştür ve `$PREFIX/share/` altına otomatik açılır.
-- **İmzalı ve Güvenli Tekil Sürümler:** Her sürüm GitHub Actions üzerinde arm64-v8a mimarisine özel olarak derlenir ve v2, v3 ve v3.2 imza şemalarıyla doğrulanır.
+- **İmzalı tekil sürümler:** Her sürüm GitHub Actions üzerinde `arm64-v8a` mimarisi için derlenir ve v2, v3 ve v3.2 imza şemalarıyla doğrulanır.
 
 ---
 
 ## Hızlı Başlangıç: X11 Grafik Masaüstü
 
-Modern Termux ile XFCE4 gibi tam donanımlı Linux masaüstü ortamlarını doğrudan çalıştırabilirsiniz.
+Modern Termux ile XFCE4 gibi Linux masaüstü ortamlarını doğrudan çalıştırabilirsiniz.
 
 ### 1. Masaüstü Ortamını Kurun
 
@@ -172,6 +172,7 @@ Terminalin sol gezinme çekmecesi X11 ortamı için özel kontroller içerir:
   - Yazılımsal ve Donanımsal işleme (Renderer) seçeneklerini,
   - Sanal klavye davranışlarını, Android 11+ klavyeye bağlı gizleme ayarını ve ek tuş çubuğu düzenini (kısa ekran/klavye yüksekliğine uyum sağlayan ve uzun satırları kırmadan kaydırılan JSON penceresiyle) yapılandırabilirsiniz.
   - Devre dışı bağımlı ayarlara dokunduğunuzda ilgili önkoşul ayarına kaydırılır ve o kontrol vurgulanır.
+  - **Diğer** bölümünden **X11 zili** (`bellBehaviour`: `Kapalı`, `Titreşim` veya `Ses`; varsayılan `Kapalı`) ayarlanabilir.
 
 ---
 
@@ -186,7 +187,20 @@ termux-x11 :0 [seçenekler]
 
 # İsteğe bağlı Glamor modu (varsayılanı kapalı):
 termux-x11 :0 -glamor
+
+# Deneysel Glamor üçlü tampon (root ring), flip guard ve shadow refresh
+# (-glamor ile birlikte kullanılmaz):
+TX11_RGBA_BACKING=1 termux-x11 :0 -glamor-extra
+
+# D-Bus ScreenSaver köprüsü (DBUS_SESSION_BUS_ADDRESS'in sunucuya ulaşması için
+# termux-x11'i dbus-run-session içinde başlatın):
+dbus-run-session -- termux-x11 :1 -xstartup xfce4-session
+
+# İsteğe bağlı org.gnome.SessionManager inhibit köprüsü (varsayılanı kapalı):
+dbus-run-session -- termux-x11 :1 -enable-gnome-inhibit -xstartup xfce4-session
 ```
+
+`-xstartup "dbus-launch ..."` D-Bus'ı alt süreçte başlattığı için adres X11 sunucusuna ulaşmaz; bunun yerine `termux-x11` komutunu `dbus-run-session` ile sarmalayın.
 
 ### `termux-x11-preference`
 X11 ayarlarını doğrudan terminalden veya scriptler içerisinden okumanızı ve değiştirmenizi sağlar:
@@ -196,6 +210,9 @@ termux-x11-preference list
 
 # Ayarları güncelleyin (örn. ölçekleme ve tam ekran):
 termux-x11-preference displayScale:100 fullscreen:true
+
+# X11 zili için titreşimi açın (off, vibrate veya beep):
+termux-x11-preference bellBehaviour:vibrate
 ```
 
 ### `termux-x11-env`
@@ -212,7 +229,7 @@ termux-x11-env glxgears
 Android sistemine yayın (broadcast) göndererek mikrofon izni isteme iletişim kutusunu tetikler (`android.permission.RECORD_AUDIO`).
 
 ### `termux-motd-refresh`
-**Modern Termux:MOTD** eklentisi kuruluysa anlık Pil, RAM, Depolama ve Çalışma Süresi bilgilerini içeren dinamik karşılama ekranını yeniler ve basar. Eklenti kurulu değilse kırmızı renkli açıklayıcı bir uyarı verir.
+**Modern Termux:MOTD** eklentisi kuruluysa anlık Pil, RAM, Depolama ve Çalışma Süresi bilgilerini içeren dinamik karşılama ekranını yeniler ve basar. Eklenti kurulu değilse kırmızı ve sarı renkli bir hata mesajıyla eklentinin kurulmasını ister.
 
 ---
 
@@ -266,34 +283,60 @@ Verified using v3.2 scheme (APK Signature Scheme v3.2): true
 ## Sürüm Yükseltme ve Kaldırma
 
 - **Sürüm Yükseltme:** Yeni bir Modern Termux APK'sını eskisinin üzerine kurduğunuzda verileriniz ve kurulu paketleriniz korunur. `versionCode` arttığında uygulama otomatik olarak "Başlangıç paketleri güncelleniyor…" diyaloğunu açar, MOTD'yi ve dahili scriptleri yeniler.
-- **Kaldırma:** Cihazınızda **Ayarlar** -> **Uygulamalar** -> **Modern Termux** yolunu izleyerek uygulamayı kaldırabilirsiniz. Android 10+ cihazlarda sistem Ayarları'ndan kaldırırken **uygulama verilerini koru** seçeneği çıkar (`android:hasFragileUserData="true"`). Bunu yalnızca aynı imzalı Modern Termux APK'sını yeniden kuracaksanız işaretleyin, farklı imzalı bir Termux sürümüne (ör. Upstream Termux/F-Droid) geçerken veya depolamayı boşaltırken işaretlemeyin, aksi halde yeni kurulum `INSTALL_FAILED_UPDATE_INCOMPATIBLE` hatası verir. Korunan verileri sonradan temizlemek için aynı imzalı Modern Termux APK'sını tekrar kurup kutucuğu işaretlemeden kaldırabilir ya da `adb uninstall com.termux` komutunu çalıştırabilirsiniz.
+- **Kaldırma:** Cihazınızda **Ayarlar** -> **Uygulamalar** -> **Modern Termux** yolunu izleyerek uygulamayı kaldırabilirsiniz. Android 10+ cihazlarda sistem Ayarları'ndan kaldırırken **uygulama verilerini koru** seçeneği çıkar (`android:hasFragileUserData="true"`). Bunu yalnızca aynı imzalı Modern Termux APK'sını yeniden kuracaksanız işaretleyin. Farklı imzalı bir Termux sürümüne (ör. Upstream Termux/F-Droid) geçerken veya depolamayı boşaltırken işaretlemeyin; aksi halde yeni kurulum `INSTALL_FAILED_UPDATE_INCOMPATIBLE` hatası verir. Korunan verileri sonradan temizlemek için aynı imzalı Modern Termux APK'sını tekrar kurup kutucuğu işaretlemeden kaldırabilir ya da `adb uninstall com.termux` komutunu çalıştırabilirsiniz.
 
 ---
 
 ## Kaynaktan Derleme
 
+Yerel derleme için CI imzalama secret'larına ihtiyacınız yoktur.
+
+### Gereksinimler
+
+- **Git**
+- **JDK 17** (CI Temurin 17 kullanır; v3.2 imzalama adımı ayrıca JDK 25 ve `build-tools;37.*` kullanır)
+- **`compileSdk` `37` (minor `2`)**, **NDK `29.0.14206865`** ve **CMake `3.22+`** içeren **Android SDK**
+- Ortam değişkeni olarak `ANDROID_HOME` (veya `ANDROID_SDK_ROOT`) tanımlı olmalı ya da depo kökündeki `local.properties` dosyasında `sdk.dir=/Android/Sdk/yolu` bulunmalıdır
+
+### Adımlar
+
 ```bash
-# Alt modüllerle birlikte depoyu klonlayın
+# Yerel X11 alt modülleriyle birlikte depoyu klonlayın
 git clone --recurse-submodules https://github.com/Furkan00487/modern-termux-advanced.git
 cd modern-termux-advanced
+
+# --recurse-submodules olmadan klonladıysanız alt modülleri çekin:
+git submodule update --init --recursive
 
 # Birim testlerini çalıştırın
 ./gradlew testDebugUnitTest
 
-# Sürüm APK'sını derleyin
+# Debug APK derleyin (yerel debug anahtarıyla otomatik imzalanır)
+./gradlew downloadBootstraps assembleDebug
+
+# Sürüm (release) APK'sını derleyin
 ./gradlew downloadBootstraps assembleRelease
 ```
 
-Yerel X11 bileşenleri alt modül (submodule) olarak bağlandığından depoyu `--recurse-submodules` parametresiyle klonlayın. CI üzerindeki sürüm imzalama adımı `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYSTORE_ALIAS`, `V32_KEYSTORE_BASE64`, `V32_KEYSTORE_PASSWORD`, `LINEAGE_CLASSICAL_BASE64` ve `LINEAGE_PQC_BASE64` secret'larını kullanır (v2, v3 ve v3.2 hibrit PQC imzalama için). Yerel derlemede bu anahtarlar bulunmadığında `assembleRelease` imzasız APK üretir; bu APK'yı cihazınıza yüklemeden önce kendi anahtarınızla imzalamanız gerekir.
+### Çıktılar ve İmzalama
+
+- **Debug APK:** `app/build/outputs/apk/debug/` (test için doğrudan kurulabilir)
+- **Release APK:** `app/build/outputs/apk/release/`
+- CI üzerindeki sürüm imzalama adımı `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYSTORE_ALIAS`, `V32_KEYSTORE_BASE64`, `V32_KEYSTORE_PASSWORD`, `LINEAGE_CLASSICAL_BASE64` ve `LINEAGE_PQC_BASE64` secret'larını kullanır (v2, v3 ve v3.2 hibrit PQC imzalama için).
+- Yerel derlemede bu değişkenler yoksa `assembleRelease` imzasız APK üretir. Kurmadan önce kendi anahtarınızla imzalayın:
+  ```bash
+  apksigner sign --ks /anahtar/yolu.jks --out app-signed.apk app/build/outputs/apk/release/<imzasiz>.apk
+  ```
+- İmza anahtarı farklı olduğu için yerel derlenmiş APK, resmi sürümün üzerine güncelleme olarak kurulamaz.
 
 ---
 
 ## Hata Ayıklama (Debugging)
 
-Modern Termux varsayılan olarak Türkçe arayüz kullanır. Sorun giderme günlüklerini toplamak için:
+Modern Termux varsayılan olarak cihaz dilini takip eder (Ayarlar'dan Sistem varsayılanı, Türkçe veya İngilizce seçilebilir). Sorun giderme günlüklerini toplamak için:
 
 1. **Ayarları Açın:**
-   - Ekranı sol kenardan kaydırıp dişli simgesine ⚙️ (**Ayarlar**) dokunun, ya da
+   - Ekranı sol kenardan kaydırıp dişli simgesine (**Ayarlar**) dokunun, ya da
    - Terminal ekranına basılı tutup **Ayarlar** seçeneğini belirleyin.
 2. **Günlük Düzeyine Gidin:**
    - **Modern Termux** başlığına dokunun.
@@ -339,7 +382,7 @@ adb logcat -s "termux:*"
 Telif Hakkı (c) 2026 Furkan00487 (değişiklikler ve özgün katkılar). Üst kaynak kodların telif hakkı [Termux](https://github.com/termux/termux-app) katkıcılarına aittir.
 
 Modern Termux, [GNU General Public License v3.0 only (`GPL-3.0-only`)](LICENSE) altında lisanslanmıştır.
-- Değişiklik bildirimleri, üst depo kaynağı ve Karşılık Gelen Kaynak (Corresponding Source — GPLv3 §5(a) & §6) detayları [`NOTICE`](NOTICE) dosyasında yer alır.
+- Değişiklik bildirimleri, üst depo kaynağı ve Karşılık Gelen Kaynak (Corresponding Source: GPLv3 §5(a) & §6) detayları [`NOTICE`](NOTICE) dosyasında yer alır.
 - [`x11/`](x11/NOTICE) modülündeki entegre X11 görüntü sunucusu [termux/termux-x11](https://github.com/termux/termux-x11) (`GPL-3.0-only`) projesinden türetilmiştir; atıf, değişiklik özeti ve üçüncü taraf bileşen bildirimleri (`lorie/shm` dahil) için [`x11/NOTICE`](x11/NOTICE) dosyasına bakınız.
 - Release APK'larının içerdiği Termux bootstrap arşivlerindeki (ve paketlendiği durumda `mksh` için) GPL lisanslı paketlerin karşılık gelen kaynak kodları, derlemede kullanılan bootstrap sürümü için [termux/termux-packages](https://github.com/termux/termux-packages) deposundan temin edilebilir (detaylar: [`NOTICE`](NOTICE)).
 - [Terminal Emulator for Android](https://github.com/jackpal/Android-Terminal-Emulator) projesinden alınan terminal emülasyon kodları Apache 2.0 lisansına tabidir (`terminal-view` ve `terminal-emulator`).
