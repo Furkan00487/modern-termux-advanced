@@ -782,7 +782,302 @@ public final class TermuxInstaller {
         String minAndroidMsg = isTurkish
             ? "Termux:X11 en az Android 7 veya daha yeni bir sürüm gerektirir."
             : "Termux:X11 requires at least Android 7 or newer.";
+        String helpText = isTurkish
+            ? "Kullanım: termux-x11 [:<ekran>] [seçenekler] [-- komut argümanlar...]\n" +
+              "\n" +
+              "Seçenekler:\n" +
+              "  :<ekran>                    X ekran numarası (ör. :0, :1)\n" +
+              "  -xstartup \"komut\"           Sunucu açıldıktan sonra komutu başlat\n" +
+              "  -- komut argümanlar...      Argümanları değiştirmeden başlat (-xstartup ile kullanılmaz)\n" +
+              "  -legacy-drawing             AHardwareBuffer olmadan eski çizim yolunu kullan\n" +
+              "  -force-bgra                 Renkleri ters çevir (RGBA->BGRA)\n" +
+              "  -disable-dri3               DRI3 desteğini kapat (lavapipe için)\n" +
+              "  -force-sysvshm              SysV shm sistem çağrılarını zorla\n" +
+              "  -check-drawing              Yalnızca kök pencere test desenini çiz\n" +
+              "  -disable-gpu-present        Present kopyalamalarını GPU'ya aktarmayı kapat, her zaman CPU yolunu kullan\n" +
+              "  -glamor, -no-glamor         Glamor (GPU 2D hızlandırma) aç/kapat (varsayılan: kapalı)\n" +
+              "  -glamor-extra               Deneysel glamor root ring, flip guard ve gölge yenileme (-glamor ile kullanılmaz)\n" +
+              "  -tag etiket                 Ekranı verilen etiketle ayrı Android penceresinde aç\n" +
+              "  -enable-gnome-inhibit       org.gnome.SessionManager Inhibit/Uninhibit/IsInhibited D-Bus köprüsünü aç (varsayılan: kapalı)\n" +
+              "                              Örn: dbus-run-session -- termux-x11 :1 -xstartup xfce4-session\n" +
+              "  -h, -help, --help           Bu yardım özetini stdout'a yaz ve çık\n" +
+              "  -h-verbose, -help-verbose, --help-verbose\n" +
+              "                              Tüm Xorg ve DDX seçeneklerini stdout'a yaz ve çık\n" +
+              "\n" +
+              "Ortam değişkenleri:\n" +
+              "  TX11_RGBA_BACKING=1         Glamor RGBA backing pixmap'lerini aç (0/boş: kapalı)\n" +
+              "  TERMUX_X11_DEBUG=1          Yerel logcat çıktısını terminale yönlendir\n" +
+              "  TMPDIR                      X11 soket ve kilit dosyaları dizini\n" +
+              "  XKB_CONFIG_ROOT             XKB klavye yapılandırma dizini\n"
+            : "Usage: termux-x11 [:<display>] [options] [-- command args...]\n" +
+              "\n" +
+              "Options:\n" +
+              "  :<display>                  X display number (e.g. :0, :1)\n" +
+              "  -xstartup \"command\"         Start command after server startup\n" +
+              "  -- command args...          Start command verbatim (mutually exclusive with -xstartup)\n" +
+              "  -legacy-drawing             Use legacy drawing without AHardwareBuffers\n" +
+              "  -force-bgra                 Force flipping colours (RGBA->BGRA)\n" +
+              "  -disable-dri3               Disable DRI3 support (to let lavapipe work)\n" +
+              "  -force-sysvshm              Force using SysV shm syscalls\n" +
+              "  -check-drawing              Draw only a test pattern on the root window\n" +
+              "  -disable-gpu-present        Disable offloading Present copies to the GPU, always use the CPU path\n" +
+              "  -glamor, -no-glamor         Enable or disable glamor (GPU 2D acceleration), disabled by default\n" +
+              "  -glamor-extra               Experimental glamor root ring, flip guard, and shadow refresh (cannot be used with -glamor)\n" +
+              "  -tag tag                    Open this display in a separate Android window identified by tag\n" +
+              "  -enable-gnome-inhibit       Enable org.gnome.SessionManager Inhibit/Uninhibit/IsInhibited D-Bus bridge (disabled by default)\n" +
+              "                              Ex: dbus-run-session -- termux-x11 :1 -xstartup xfce4-session\n" +
+              "  -h, -help, --help           Show this help summary on stdout and exit\n" +
+              "  -h-verbose, -help-verbose, --help-verbose\n" +
+              "                              Show all Xorg and DDX options on stdout and exit\n" +
+              "\n" +
+              "Environment:\n" +
+              "  TX11_RGBA_BACKING=1         Enable glamor RGBA backing pixmaps (0/empty: disabled)\n" +
+              "  TERMUX_X11_DEBUG=1          Mirror local logcat output to terminal\n" +
+              "  TMPDIR                      Directory for X11 sockets and lock files\n" +
+              "  XKB_CONFIG_ROOT             Path to XKB keyboard configuration files\n";
+        String verboseHelpText = isTurkish
+            ? "kullanım: X [:<ekran>] [seçenek]\n" +
+              "-a #                   varsayılan işaretçi ivmesi (çarpan)\n" +
+              "-ac                    erişim denetim kısıtlamalarını kapat\n" +
+              "-audit int             denetim izi düzeyini ayarla\n" +
+              "-auth file             yetkilendirme dosyasını seç\n" +
+              "-br                    kök pencereyi siyah arka planla oluştur\n" +
+              "+bs                    backing store desteğini etkinleştir\n" +
+              "-bs                    backing store desteğini devre dışı bırak\n" +
+              "+byteswappedclients    sunucudan farklı endianness'a sahip istemcilere izin ver\n" +
+              "-byteswappedclients    sunucudan farklı endianness'a sahip istemcileri engelle\n" +
+              "-c                     tuş tıklama sesini kapatır\n" +
+              "c #                    tuş tıklama ses seviyesi (0-100)\n" +
+              "-cc int                varsayılan renk görsel sınıfı\n" +
+              "-nocursor              imleci devre dışı bırak\n" +
+              "-core                  ölümcül hatada core dump oluştur\n" +
+              "-displayfd fd          bağlanmaya hazır olunca ekran numarasının yazılacağı dosya tanımlayıcı\n" +
+              "-dpi int               ekran çözünürlüğü (inç başına nokta)\n" +
+              "-dpms                  VESA DPMS monitör kontrolünü devre dışı bırakır\n" +
+              "-deferglyphs [none|all|16] gliflerin yüklenmesini ertele (hiçbiri|tümü|16-bit)\n" +
+              "-f #                   zil temel seviyesi (0-100)\n" +
+              "-fakescreenfps #       sahte ekran varsayılan fps değeri (1-600)\n" +
+              "-fp string             varsayılan yazı tipi yolu\n" +
+              "+fontserverconnections yazı tipi yolunda yazı tipi sunucusu bağlantılarına izin ver\n" +
+              "-fontserverconnections yazı tipi yolunda yazı tipi sunucusu bağlantılarını engelle (varsayılan)\n" +
+              "-help                  bu seçenekleri gösteren mesajı yazdırır\n" +
+              "+iglx                  dolaylı GLX bağlamı oluşturmaya izin ver\n" +
+              "-iglx                  dolaylı GLX bağlamı oluşturmayı engelle (varsayılan)\n" +
+              "-I                     kalan tüm argümanları yoksay\n" +
+              "-ld int                veri alanını N Kb ile sınırla\n" +
+              "-lf int                açık dosya sayısını N ile sınırla\n" +
+              "-ls int                yığın alanını N Kb ile sınırla\n" +
+              "-nolock                kilitleme mekanizmasını devre dışı bırak\n" +
+              "-maxclients n          en fazla istemci sayısını ayarla (ikinin kuvveti)\n" +
+              "-nolisten string       protokol üzerinde dinleme\n" +
+              "-listen string         protokol üzerinde dinle\n" +
+              "-noreset               son istemci kapandıktan sonra sıfırlama\n" +
+              "-background [none]     kök pencereyi arka plansız oluştur\n" +
+              "-reset                 son istemci kapandıktan sonra sıfırla\n" +
+              "-p #                   ekran koruyucu desen süresi (dakika)\n" +
+              "-pn                    tüm portlarda dinleme başarısızlığını kabul et\n" +
+              "-nopn                  tüm portlarda dinleme başarısızlığını reddet\n" +
+              "-r                     otomatik tekrarı kapatır\n" +
+              "r                      otomatik tekrarı açar\n" +
+              "-render [default|mono|gray|color] render renk ayırma ilkesini ayarla\n" +
+              "-retro                 klasik noktalı arka plan ve imleçle başlat\n" +
+              "-s #                   ekran koruyucu zaman aşımı (dakika)\n" +
+              "-seat string           çalışacağı oturum (seat) adı\n" +
+              "-t #                   varsayılan işaretçi eşiği (piksel/t)\n" +
+              "-terminate [delay]     sunucu sıfırlamasında sonlandır (isteğe bağlı gecikme sn)\n" +
+              "-tst                   test uzantılarını devre dışı bırak\n" +
+              "ttyxx                  init tarafından /dev/ttyxx üzerinde başlatılan sunucu\n" +
+              "v                      ekran koruyucu için görüntü karartma\n" +
+              "-v                     görüntü karartmadan ekran koruyucu\n" +
+              "-verbose [n]           ayrıntılı başlangıç mesajları\n" +
+              "-wr                    kök pencereyi beyaz arka planla oluştur\n" +
+              "-maxbigreqsize         en büyük bigrequest boyutunu ayarla\n" +
+              "+xinerama              XINERAMA uzantısını etkinleştir\n" +
+              "-xinerama              XINERAMA uzantısını devre dışı bırak\n" +
+              "-dumbSched             akıllı zamanlamayı ve iş parçacıklı girdiyi kapat, eski davranışı kullan\n" +
+              "-schedInterval int     zamanlayıcı aralığını ms cinsinden ayarla\n" +
+              "+extension name        uzantıyı etkinleştir\n" +
+              "-extension name        uzantıyı devre dışı bırak\n" +
+              " Yalnızca aşağıdaki uzantılar çalışma zamanında etkinleştirilebilir/devre dışı bırakılabilir:\n" +
+              "\tGeneric Event Extension\n" +
+              "\tSHAPE\n" +
+              "\tMIT-SHM\n" +
+              "\tXTEST\n" +
+              "\tXINERAMA\n" +
+              "\tXFIXES\n" +
+              "\tRENDER\n" +
+              "\tRANDR\n" +
+              "\tCOMPOSITE\n" +
+              "\tDAMAGE\n" +
+              "\tMIT-SCREEN-SAVER\n" +
+              "\tDOUBLE-BUFFER\n" +
+              "\tRECORD\n" +
+              "\tDPMS\n" +
+              "\tX-Resource\n" +
+              "\tXVideo\n" +
+              "\tXVideo-MotionCompensation\n" +
+              "\tGLX\n" +
+              "-query host-name       XDMCP için belirtilen sunucuya bağlan\n" +
+              "-broadcast             XDMCP için yayın (broadcast) yap\n" +
+              "-multicast [addr [hops]] XDMCP için IPv6 multicast\n" +
+              "-indirect host-name    dolaylı XDMCP için belirtilen sunucuya bağlan\n" +
+              "-port port-num         mesaj gönderilecek UDP port numarası\n" +
+              "-from local-address    bağlantının yapılacağı yerel adresi belirt\n" +
+              "-once                  tek oturumdan sonra sunucuyu sonlandır\n" +
+              "-class display-class   manage isteğinde gönderilecek ekran sınıfını belirt\n" +
+              "-displayID display-id  istek için üretici ekran kimliği\n" +
+              "[+-]accessx [ timeout [ timeout_mask [ feedback [ options_mask] ] ] ]\n" +
+              "                       accessx tuş dizilerini etkinleştir/devre dışı bırak\n" +
+              "-ardelay               XKB otomatik tekrar gecikmesini ayarla\n" +
+              "-arinterval            XKB otomatik tekrar aralığını ayarla\n" +
+              "-xstartup \"komut\"\n" +
+              "-- komut argümanlar... sunucu açıldıktan sonra `komut`'u başlat\n" +
+              "-legacy-drawing        AHardwareBuffer olmadan eski çizim yolunu kullan\n" +
+              "-force-bgra            renkleri ters çevirmeye zorla (RGBA->BGRA)\n" +
+              "-disable-dri3          DRI3 desteğini devre dışı bırak (lavapipe çalışması için)\n" +
+              "-force-sysvshm         SysV shm sistem çağrılarını zorla\n" +
+              "-check-drawing         yalnızca bir test görüntüsü çizebilen sunucu çalıştır (kök pencere çiziminin çalışıp çalışmadığını test etmek için),\n" +
+              "-disable-gpu-present   Present kopyalamalarını GPU'ya aktarmayı kapat, her zaman CPU yolunu kullan\n" +
+              "-glamor, -no-glamor    glamor'u (GPU 2D hızlandırma) etkinleştir veya devre dışı bırak, varsayılan olarak kapalı\n" +
+              "-glamor-extra          deneysel glamor root ring, flip guard ve gölge yenilemeyi etkinleştir (-glamor ile kullanılamaz)\n" +
+              "                       (TX11_RGBA_BACKING=1 RGBA backing pixmap'lerini açar; 0/boş kapatır)\n" +
+              "-tag etiket            bu ekranı etiketle tanımlanan ayrı bir Android penceresinde aç\n" +
+              "-enable-gnome-inhibit  org.gnome.SessionManager Inhibit/Uninhibit/IsInhibited D-Bus köprüsünü isteğe bağlı aç (varsayılan: kapalı)\n"
+            : "use: X [:<display>] [option]\n" +
+              "-a #                   default pointer acceleration (factor)\n" +
+              "-ac                    disable access control restrictions\n" +
+              "-audit int             set audit trail level\n" +
+              "-auth file             select authorization file\n" +
+              "-br                    create root window with black background\n" +
+              "+bs                    enable any backing store support\n" +
+              "-bs                    disable any backing store support\n" +
+              "+byteswappedclients    Allow clients with endianness different to that of the server\n" +
+              "-byteswappedclients    Prohibit clients with endianness different to that of the server\n" +
+              "-c                     turns off key-click\n" +
+              "c #                    key-click volume (0-100)\n" +
+              "-cc int                default color visual class\n" +
+              "-nocursor              disable the cursor\n" +
+              "-core                  generate core dump on fatal error\n" +
+              "-displayfd fd          file descriptor to write display number to when ready to connect\n" +
+              "-dpi int               screen resolution in dots per inch\n" +
+              "-dpms                  disables VESA DPMS monitor control\n" +
+              "-deferglyphs [none|all|16] defer loading of [no|all|16-bit] glyphs\n" +
+              "-f #                   bell base (0-100)\n" +
+              "-fakescreenfps #       fake screen default fps (1-600)\n" +
+              "-fp string             default font path\n" +
+              "+fontserverconnections Allow font server connections in the font path\n" +
+              "-fontserverconnections Prohibit font server connections in the font path (default)\n" +
+              "-help                  prints message with these options\n" +
+              "+iglx                  Allow creating indirect GLX contexts\n" +
+              "-iglx                  Prohibit creating indirect GLX contexts (default)\n" +
+              "-I                     ignore all remaining arguments\n" +
+              "-ld int                limit data space to N Kb\n" +
+              "-lf int                limit number of open files to N\n" +
+              "-ls int                limit stack space to N Kb\n" +
+              "-nolock                disable the locking mechanism\n" +
+              "-maxclients n          set maximum number of clients (power of two)\n" +
+              "-nolisten string       don't listen on protocol\n" +
+              "-listen string         listen on protocol\n" +
+              "-noreset               don't reset after last client exists\n" +
+              "-background [none]     create root window with no background\n" +
+              "-reset                 reset after last client exists\n" +
+              "-p #                   screen-saver pattern duration (minutes)\n" +
+              "-pn                    accept failure to listen on all ports\n" +
+              "-nopn                  reject failure to listen on all ports\n" +
+              "-r                     turns off auto-repeat\n" +
+              "r                      turns on auto-repeat\n" +
+              "-render [default|mono|gray|color] set render color alloc policy\n" +
+              "-retro                 start with classic stipple and cursor\n" +
+              "-s #                   screen-saver timeout (minutes)\n" +
+              "-seat string           seat to run on\n" +
+              "-t #                   default pointer threshold (pixels/t)\n" +
+              "-terminate [delay]     terminate at server reset (optional delay in sec)\n" +
+              "-tst                   disable testing extensions\n" +
+              "ttyxx                  server started from init on /dev/ttyxx\n" +
+              "v                      video blanking for screen-saver\n" +
+              "-v                     screen-saver without video blanking\n" +
+              "-verbose [n]           verbose startup messages\n" +
+              "-wr                    create root window with white background\n" +
+              "-maxbigreqsize         set maximal bigrequest size\n" +
+              "+xinerama              Enable XINERAMA extension\n" +
+              "-xinerama              Disable XINERAMA extension\n" +
+              "-dumbSched             Disable smart scheduling and threaded input, enable old behavior\n" +
+              "-schedInterval int     Set scheduler interval in msec\n" +
+              "+extension name        Enable extension\n" +
+              "-extension name        Disable extension\n" +
+              " Only the following extensions can be run-time enabled/disabled:\n" +
+              "\tGeneric Event Extension\n" +
+              "\tSHAPE\n" +
+              "\tMIT-SHM\n" +
+              "\tXTEST\n" +
+              "\tXINERAMA\n" +
+              "\tXFIXES\n" +
+              "\tRENDER\n" +
+              "\tRANDR\n" +
+              "\tCOMPOSITE\n" +
+              "\tDAMAGE\n" +
+              "\tMIT-SCREEN-SAVER\n" +
+              "\tDOUBLE-BUFFER\n" +
+              "\tRECORD\n" +
+              "\tDPMS\n" +
+              "\tX-Resource\n" +
+              "\tXVideo\n" +
+              "\tXVideo-MotionCompensation\n" +
+              "\tGLX\n" +
+              "-query host-name       contact named host for XDMCP\n" +
+              "-broadcast             broadcast for XDMCP\n" +
+              "-multicast [addr [hops]] IPv6 multicast for XDMCP\n" +
+              "-indirect host-name    contact named host for indirect XDMCP\n" +
+              "-port port-num         UDP port number to send messages to\n" +
+              "-from local-address    specify the local address to connect from\n" +
+              "-once                  Terminate server after one session\n" +
+              "-class display-class   specify display class to send in manage\n" +
+              "-displayID display-id  manufacturer display ID for request\n" +
+              "[+-]accessx [ timeout [ timeout_mask [ feedback [ options_mask] ] ] ]\n" +
+              "                       enable/disable accessx key sequences\n" +
+              "-ardelay               set XKB autorepeat delay\n" +
+              "-arinterval            set XKB autorepeat interval\n" +
+              "-xstartup \"command\"\n" +
+              "-- command args...     start `command` after server startup\n" +
+              "-legacy-drawing        use legacy drawing, without using AHardwareBuffers\n" +
+              "-force-bgra            force flipping colours (RGBA->BGRA)\n" +
+              "-disable-dri3          disabling DRI3 support (to let lavapipe work)\n" +
+              "-force-sysvshm         force using SysV shm syscalls\n" +
+              "-check-drawing         run server only able to draw some test image (for testing if rendering root window works or not),\n" +
+              "-disable-gpu-present   disable offloading Present copies to the GPU, always use the CPU path\n" +
+              "-glamor, -no-glamor    enable or disable glamor (GPU 2D acceleration), disabled by default\n" +
+              "-glamor-extra          enable experimental glamor root ring, flip guard, and shadow refresh (cannot be used with -glamor)\n" +
+              "                       (TX11_RGBA_BACKING=1 enables RGBA backing pixmaps; 0/empty disables)\n" +
+              "-tag tag               open this display in a separate Android window identified by tag\n" +
+              "-enable-gnome-inhibit  opt-in org.gnome.SessionManager Inhibit/Uninhibit/IsInhibited D-Bus bridge (disabled by default)\n";
         return "#!/data/data/com.termux/files/usr/bin/bash\n" +
+            "skip_next=0\n" +
+            "show_help=0\n" +
+            "verbose_help=0\n" +
+            "for arg in \"$@\"; do\n" +
+            "  if [ \"$skip_next\" -eq 1 ]; then\n" +
+            "    skip_next=0\n" +
+            "    continue\n" +
+            "  fi\n" +
+            "  case \"$arg\" in\n" +
+            "    --) break ;;\n" +
+            "    -xstartup|-tag) skip_next=1 ;;\n" +
+            "    -h|-help|--help) show_help=1; break ;;\n" +
+            "    -h-verbose|-help-verbose|--help-verbose) verbose_help=1; break ;;\n" +
+            "  esac\n" +
+            "done\n" +
+            "if [ \"$show_help\" -eq 1 ]; then\n" +
+            "  cat <<'EOF'\n" +
+            helpText +
+            "EOF\n" +
+            "  exit 0\n" +
+            "fi\n" +
+            "if [ \"$verbose_help\" -eq 1 ]; then\n" +
+            "  cat <<'VERBOSE_EOF'\n" +
+            verboseHelpText +
+            "VERBOSE_EOF\n" +
+            "  exit 0\n" +
+            "fi\n" +
             "if [ ! -e /system/bin/getprop ] || [ ! -e /system/bin/app_process ]; then\n" +
             "  echo \"" + headlessMsg + "\"\n" +
             "  exit 1\n" +
@@ -811,11 +1106,38 @@ public final class TermuxInstaller {
         String minAndroidMsg = isTurkish
             ? "Termux:X11 en az Android 7 veya daha yeni bir sürüm gerektirir."
             : "Termux:X11 requires at least Android 7 or newer.";
+        String helpText = isTurkish
+            ? "Kullanım: termux-x11-preference [list] {anahtar:değer} [{anahtar2:değer2}]...\n" +
+              "\n" +
+              "Komutlar ve seçenekler:\n" +
+              "  list                        Tüm ayarları ve güncel değerlerini listele\n" +
+              "  anahtar:değer               Belirtilen ayarı güncelle\n" +
+              "  -h, -help, --help           Bu yardım özetini stdout'a yaz ve çık\n" +
+              "\n" +
+              "Argüman verilmezse stdin üzerinden \"anahtar\"=\"değer\" satırları okunur.\n"
+            : "Usage: termux-x11-preference [list] {key:value} [{key2:value2}]...\n" +
+              "\n" +
+              "Commands and options:\n" +
+              "  list                        List all preferences and their current values\n" +
+              "  key:value                   Update the specified preference\n" +
+              "  -h, -help, --help           Show this help summary on stdout and exit\n" +
+              "\n" +
+              "When no arguments are given, \"key\"=\"value\" lines are read from stdin.\n";
         String wrongMsg = isTurkish ? "Bir şeyler ters gitti." : "Something went wrong.";
         String listResultMsg = isTurkish ? "list: Beklenmeyen sonuç $result" : "list: Unexpected result $result";
         String unrecognizedMsg = isTurkish ? "Tanınmayan seçenek $1" : "Unrecognized option $1";
         String setResultMsg = isTurkish ? "set: Beklenmeyen sonuç $result" : "set: Unexpected result $result";
         return "#!/data/data/com.termux/files/usr/bin/bash\n" +
+            "for arg in \"$@\"; do\n" +
+            "  case \"$arg\" in\n" +
+            "    -h|-help|--help)\n" +
+            "      cat <<'EOF'\n" +
+            helpText +
+            "EOF\n" +
+            "      exit 0\n" +
+            "      ;;\n" +
+            "  esac\n" +
+            "done\n" +
             "if [ ! -e /system/bin/getprop ] || [ ! -e /system/bin/app_process ]; then\n" +
             "  echo \"" + headlessMsg + "\"\n" +
             "  exit 1\n" +

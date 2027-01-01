@@ -252,7 +252,7 @@ public class LoriePreferences extends ComponentActivity {
         };
 
         private static void help() {
-            System.err.print("termux-x11-preference [list] {key:value} [{key2:value2}]...");
+            System.err.println("termux-x11-preference [list] {key:value} [{key2:value2}]...");
             System.exit(0);
         }
 
