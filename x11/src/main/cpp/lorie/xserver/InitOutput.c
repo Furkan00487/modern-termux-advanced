@@ -46,6 +46,7 @@
 #include "lorie.h"
 #include "dri3_safety.h"
 #include "glamor_root_ring.h"
+#include "renderer_format.h"
 #include "rgba_swizzle.h"
 
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
@@ -2048,13 +2049,17 @@ static PixmapPtr loriePixmapFromFds(ScreenPtr screen, CARD8 num_fds, const int *
     }
 
     if (glamor && !rawFd) {
+        const LorieBuffer_Desc *bufDesc = LorieBuffer_description(priv->buffer);
+        const bool isRgba = LorieBuffer_isRgba(priv->buffer);
+        const bool swapRb = bufDesc && lorieShouldSwapGlamorImport(bufDesc->type, bufDesc->format, isRgba);
+        const bool markRgba = bufDesc && lorieShouldMarkGlamorImportRgba(bufDesc->type, bufDesc->format, modifier == AHARDWAREBUFFER_SOCKET_FD_RGBA);
         LorieBuffer_attachToGlamorGL(priv->buffer);
-        if (LorieBuffer_isRgba(priv->buffer))
+        if (swapRb)
             lorieGlamorSwapRedBlue(LorieBuffer_getGlamorGLTextureId(priv->buffer));
         glamor_set_pixmap_texture(pixmap, LorieBuffer_getGlamorGLTextureId(priv->buffer));
-        if (modifier == AHARDWAREBUFFER_SOCKET_FD_RGBA)
+        if (markRgba)
             lorieGlamorMarkRgba(pixmap);
-        if (LorieBuffer_isRgba(priv->buffer))
+        if (swapRb)
             lorieGlamorAttachShadow(pixmap);
         dixSetPrivate(&pixmap->devPrivates, &lorieGlamorBufferKey, priv);
     } else if (glamor) {

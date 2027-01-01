@@ -42,3 +42,26 @@ static inline uint8_t lorieShouldSwizzleScreenDraw(uint8_t srcType,
     }
     return isRgba ? 1 : 0;
 }
+
+/**
+ * Determines whether a glamor-imported DRI3 AHB texture needs R/B swizzle and
+ * a BGRX shadow buffer. External R8G8B8A8_UNORM (1) buffers already hold true
+ * RGBA pixels and must not be swapped under glamor.
+ */
+static inline bool lorieShouldSwapGlamorImport(uint8_t srcType,
+                                               uint8_t srcFormat,
+                                               bool isRgba) {
+    return lorieShouldSwizzleScreenDraw(srcType, srcFormat, isRgba) != 0;
+}
+
+/**
+ * Determines whether a glamor-imported DRI3 AHB pixmap should be marked as
+ * holding true RGBA pixels (modifier 1257 or external R8G8B8A8_UNORM).
+ */
+static inline bool lorieShouldMarkGlamorImportRgba(uint8_t srcType,
+                                                   uint8_t srcFormat,
+                                                   bool modifierIsRgba) {
+    return modifierIsRgba ||
+           (srcType == 3 /* LORIEBUFFER_AHARDWAREBUFFER */ &&
+            srcFormat == 1 /* AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM */);
+}

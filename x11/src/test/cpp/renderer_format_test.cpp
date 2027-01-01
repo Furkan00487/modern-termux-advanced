@@ -50,6 +50,20 @@ int main() {
     assert(lorieShouldSwizzleGpuCopy(kLorieBufferAhb, kAhbFormatRgba8888, false, true) == 1);
     assert(lorieShouldSwizzleGpuCopy(kLorieBufferAhb, kAhbFormatRgba8888, false, false) == 0);
 
-    std::puts("renderer_format_test: all 10 test groups passed");
+    // 11. Glamor DRI3 import decisions:
+    //     - modifier 1255 + R8G8B8A8 (format 1, isRgba=true): true RGBA -> do not swap, mark RGBA.
+    assert(!lorieShouldSwapGlamorImport(kLorieBufferAhb, kAhbFormatRgba8888, true));
+    assert(lorieShouldMarkGlamorImportRgba(kLorieBufferAhb, kAhbFormatRgba8888, false));
+    //     - modifier 1255 + R8G8B8X8 (format 2, isRgba=true): X11 BGRX -> keep swap + shadow.
+    assert(lorieShouldSwapGlamorImport(kLorieBufferAhb, kAhbFormatRgbx8888, true));
+    assert(!lorieShouldMarkGlamorImportRgba(kLorieBufferAhb, kAhbFormatRgbx8888, false));
+    //     - modifier 1257 + R8G8B8X8 (format 2, isRgba=false): explicit RGBA -> no swap, mark RGBA.
+    assert(!lorieShouldSwapGlamorImport(kLorieBufferAhb, kAhbFormatRgbx8888, false));
+    assert(lorieShouldMarkGlamorImportRgba(kLorieBufferAhb, kAhbFormatRgbx8888, true));
+    //     - modifier 1255 + B8G8R8A8 (format 5, isRgba=false): no swap, do not mark RGBA.
+    assert(!lorieShouldSwapGlamorImport(kLorieBufferAhb, kAhbFormatBgra8888, false));
+    assert(!lorieShouldMarkGlamorImportRgba(kLorieBufferAhb, kAhbFormatBgra8888, false));
+
+    std::puts("renderer_format_test: all 11 test groups passed");
     return 0;
 }
